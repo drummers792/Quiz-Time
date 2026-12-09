@@ -1,0 +1,59 @@
+{
+  "rules": {
+    "config": {
+      "hostUids": {
+        ".read": false,
+        ".write": false
+      }
+    },
+    "questionPacks": {
+      ".read": "auth != null && root.child('config').child('hostUids').child(auth.uid).exists()",
+      ".write": "auth != null && root.child('config').child('hostUids').child(auth.uid).exists()"
+    },
+    "sessions": {
+      "$sessionId": {
+        ".write": "auth != null && !data.exists() && root.child('config').child('hostUids').child(auth.uid).exists() && newData.child('meta').child('hostUid').val() === auth.uid",
+        "meta": {
+          ".read": "auth != null",
+          ".write": "auth != null && auth.uid === root.child('sessions').child($sessionId).child('meta').child('hostUid').val()"
+        },
+        "publicQuestion": {
+          ".read": "auth != null",
+          ".write": "auth != null && auth.uid === root.child('sessions').child($sessionId).child('meta').child('hostUid').val()"
+        },
+        "reveal": {
+          ".read": "auth != null",
+          ".write": "auth != null && auth.uid === root.child('sessions').child($sessionId).child('meta').child('hostUid').val()"
+        },
+        "players": {
+          ".read": "auth != null",
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && (data.exists() || data.parent().numChildren() < 7)",
+            ".validate": "newData.hasChildren(['name', 'joinedAt', 'connected']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 24 && newData.child('joinedAt').isNumber() && newData.child('connected').isBoolean()",
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "answers": {
+          ".read": "auth != null && auth.uid === root.child('sessions').child($sessionId).child('meta').child('hostUid').val()",
+          "$questionIndex": {
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid && !data.exists() && root.child('sessions').child($sessionId).child('players').child(auth.uid).exists() && root.child('sessions').child($sessionId).child('meta').child('state').val() === 'question' && now <= root.child('sessions').child($sessionId).child('meta').child('questionEndsAt').val()",
+              ".validate": "newData.hasChildren(['choice', 'submittedAt']) && newData.child('choice').isNumber() && newData.child('choice').val() >= 0 && newData.child('choice').val() <= 3 && newData.child('submittedAt').isNumber() && newData.child('submittedAt').val() <= now",
+              "$other": {
+                ".validate": false
+              }
+            }
+          }
+        },
+        "scores": {
+          ".read": "auth != null",
+          "$uid": {
+            ".write": "auth != null && auth.uid === root.child('sessions').child($sessionId).child('meta').child('hostUid').val()"
+          }
+        }
+      }
+    }
+  }
+}

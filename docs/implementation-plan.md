@@ -1,0 +1,290 @@
+# Implementation roadmap
+
+This roadmap breaks the project into small milestones that can become GitHub issues later. No time estimates are included; priority and verifiable acceptance criteria are more useful at this stage.
+
+## Product assumptions and proposed defaults
+
+These defaults can be changed before implementation:
+
+- Maximum players per room: **7**
+- Question type: **four-option multiple choice**
+- Default question duration: **20 seconds**
+- Player can submit only once per question
+- Host controls when each question starts and ends
+- Host calculates and writes scores
+- Initial interface language: **English**
+- Initial visual style: high-contrast, large-text TV display with simple mobile controls
+
+## Open decisions
+
+1. Should scoring include a speed bonus or simply award fixed points for correct answers?
+2. Should players be able to change an answer before time expires, or is first submission final?
+3. Should correct answers show explanations?
+4. Should questions support images in the MVP or only text?
+5. What visual theme/branding should Quiz-Time use?
+6. What license, if any, should be attached to the public repository?
+7. Should room codes be six or eight characters?
+8. Should finished sessions be deleted automatically or retained for review?
+
+Recommended MVP decisions:
+
+- use fixed points first, then add speed bonus after the basic game works;
+- make first submission final because it simplifies rules and gameplay;
+- support optional text explanations;
+- defer image questions;
+- use a six-character unambiguous room code.
+
+## Milestone 0 — repository and cloud setup
+
+### Tasks
+
+- Create the public GitHub repository.
+- Add this planning documentation.
+- Create the Firebase project.
+- Enable Anonymous and Google authentication.
+- Create the Realtime Database in locked mode.
+- Decide the initial question-pack JSON format.
+
+### Acceptance criteria
+
+- Repository is publicly accessible.
+- Firebase project exists on the Spark plan.
+- Database starts with locked/default-deny access.
+- Host authentication method is agreed.
+
+## Milestone 1 — static application shell
+
+### Tasks
+
+- Create `index.html`, `host.html`, and `play.html`.
+- Add shared CSS responsive layouts.
+- Implement navigation between host and player flows.
+- Add placeholders for lobby, question, reveal, and finished states.
+- Keep implementation dependency-light; plain HTML/CSS/JavaScript is sufficient initially.
+
+### Acceptance criteria
+
+- Pages can be opened locally in a browser.
+- TV layout remains readable at distance.
+- Player layout is usable on a narrow phone viewport.
+- No Firebase secret or service-account credential exists in the repository.
+
+## Milestone 2 — Firebase client integration
+
+### Tasks
+
+- Add Firebase modular SDK imports.
+- Add the public Firebase web configuration.
+- Implement Google sign-in/sign-out for the host.
+- Implement anonymous sign-in for players.
+- Add error handling for unavailable network/database connectivity.
+- Add a small diagnostic display during development.
+
+### Acceptance criteria
+
+- Host can sign in using Google.
+- Player browser receives an anonymous UID.
+- Authentication state survives a normal page refresh.
+- No player-facing sign-in complexity is introduced.
+
+## Milestone 3 — question-pack model
+
+### Tasks
+
+- Define and document the question-pack JSON schema.
+- Validate pack structure client-side before use.
+- Implement host-only reading of `questionPacks`.
+- Provide one small sample pack for emulator testing.
+- Ensure correct answers never appear in public session state.
+
+### Acceptance criteria
+
+- Host can list and select an available pack.
+- Player cannot read the pack directly.
+- Malformed packs produce a clear host-facing error.
+
+## Milestone 4 — room creation and lobby
+
+### Tasks
+
+- Generate collision-resistant, human-friendly room codes.
+- Create `sessions/{roomCode}` only when absent.
+- Write initial session metadata atomically.
+- Render room code prominently on TV.
+- Generate a QR code linking to the player URL.
+- Implement player nickname entry and join writes.
+- Implement host/player subscriptions to the lobby list.
+- Implement basic presence using `onDisconnect`.
+
+### Acceptance criteria
+
+- Only the allowlisted host can create a room.
+- Up to seven players can join.
+- An eighth player is rejected with a friendly message.
+- Players cannot overwrite each other's entries.
+- Disconnects are reflected in the host lobby.
+
+## Milestone 5 — question flow
+
+### Tasks
+
+- Implement host question selection and progression.
+- Copy only public question data into `publicQuestion`.
+- Write `questionEndsAt` and state transitions.
+- Subscribe player clients to current public state.
+- Display countdown on host and player devices.
+- Handle host advancing early when all players have answered.
+
+### Acceptance criteria
+
+- TV and all joined phones move into question state together.
+- Correct answer is not visible to player clients.
+- Countdowns are broadly synchronized.
+- Refreshing a client restores the current game state.
+
+## Milestone 6 — answer submission
+
+### Tasks
+
+- Implement large mobile answer buttons.
+- Write answers to `answers/{questionIndex}/{uid}`.
+- Disable controls after submission.
+- Show submission confirmation.
+- Track submitted count on host screen.
+- Reject malformed, duplicate, late, or non-player submissions through rules.
+
+### Acceptance criteria
+
+- Player cannot submit as someone else.
+- Player cannot submit twice.
+- Player cannot submit in `lobby`, `reveal`, or `finished` states.
+- Host answer count updates in realtime.
+
+## Milestone 7 — reveal and scoring
+
+### Tasks
+
+- Implement host question close/reveal action.
+- Read correct answer from host-only question pack.
+- Calculate scores in host client.
+- Write score updates and reveal data.
+- Show correct answer on TV and phones.
+- Show per-player points gained.
+- Show leaderboard after each question.
+
+### Acceptance criteria
+
+- Players cannot write their own scores.
+- Correct players receive expected points.
+- Incorrect and absent answers receive zero.
+- Leaderboard ordering is deterministic.
+
+## Milestone 8 — game completion
+
+### Tasks
+
+- Implement final state.
+- Display winner/podium and complete leaderboard.
+- Provide host option to end session.
+- Provide host option to start another room.
+- Decide whether completed session data is retained or deleted.
+
+### Acceptance criteria
+
+- Final standings are stable and readable.
+- Players can no longer submit answers.
+- Host can cleanly finish the session.
+
+## Milestone 9 — rules hardening and emulator tests
+
+### Tasks
+
+- Adapt `database-rules.example.json` to the final data model.
+- Create emulator tests for host and player permissions.
+- Test malformed writes and oversized strings.
+- Test player cap behavior.
+- Test duplicate/late answer prevention.
+- Deploy the tested rules to Firebase.
+
+### Acceptance criteria
+
+- Unauthorized operations fail in emulator tests.
+- Authorized host/player flows pass.
+- Production rules are not test-mode/open-access rules.
+
+## Milestone 10 — deployment
+
+### Tasks
+
+- Deploy static files through GitHub Pages.
+- Verify HTTPS access on TV and phone browsers.
+- Test with one host and multiple physical phones.
+- Confirm QR code joining works.
+- Monitor Firebase usage after the first real game.
+
+### Acceptance criteria
+
+- Public GitHub Pages URL loads successfully.
+- Host and players can complete a full game online.
+- Browser refresh does not lose the session.
+- Firebase usage remains within expected free-tier limits.
+
+## Suggested first implementation order
+
+The safest order is vertical but small:
+
+1. Firebase authentication works.
+2. Host can create a lobby.
+3. One player can join.
+4. Host can push one hard-coded question.
+5. Player can submit one answer.
+6. Host can reveal and score it.
+7. Only then add polish, question packs, presence, and edge cases.
+
+This avoids building a polished interface around an untested realtime data model.
+
+## Testing approach
+
+### Emulator testing
+
+Use the Firebase Local Emulator Suite for:
+
+- Anonymous Authentication;
+- Realtime Database reads/writes;
+- security-rule tests;
+- multi-client state transitions.
+
+### Manual browser testing
+
+Test at minimum:
+
+- one desktop/TV browser as host;
+- one phone browser as player;
+- one browser refresh during each game state;
+- network interruption and reconnection;
+- incorrect room code;
+- eighth-player rejection;
+- duplicate answer attempt.
+
+### Security testing
+
+Use browser developer tools only for defensive verification:
+
+- confirm correct answers are absent before reveal;
+- attempt a score write as a player and verify rejection;
+- attempt to create a session as an anonymous player and verify rejection;
+- inspect rendered nicknames for HTML injection behavior.
+
+## Post-MVP enhancements
+
+Prioritized candidates:
+
+1. App Check enforcement.
+2. Server-authoritative scoring with Cloud Functions.
+3. Question-pack editor.
+4. Speed-based scoring.
+5. Images/media in questions.
+6. Session cleanup/expiration.
+7. Multiple simultaneous rooms.
+8. Teams.
+9. Player accounts and persistent statistics.

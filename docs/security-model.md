@@ -1,0 +1,160 @@
+# Security and abuse-control model
+
+## Core principle
+
+Quiz-Time's frontend will be public. Therefore, the frontend cannot contain any trusted secrets.
+
+Security must be enforced by Firebase rather than by hiding logic in JavaScript. In particular:
+
+- do not embed a host password in the website;
+- do not embed correct answers in publicly readable JavaScript or database paths;
+- do not commit Firebase Admin SDK credentials or service-account JSON;
+- do not rely on the Firebase web API key being secret;
+- do not use Firebase test-mode rules outside temporary local development.
+
+The Firebase web configuration object is public by design. It identifies the Firebase project but does not itself authorize access. Authorization is enforced by Authentication, Security Rules, and optionally App Check.
+
+## Identities
+
+### Host
+
+The host signs in with Google using Firebase Authentication.
+
+After the first sign-in, the host's Firebase UID is manually added to:
+
+```text
+config/hostUids/{HOST_FIREBASE_UID}: true
+```
+
+Only UIDs in this allowlist may:
+
+- create sessions;
+- control session state;
+- read question packs containing correct answers;
+- read submitted answers;
+- update scores;
+- reveal correct answers.
+
+Google sign-in is the preferred host mechanism. Firebase email/password authentication is a viable fallback if a conventional password prompt is preferred.
+
+A shared password typed into the host page would not, by itself, be secure. If validation happens in public JavaScript, anyone can inspect or bypass it. Server-side validation would be required for a genuine shared-password scheme.
+
+### Players
+
+Players use Firebase Anonymous Authentication.
+
+This gives each browser a stable UID without requiring player accounts. Rules use that UID to ensure a contestant can write only their own player entry and answer submission.
+
+Anonymous authentication is not strong identity verification. It is adequate for casual play, but it does not stop a determined person from generating another anonymous identity.
+
+## Database access controls
+
+The proposed controls are:
+
+1. **Host creation restriction** — only allowlisted host UIDs can create sessions.
+2. **Host-only game control** — only the session host can change game state and scores.
+3. **Hidden question packs** — correct answers remain readable only by host UIDs.
+4. **Player write isolation** — players can write only under their own UID.
+5. **Single answer submission** — players cannot overwrite an answer after submitting.
+6. **Input validation** — names, answer choices, and timestamps are constrained.
+7. **Player cap** — rules attempt to enforce the configured seven-player limit.
+8. **No public answer access** — individual answers are host-readable, not player-readable.
+9. **No client access to host allowlist** — `config/hostUids` is not publicly readable or writable.
+
+See `database-rules.example.json` for the proposed starting point. It must be tested in the Firebase emulator before production use.
+
+## Abuse of free database allowance
+
+The main quota-abuse concern is a stranger using the public site to create their own rooms or write large amounts of data.
+
+This is mitigated because:
+
+- unauthenticated access is denied;
+- anonymous users cannot create sessions;
+- anonymous users cannot read question packs;
+- anonymous users cannot write scores;
+- room writes are constrained to small validated structures;
+- the player cap limits write amplification in a room;
+- only the fixed host identity can load hidden question content.
+
+Additional optional protections:
+
+- enable Firebase App Check;
+- monitor Firebase usage in the console;
+- remove or rotate unused question packs;
+- delete finished sessions;
+- keep the project on the Spark plan so exceeding free quotas does not silently create charges.
+
+App Check raises the cost of abuse but is not a complete guarantee against a determined attacker.
+
+## Cheating threats
+
+### Reading correct answers early
+
+Mitigation:
+
+- keep correct answers only in `questionPacks`;
+- restrict `questionPacks` reads to host UIDs;
+- copy only question text/options into `publicQuestion`;
+- publish `correctIndex` only in the `reveal` state.
+
+### Changing scores
+
+Mitigation:
+
+- players have no write permission under `scores`;
+- only the session host can write score updates.
+
+### Submitting as another player
+
+Mitigation:
+
+- answer paths include the writer's UID;
+- rules require `auth.uid === $uid`.
+
+### Changing an answer after submission
+
+Mitigation:
+
+- rules use `!data.exists()` on the answer path.
+
+### Host manipulation
+
+The host is trusted in the MVP. They control progression and scoring. This is appropriate for a casual hosted quiz, but it means the system is not suitable for high-stakes competitive play.
+
+Stronger protection would require server-authoritative logic using Cloud Functions or another backend. In that design, clients would submit answers while a trusted server component closes questions, calculates scores, and reveals answers.
+
+## Browser and transport security
+
+Firebase client connections use encrypted transport. GitHub Pages is served over HTTPS. No quiz secrets should be stored in browser local storage beyond ordinary Firebase authentication tokens managed by the SDK.
+
+Players should not be asked for personal information. Nicknames should be treated as untrusted text and rendered safely to prevent HTML/script injection.
+
+## Repository security
+
+Because the repository is public:
+
+- never commit `.env` files containing secrets;
+- never commit Firebase service-account JSON;
+- never commit GitHub tokens;
+- treat Firebase web config as public but still avoid adding unrelated keys;
+- review changes before copying configuration values into the repository.
+
+GitHub Pages sites are publicly reachable even when a private repository is used on plans that support private Pages publishing. Public visibility should therefore be assumed regardless.
+
+## Operational security checklist
+
+Before first real use:
+
+- [ ] Database created in locked mode.
+- [ ] Anonymous Authentication enabled.
+- [ ] Google sign-in enabled.
+- [ ] Host account signed in once.
+- [ ] Host UID copied into `config/hostUids` manually.
+- [ ] Example rules adapted and emulator-tested.
+- [ ] Production rules deployed.
+- [ ] Correct answers confirmed not visible in browser developer tools.
+- [ ] Test player cannot write scores.
+- [ ] Test player cannot submit twice.
+- [ ] Test player cannot create a session.
+- [ ] Firebase usage alerts reviewed.
