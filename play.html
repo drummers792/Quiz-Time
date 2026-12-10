@@ -27,7 +27,14 @@
         <p class="form-error" id="join-error" role="alert" hidden></p>
       </form>
 
-      <p class="demo-note">Static shell preview: joining is not connected to Firebase yet.</p>
+      <dl class="diagnostic-list player-diagnostics" aria-label="Development diagnostics">
+        <div><dt>Authentication</dt><dd id="player-auth-diagnostic">Starting</dd></div>
+        <div><dt>Network</dt><dd id="player-network-diagnostic">Checking</dd></div>
+        <div><dt>Database</dt><dd id="player-database-diagnostic">Not connected</dd></div>
+        <div><dt>Player UID</dt><dd id="player-uid-diagnostic">None</dd></div>
+      </dl>
+
+      <p class="demo-note">Anonymous sign-in is live; room joining and realtime gameplay are the next milestone.</p>
     </section>
 
     <section class="phone-card" id="game-card" hidden aria-live="polite">
@@ -92,6 +99,6 @@
     </section>
   </main>
 
-  <script src="js/play.js" defer></script>
+  <script type="module" src="js/play.js"></script>
 </body>
 </html>

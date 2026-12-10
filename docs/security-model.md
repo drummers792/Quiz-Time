@@ -18,7 +18,7 @@ The Firebase web configuration object is public by design. It identifies the Fir
 
 ### Host
 
-The host signs in with Google using Firebase Authentication.
+The host signs in with Firebase Authentication. Email/password is the primary TV-friendly mechanism, with Google sign-in optional as a secondary method.
 
 After the first sign-in, the host's Firebase UID is manually added to:
 
@@ -35,9 +35,9 @@ Only UIDs in this allowlist may:
 - update scores;
 - reveal correct answers.
 
-Google sign-in is the preferred host mechanism. Firebase email/password authentication is a viable fallback if a conventional password prompt is preferred.
+Email/password sign-in is preferred for the TV browser because it does not require an attached Google account. Firebase verifies the credentials server-side, so the password is never embedded in or exposed by the public JavaScript.
 
-A shared password typed into the host page would not, by itself, be secure. If validation happens in public JavaScript, anyone can inspect or bypass it. Server-side validation would be required for a genuine shared-password scheme.
+A shared password checked only by public JavaScript would not be secure because anyone could inspect or bypass that check. Firebase Email/Password authentication avoids this problem because credential validation happens in Firebase rather than in the page.
 
 ### Players
 
@@ -148,7 +148,8 @@ Before first real use:
 
 - [ ] Database created in locked mode.
 - [ ] Anonymous Authentication enabled.
-- [ ] Google sign-in enabled.
+- [ ] Email/Password sign-in enabled.
+- [ ] Google sign-in enabled if the optional secondary host method is desired.
 - [ ] Host account signed in once.
 - [ ] Host UID copied into `config/hostUids` manually.
 - [ ] Example rules adapted and emulator-tested.

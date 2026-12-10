@@ -4,14 +4,14 @@ Quiz-Time is a planned browser-based multiplayer quiz game. A quizmaster display
 
 ## Project status
 
-This repository contains the proposed architecture, Firebase configuration, security model, implementation roadmap, and the first static application shell. The shell includes the landing page, TV host display, and mobile player controller with preview states, but Firebase gameplay integration is not connected yet.
+This repository contains the proposed architecture, Firebase configuration, security model, implementation roadmap, static application shell, animated Buzz host presentation, and initial Firebase client authentication integration. Realtime room creation and gameplay synchronization are not implemented yet.
 
 ## High-level design
 
 - **GitHub Pages** hosts the static HTML, CSS, and JavaScript.
 - **Firebase Realtime Database** synchronizes room state, players, answers, and scores.
 - **Firebase Anonymous Authentication** identifies contestants without requiring player accounts.
-- **Firebase Google sign-in** identifies the quiz host.
+- **Firebase Email/Password sign-in** identifies the quiz host on the TV browser, with Google sign-in available as a secondary option.
 - **Firebase Security Rules** ensure that only the approved host account can create/control games and that players cannot alter scores or read hidden answers.
 - A TV browser displays the lobby, questions, answer progress, and leaderboard.
 - Phones act as answer controllers using a room code or QR code.
@@ -60,7 +60,7 @@ Deferred until after the MVP:
 ## Immediate next steps
 
 1. Create and configure the Firebase project.
-2. Enable Anonymous Authentication and Google sign-in.
+2. Enable Anonymous Authentication and Email/Password sign-in, with Google sign-in optional.
 3. Create the Realtime Database in locked mode.
 4. Review and adapt the example security rules.
 5. Implement the static host/player frontend.

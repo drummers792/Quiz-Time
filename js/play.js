@@ -88,3 +88,93 @@ answerButtons.forEach((button) => {
     showPlayerState('submitted');
   });
 });
+
+const playerAuthDiagnostic = document.querySelector('#player-auth-diagnostic');
+const playerNetworkDiagnostic = document.querySelector('#player-network-diagnostic');
+const playerDatabaseDiagnostic = document.querySelector('#player-database-diagnostic');
+const playerUidDiagnostic = document.querySelector('#player-uid-diagnostic');
+
+function setPlayerDiagnostic(element, text, tone = '') {
+  if (!element) return;
+  element.textContent = text;
+  element.classList.remove('is-good', 'is-warning', 'is-error');
+  if (tone) {
+    element.classList.add(`is-${tone}`);
+  }
+}
+
+function shortPlayerUid(uid) {
+  return uid ? `${uid.slice(0, 8)}…${uid.slice(-4)}` : 'None';
+}
+
+function friendlyPlayerAuthError(error) {
+  const code = error?.code || 'unknown-error';
+  const messages = {
+    'auth/configuration-not-found': 'Anonymous sign-in is not enabled in Firebase Authentication.',
+    'auth/network-request-failed': 'Firebase authentication could not be reached. Check the network connection.',
+    'auth/operation-not-allowed': 'Anonymous sign-in is not enabled in Firebase Authentication.',
+    'auth/too-many-requests': 'Too many sign-in attempts. Wait a moment and try again.',
+  };
+  return `${messages[code] || 'Anonymous sign-in failed.'} (${code})`;
+}
+
+function updatePlayerNetworkDiagnostic() {
+  const online = navigator.onLine;
+  setPlayerDiagnostic(playerNetworkDiagnostic, online ? 'Online' : 'Offline', online ? 'good' : 'error');
+}
+
+async function initialisePlayerFirebase() {
+  updatePlayerNetworkDiagnostic();
+  window.addEventListener('online', updatePlayerNetworkDiagnostic);
+  window.addEventListener('offline', updatePlayerNetworkDiagnostic);
+  setPlayerDiagnostic(playerAuthDiagnostic, 'Loading Firebase', 'warning');
+
+  let firebase;
+  try {
+    firebase = await import('./firebase-client.js');
+  } catch (error) {
+    setPlayerDiagnostic(playerAuthDiagnostic, 'Firebase SDK unavailable', 'error');
+    setPlayerDiagnostic(playerDatabaseDiagnostic, 'Unavailable', 'error');
+    return;
+  }
+
+  const {
+    firebaseAuth,
+    firebaseDatabase,
+    onAuthStateChanged,
+    onValue,
+    ref,
+    signInAnonymously,
+  } = firebase;
+
+  onAuthStateChanged(firebaseAuth, (user) => {
+    if (user) {
+      setPlayerDiagnostic(playerAuthDiagnostic, user.isAnonymous ? 'Signed in anonymously' : 'Signed in', 'good');
+      setPlayerDiagnostic(playerUidDiagnostic, shortPlayerUid(user.uid), 'good');
+    } else {
+      setPlayerDiagnostic(playerAuthDiagnostic, 'Signing in anonymously', 'warning');
+      setPlayerDiagnostic(playerUidDiagnostic, 'None');
+    }
+  });
+
+  onValue(
+    ref(firebaseDatabase, '.info/connected'),
+    (snapshot) => {
+      const connected = snapshot.val() === true;
+      setPlayerDiagnostic(playerDatabaseDiagnostic, connected ? 'Connected' : 'Disconnected', connected ? 'good' : 'warning');
+    },
+    (error) => {
+      setPlayerDiagnostic(playerDatabaseDiagnostic, error.message, 'error');
+    },
+  );
+
+  try {
+    await signInAnonymously(firebaseAuth);
+  } catch (error) {
+    setPlayerDiagnostic(playerAuthDiagnostic, 'Sign-in failed', 'error');
+    joinError.textContent = friendlyPlayerAuthError(error);
+    joinError.hidden = false;
+  }
+}
+
+initialisePlayerFirebase();
