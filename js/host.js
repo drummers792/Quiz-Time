@@ -265,16 +265,19 @@ async function initialiseHostFirebase() {
   } = firebase;
 
   onAuthStateChanged(firebaseAuth, (user) => {
-    const signedIn = Boolean(user);
+    const signedIn = Boolean(user && !user.isAnonymous);
     hostSigninForm.hidden = signedIn;
     googleSigninButton.hidden = signedIn;
     signoutButton.hidden = !signedIn;
 
-    if (user) {
-      const identity = user.email || 'Google host account';
+    if (signedIn) {
+      const identity = user.email || 'Host account';
       setDiagnostic(authDiagnostic, `Signed in: ${identity}`, 'good');
       setDiagnostic(uidDiagnostic, shortUid(user.uid), 'good');
       showHostAuthError('');
+    } else if (user?.isAnonymous) {
+      setDiagnostic(authDiagnostic, 'Host sign-in required', 'warning');
+      setDiagnostic(uidDiagnostic, 'None');
     } else {
       setDiagnostic(authDiagnostic, 'Signed out', 'warning');
       setDiagnostic(uidDiagnostic, 'None');
