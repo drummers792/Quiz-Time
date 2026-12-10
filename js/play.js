@@ -10,6 +10,10 @@ const statePanels = document.querySelectorAll('[data-player-state-panel]');
 const stateButtons = document.querySelectorAll('[data-player-state-button]');
 const answerButtons = document.querySelectorAll('.phone-answer');
 const submittedChoiceTitle = document.querySelector('#submitted-choice-title');
+const joinGameButton = document.querySelector('#join-game-button');
+const playerPreviewNote = document.querySelector('#player-preview-note');
+const playerPreviewControls = document.querySelector('#player-preview-controls');
+const waitingCopy = document.querySelector('#waiting-copy');
 
 function normaliseRoomCode(value) {
   return value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
@@ -31,9 +35,19 @@ function showPlayerState(state) {
   });
 }
 
-function enterPreview(roomCode, nickname) {
+function enterLiveRoom(roomCode, nickname) {
   activeRoomCode.textContent = roomCode;
   activePlayerName.textContent = nickname;
+  joinCard.hidden = true;
+  gameCard.hidden = false;
+  playerPreviewNote.hidden = true;
+  playerPreviewControls.hidden = true;
+  showPlayerState('waiting');
+}
+
+function enterDemoPreview() {
+  activeRoomCode.textContent = 'DEMO';
+  activePlayerName.textContent = 'Preview';
   joinCard.hidden = true;
   gameCard.hidden = false;
   showPlayerState('waiting');
@@ -70,7 +84,7 @@ if (joinForm) {
     }
 
     joinError.hidden = true;
-    enterPreview(roomCode, nickname);
+    void joinLiveRoom(roomCode, nickname);
   });
 }
 
@@ -123,6 +137,120 @@ function updatePlayerNetworkDiagnostic() {
   setPlayerDiagnostic(playerNetworkDiagnostic, online ? 'Online' : 'Offline', online ? 'good' : 'error');
 }
 
+let playerFirebase = null;
+let currentPlayerUser = null;
+let unsubscribeLobbyPlayers = null;
+
+function showJoinError(message) {
+  joinError.textContent = message;
+  joinError.hidden = !message;
+}
+
+function friendlyPlayerDatabaseError(error) {
+  const code = error?.code || error?.message || 'unknown-error';
+  if (/permission/i.test(code)) {
+    return 'The room could not be joined because the database rejected the player write.';
+  }
+  if (/network|unavailable/i.test(code)) {
+    return 'The realtime database could not be reached. Check the network connection.';
+  }
+  return `The room could not be joined. (${code})`;
+}
+
+function countJoinedPlayers(players) {
+  return Object.keys(players || {}).length;
+}
+
+function watchPlayerRoom(roomCode) {
+  if (!playerFirebase) {
+    return;
+  }
+  const { firebaseDatabase, onValue, ref } = playerFirebase;
+
+  if (unsubscribeLobbyPlayers) {
+    unsubscribeLobbyPlayers();
+  }
+  unsubscribeLobbyPlayers = onValue(
+    ref(firebaseDatabase, `sessions/${roomCode}/players`),
+    (snapshot) => {
+      const players = snapshot.val() || {};
+      const connectedCount = Object.values(players).filter((player) => player && player.connected !== false).length;
+      waitingCopy.textContent = connectedCount > 1
+        ? `${connectedCount} players are in the lobby. The game will begin when the quizmaster starts the first question.`
+        : 'You are the first player in the lobby. The game will begin when the quizmaster starts the first question.';
+      showPlayerState('waiting');
+    },
+    () => {
+      waitingCopy.textContent = 'The lobby connection was interrupted. Your answer controller will reconnect when the network returns.';
+      showPlayerState('waiting');
+    },
+  );
+}
+
+async function joinLiveRoom(roomCode, nickname) {
+  if (!playerFirebase) {
+    showJoinError('Firebase is still loading. Wait a moment and try again.');
+    return;
+  }
+  if (!currentPlayerUser) {
+    showJoinError('Anonymous sign-in is still starting. Wait a moment and try again.');
+    return;
+  }
+
+  const {
+    firebaseDatabase,
+    get,
+    onDisconnect,
+    ref,
+    serverTimestamp,
+    set,
+  } = playerFirebase;
+
+  joinGameButton.disabled = true;
+  joinGameButton.textContent = 'Joining…';
+  showJoinError('');
+
+  try {
+    const metaSnapshot = await get(ref(firebaseDatabase, `sessions/${roomCode}/meta`));
+    if (!metaSnapshot.exists()) {
+      showJoinError('No live room exists for that code. Check the TV and try again.');
+      return;
+    }
+
+    const playersSnapshot = await get(ref(firebaseDatabase, `sessions/${roomCode}/players`));
+    const players = playersSnapshot.val() || {};
+    const existingPlayer = players[currentPlayerUser.uid];
+    const meta = metaSnapshot.val() || {};
+    const maxPlayers = Number.isInteger(meta.maxPlayers) ? meta.maxPlayers : 7;
+
+    if (meta.state !== 'lobby' && !existingPlayer) {
+      showJoinError('That room has already started. Ask the host to create a new lobby.');
+      return;
+    }
+
+    if (!existingPlayer && countJoinedPlayers(players) >= maxPlayers) {
+      showJoinError('That room is full. Only seven players can join.');
+      return;
+    }
+
+    const playerRef = ref(firebaseDatabase, `sessions/${roomCode}/players/${currentPlayerUser.uid}`);
+    await set(playerRef, {
+      name: nickname.slice(0, 24),
+      joinedAt: existingPlayer?.joinedAt || serverTimestamp(),
+      connected: true,
+    });
+    await onDisconnect(playerRef).update({ connected: false });
+
+    enterLiveRoom(roomCode, nickname);
+    watchPlayerRoom(roomCode);
+  } catch (error) {
+    showJoinError(friendlyPlayerDatabaseError(error));
+  } finally {
+    joinGameButton.disabled = false;
+    joinGameButton.textContent = 'Join game';
+  }
+}
+
 async function initialisePlayerFirebase() {
   updatePlayerNetworkDiagnostic();
   window.addEventListener('online', updatePlayerNetworkDiagnostic);
@@ -141,13 +269,28 @@ async function initialisePlayerFirebase() {
   const {
     firebaseAuth,
     firebaseDatabase,
+    get,
     onAuthStateChanged,
+    onDisconnect,
     onValue,
     ref,
+    serverTimestamp,
+    set,
     signInAnonymously,
   } = firebase;
 
+  playerFirebase = {
+    firebaseDatabase,
+    get,
+    onDisconnect,
+    onValue,
+    ref,
+    serverTimestamp,
+    set,
+  };
+
   onAuthStateChanged(firebaseAuth, (user) => {
+    currentPlayerUser = user;
     if (user) {
       setPlayerDiagnostic(playerAuthDiagnostic, user.isAnonymous ? 'Signed in anonymously' : 'Signed in', 'good');
       setPlayerDiagnostic(playerUidDiagnostic, shortPlayerUid(user.uid), 'good');
@@ -175,6 +318,10 @@ async function initialisePlayerFirebase() {
     joinError.textContent = friendlyPlayerAuthError(error);
     joinError.hidden = false;
   }
+}
+
+if (new URLSearchParams(window.location.search).get('demo') === '1') {
+  enterDemoPreview();
 }
 
 initialisePlayerFirebase();

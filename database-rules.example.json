@@ -28,8 +28,17 @@
         "players": {
           ".read": "auth != null",
           "$uid": {
-            ".write": "auth != null && auth.uid === $uid",
-            ".validate": "newData.hasChildren(['name', 'joinedAt', 'connected']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 24 && newData.child('joinedAt').isNumber() && newData.child('connected').isBoolean()",
+            ".write": "auth != null && auth.uid === $uid && root.child('sessions').child($sessionId).child('meta').exists() && (data.exists() || root.child('sessions').child($sessionId).child('meta').child('state').val() === 'lobby')",
+            ".validate": "newData.hasChildren(['name', 'joinedAt', 'connected'])",
+            "name": {
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 24"
+            },
+            "joinedAt": {
+              ".validate": "newData.isNumber()"
+            },
+            "connected": {
+              ".validate": "newData.isBoolean()"
+            },
             "$other": {
               ".validate": false
             }
@@ -40,7 +49,13 @@
           "$questionIndex": {
             "$uid": {
               ".write": "auth != null && auth.uid === $uid && !data.exists() && root.child('sessions').child($sessionId).child('players').child(auth.uid).exists() && root.child('sessions').child($sessionId).child('meta').child('state').val() === 'question' && now <= root.child('sessions').child($sessionId).child('meta').child('questionEndsAt').val()",
-              ".validate": "newData.hasChildren(['choice', 'submittedAt']) && newData.child('choice').isNumber() && newData.child('choice').val() >= 0 && newData.child('choice').val() <= 3 && newData.child('submittedAt').isNumber() && newData.child('submittedAt').val() <= now",
+              ".validate": "newData.hasChildren(['choice', 'submittedAt'])",
+              "choice": {
+                ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 3"
+              },
+              "submittedAt": {
+                ".validate": "newData.isNumber() && newData.val() <= now"
+              },
               "$other": {
                 ".validate": false
               }

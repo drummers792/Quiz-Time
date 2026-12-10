@@ -177,7 +177,7 @@ Because only approved hosts can create sessions, room-code guessing mainly expos
 1. Player opens the join URL or enters the room code.
 2. Player signs in anonymously.
 3. Player writes `sessions/{roomCode}/players/{uid}`.
-4. Rules ensure the player can write only their own UID and cannot exceed the player cap.
+4. Rules ensure the player can write only their own UID and a correctly shaped player entry. The MVP client checks the connected-player cap before writing because Realtime Database rules cannot count sibling child nodes.
 
 ### Asking a question
 

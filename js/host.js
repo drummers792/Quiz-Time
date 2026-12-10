@@ -200,6 +200,14 @@ const importSamplePackButton = document.querySelector('#import-sample-pack-butto
 const refreshPacksButton = document.querySelector('#refresh-packs-button');
 const packStatus = document.querySelector('#pack-status');
 const packError = document.querySelector('#pack-error');
+const createRoomButton = document.querySelector('#create-room-button');
+const roomStatus = document.querySelector('#room-status');
+const roomError = document.querySelector('#room-error');
+const lobbyRoomCode = document.querySelector('#lobby-room-code');
+const joinUrlElement = document.querySelector('#join-url');
+const qrImage = document.querySelector('#qr-image');
+const qrPlaceholderText = document.querySelector('#qr-placeholder-text');
+const playerRoster = document.querySelector('#player-roster');
 
 function setDiagnostic(element, text, tone = '') {
   if (!element) return;
@@ -220,6 +228,23 @@ function showPackError(message) {
   packError.hidden = !message;
 }
 
+function showRoomError(message) {
+  roomError.textContent = message;
+  roomError.hidden = !message;
+}
+
+function renderEmptyRoster() {
+  playerRoster.innerHTML = '';
+  for (let index = 0; index < 7; index += 1) {
+    const slot = document.createElement('div');
+    slot.className = 'player-slot';
+    slot.innerHTML = `<span>Player ${index + 1}</span><strong>Waiting</strong>`;
+    playerRoster.append(slot);
+  }
+}
+
+renderEmptyRoster();
+
 function resetQuestionPackUi(message = 'Sign in to load packs.') {
   packSelect.innerHTML = '';
   const option = document.createElement('option');
@@ -230,12 +255,13 @@ function resetQuestionPackUi(message = 'Sign in to load packs.') {
   refreshPacksButton.disabled = true;
   packStatus.textContent = message;
   showPackError('');
+  createRoomButton.disabled = true;
 }
 
 function friendlyDatabaseError(error) {
   const code = error?.code || error?.message || 'unknown-error';
   if (/permission/i.test(code)) {
-    return 'Permission denied. Deploy the question-pack security rules and make sure this host UID is listed under config/hostUids.';
+    return 'Permission denied. Deploy the latest database security rules and make sure this host UID is listed under config/hostUids.';
   }
   if (/network|unavailable/i.test(code)) {
     return 'The Realtime Database could not be reached. Check the network connection.';
@@ -295,6 +321,7 @@ async function initialiseHostFirebase() {
     onAuthStateChanged,
     onValue,
     ref,
+    runTransaction,
     set,
     signInWithEmailAndPassword,
     signInWithPopup,
@@ -302,15 +329,29 @@ async function initialiseHostFirebase() {
   } = firebase;
 
   const loadedPacks = new Map();
+  const maxPlayers = 7;
   let packLoadToken = 0;
+  let activeHostUser = null;
+  let selectedPackId = '';
+  let selectedPack = null;
+  let activeRoomCode = '';
+  let unsubscribePlayers = null;
+  let roomRestoreToken = 0;
+
+  function updateCreateRoomButton() {
+    createRoomButton.disabled = !(activeHostUser && selectedPack && !activeRoomCode);
+  }
 
   function updateSelectedPackStatus() {
-    const pack = loadedPacks.get(packSelect.value);
-    if (!pack) {
+    selectedPackId = packSelect.value;
+    selectedPack = loadedPacks.get(selectedPackId) || null;
+    if (!selectedPack) {
       packStatus.textContent = 'No pack selected.';
+      updateCreateRoomButton();
       return;
     }
-    packStatus.textContent = `Selected “${pack.title}” — ${pack.questions.length} questions. Correct answers remain host-only.`;
+    packStatus.textContent = `Selected “${selectedPack.title}” — ${selectedPack.questions.length} questions. Correct answers remain host-only.`;
+    updateCreateRoomButton();
   }
 
   function packOperationError(error) {
@@ -353,6 +394,9 @@ async function initialiseHostFirebase() {
       packSelect.innerHTML = '';
 
       if (validPacks.length === 0) {
+        selectedPackId = '';
+        selectedPack = null;
+        updateCreateRoomButton();
         const option = document.createElement('option');
         option.textContent = invalidPacks.length > 0 ? 'No valid packs' : 'No packs found';
         packSelect.append(option);
@@ -427,6 +471,180 @@ async function initialiseHostFirebase() {
     }
   }
 
+  function renderLobbyPlayers(players) {
+    const entries = Object.entries(players || {})
+      .filter(([, player]) => player && typeof player.name === 'string')
+      .sort(([, a], [, b]) => (a.joinedAt || 0) - (b.joinedAt || 0));
+    const connectedCount = entries.filter(([, player]) => player.connected !== false).length;
+
+    playerRoster.innerHTML = '';
+    for (let index = 0; index < maxPlayers; index += 1) {
+      const entry = entries[index];
+      const player = entry?.[1];
+      const connected = player?.connected !== false;
+      const slot = document.createElement('div');
+      slot.className = 'player-slot';
+      if (player) {
+        slot.classList.add('player-slot--filled');
+        if (!connected) {
+          slot.classList.add('player-slot--offline');
+        }
+      }
+
+      const label = document.createElement('span');
+      label.textContent = `Player ${index + 1}${player && !connected ? ' · offline' : ''}`;
+      const name = document.createElement('strong');
+      name.textContent = player ? player.name : 'Waiting';
+      slot.append(label, name);
+      playerRoster.append(slot);
+    }
+
+    roomStatus.textContent = `Room ${activeRoomCode} live — ${connectedCount}/${maxPlayers} players connected.`;
+  }
+
+  function joinUrlForRoom(roomCode) {
+    return new URL(`play.html?room=${encodeURIComponent(roomCode)}`, window.location.href);
+  }
+
+  function activateRoom(roomCode) {
+    activeRoomCode = roomCode;
+    localStorage.setItem('quiz-time-active-room', roomCode);
+    const playerUrl = joinUrlForRoom(roomCode);
+    lobbyRoomCode.textContent = roomCode;
+    joinUrlElement.textContent = `${playerUrl.host}${playerUrl.pathname}${playerUrl.search}`;
+    if (window.qrcode) {
+      const qr = window.qrcode(0, 'M');
+      qr.addData(playerUrl.href);
+      qr.make();
+      qrImage.src = qr.createDataURL(6, 4);
+      qrImage.hidden = false;
+      qrPlaceholderText.hidden = true;
+    } else {
+      qrImage.hidden = true;
+      qrPlaceholderText.hidden = false;
+      qrPlaceholderText.textContent = 'QR unavailable — use the printed join link';
+    }
+    showRoomError('');
+
+    if (unsubscribePlayers) {
+      unsubscribePlayers();
+    }
+    unsubscribePlayers = onValue(
+      ref(firebaseDatabase, `sessions/${roomCode}/players`),
+      (snapshot) => renderLobbyPlayers(snapshot.val() || {}),
+      (error) => showRoomError(friendlyDatabaseError(error)),
+    );
+    updateCreateRoomButton();
+  }
+
+  function resetRoomUi() {
+    roomRestoreToken += 1;
+    if (unsubscribePlayers) {
+      unsubscribePlayers();
+      unsubscribePlayers = null;
+    }
+    activeRoomCode = '';
+    localStorage.removeItem('quiz-time-active-room');
+    lobbyRoomCode.textContent = '------';
+    joinUrlElement.textContent = 'Create a room to show the join link';
+    qrImage.hidden = true;
+    qrImage.removeAttribute('src');
+    qrPlaceholderText.hidden = false;
+    qrPlaceholderText.textContent = 'QR appears after room creation';
+    renderEmptyRoster();
+    roomStatus.textContent = 'No live room.';
+    showRoomError('');
+  }
+
+  qrImage.addEventListener('error', () => {
+    qrImage.hidden = true;
+    qrPlaceholderText.hidden = false;
+    qrPlaceholderText.textContent = 'QR unavailable — use the printed join link';
+  });
+
+  function generateRoomCode() {
+    const alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+    const random = new Uint32Array(6);
+    crypto.getRandomValues(random);
+    return [...random].map((value) => alphabet[value % alphabet.length]).join('');
+  }
+
+  async function resumeActiveRoom(user) {
+    const token = roomRestoreToken + 1;
+    roomRestoreToken = token;
+    const storedRoomCode = localStorage.getItem('quiz-time-active-room');
+    if (!storedRoomCode || activeRoomCode) {
+      return;
+    }
+
+    try {
+      const snapshot = await get(ref(firebaseDatabase, `sessions/${storedRoomCode}/meta`));
+      if (token !== roomRestoreToken) {
+        return;
+      }
+      const meta = snapshot.val();
+      if (snapshot.exists() && meta?.hostUid === user.uid) {
+        activateRoom(storedRoomCode);
+      } else {
+        localStorage.removeItem('quiz-time-active-room');
+      }
+    } catch (error) {
+      if (token === roomRestoreToken) {
+        showRoomError(friendlyDatabaseError(error));
+      }
+    }
+  }
+
+  async function createRoom() {
+    if (!activeHostUser || !selectedPack || activeRoomCode) {
+      return;
+    }
+
+    showRoomError('');
+    createRoomButton.disabled = true;
+    createRoomButton.textContent = 'Creating…';
+    roomStatus.textContent = 'Creating a room…';
+
+    try {
+      for (let attempt = 0; attempt < 6; attempt += 1) {
+        const roomCode = generateRoomCode();
+        const result = await runTransaction(
+          ref(firebaseDatabase, `sessions/${roomCode}/meta`),
+          (current) => {
+            if (current !== null) {
+              return undefined;
+            }
+            return {
+              hostUid: activeHostUser.uid,
+              packId: selectedPackId,
+              state: 'lobby',
+              questionIndex: 0,
+              maxPlayers,
+              createdAt: Date.now(),
+              updatedAt: Date.now(),
+            };
+          },
+        );
+
+        if (result.committed) {
+          activateRoom(roomCode);
+          return;
+        }
+      }
+      throw new Error('Could not allocate an unused room code. Try again.');
+    } catch (error) {
+      roomStatus.textContent = 'Room creation failed.';
+      showRoomError(packOperationError(error));
+    } finally {
+      createRoomButton.textContent = 'Create room';
+      updateCreateRoomButton();
+    }
+  }
+
+  createRoomButton.addEventListener('click', () => {
+    void createRoom();
+  });
+
   packSelect.addEventListener('change', updateSelectedPackStatus);
   refreshPacksButton.addEventListener('click', () => {
     void loadQuestionPacks();
@@ -437,6 +655,7 @@ async function initialiseHostFirebase() {
 
   onAuthStateChanged(firebaseAuth, (user) => {
     const signedIn = Boolean(user && !user.isAnonymous);
+    activeHostUser = signedIn ? user : null;
     hostSigninForm.hidden = signedIn;
     googleSigninButton.hidden = signedIn;
     signoutButton.hidden = !signedIn;
@@ -446,9 +665,13 @@ async function initialiseHostFirebase() {
       setDiagnostic(authDiagnostic, `Signed in: ${identity}`, 'good');
       setDiagnostic(uidDiagnostic, shortUid(user.uid), 'good');
       showHostAuthError('');
+      void resumeActiveRoom(user);
       void loadQuestionPacks();
     } else {
       packLoadToken += 1;
+      selectedPackId = '';
+      selectedPack = null;
+      resetRoomUi();
       resetQuestionPackUi();
       if (user?.isAnonymous) {
         setDiagnostic(authDiagnostic, 'Host sign-in required', 'warning');
