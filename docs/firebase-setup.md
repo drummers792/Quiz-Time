@@ -91,7 +91,9 @@ Question packs live under `questionPacks` and include correct answers. Because t
 - question packs must not be copied wholesale into public session state;
 - only text and answer options are copied to `publicQuestion`.
 
-For the MVP, a simple host import flow can write a validated JSON pack. Manual entry through the Firebase console is also possible while testing.
+For the MVP, the signed-in host page can validate and import the bundled development sample into `questionPacks/sample-brain-burst`. This import requires the example security rules to be deployed and the current host UID to appear in `config/hostUids`; locked-mode default rules deny the write. Manual entry through the Firebase console is also possible while testing.
+
+The sample pack is public development data. Real question packs should be kept out of the static public site and stored only in the host-only database location.
 
 ## 8. Frontend integration
 

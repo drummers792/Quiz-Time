@@ -1,0 +1,50 @@
+{
+  "id": "sample-brain-burst",
+  "title": "Sample Brain Burst",
+  "description": "A six-question mixed sample pack for development and emulator testing.",
+  "version": 1,
+  "questions": [
+    {
+      "text": "Which planet is known as the Red Planet?",
+      "options": ["Venus", "Mars", "Jupiter", "Mercury"],
+      "correctIndex": 1,
+      "timeLimitSeconds": 20,
+      "explanation": "Mars appears red because iron oxide dust covers much of its surface."
+    },
+    {
+      "text": "What is the largest mammal in the world?",
+      "options": ["African elephant", "Blue whale", "Giraffe", "Hippopotamus"],
+      "correctIndex": 1,
+      "timeLimitSeconds": 15,
+      "explanation": "Blue whales can grow to around 30 metres long."
+    },
+    {
+      "text": "Which country invented the original paper version of the crossword puzzle?",
+      "options": ["United States", "France", "United Kingdom", "Italy"],
+      "correctIndex": 0,
+      "timeLimitSeconds": 20,
+      "explanation": "The first modern crossword was published in New York in 1913."
+    },
+    {
+      "text": "How many players are on a football team on the pitch at the start of a match?",
+      "options": ["9", "10", "11", "12"],
+      "correctIndex": 2,
+      "timeLimitSeconds": 10,
+      "explanation": "Each association football team starts with eleven players."
+    },
+    {
+      "text": "Which musical instrument has keys, pedals, and strings inside?",
+      "options": ["Accordion", "Piano", "Violin", "Trumpet"],
+      "correctIndex": 1,
+      "timeLimitSeconds": 15,
+      "explanation": "A piano produces sound when its keys cause hammers to strike strings."
+    },
+    {
+      "text": "In computing, what does HTML primarily describe?",
+      "options": ["Page structure", "Network speed", "Database security", "Image compression"],
+      "correctIndex": 0,
+      "timeLimitSeconds": 20,
+      "explanation": "HTML is a markup language used to structure content on web pages."
+    }
+  ]
+}

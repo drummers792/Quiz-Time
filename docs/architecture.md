@@ -92,7 +92,10 @@ config/
 
 questionPacks/
   PACK_ID/
+    id: string, recommended
     title: string
+    description: string, optional
+    version: number, optional
     questions/
       QUESTION_INDEX/
         text: string
@@ -149,7 +152,7 @@ sessions/
         lastResponseMs: number, optional
 ```
 
-Correct answers remain in `questionPacks`, which is readable only by approved host identities. The host copies only the question text and options into `publicQuestion`. When the question closes, the host writes `correctIndex` into `reveal`.
+Correct answers remain in `questionPacks`, which is readable only by approved host identities. The detailed validation contract is documented in `docs/question-pack-schema.md` and implemented by `js/question-pack.js`. The host copies only the question text and options into `publicQuestion`. When the question closes, the host writes `correctIndex` into `reveal`.
 
 ## Room codes
 

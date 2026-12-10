@@ -1,3 +1,5 @@
+import { validateQuestionPack } from './question-pack.js';
+
 const panels = document.querySelectorAll('[data-state-panel]');
 const buttons = document.querySelectorAll('[data-state-button]');
 const presenter = document.querySelector('.host-presenter');
@@ -193,6 +195,11 @@ const authDiagnostic = document.querySelector('#auth-diagnostic');
 const networkDiagnostic = document.querySelector('#network-diagnostic');
 const databaseDiagnostic = document.querySelector('#database-diagnostic');
 const uidDiagnostic = document.querySelector('#uid-diagnostic');
+const packSelect = document.querySelector('#pack-select');
+const importSamplePackButton = document.querySelector('#import-sample-pack-button');
+const refreshPacksButton = document.querySelector('#refresh-packs-button');
+const packStatus = document.querySelector('#pack-status');
+const packError = document.querySelector('#pack-error');
 
 function setDiagnostic(element, text, tone = '') {
   if (!element) return;
@@ -206,6 +213,34 @@ function setDiagnostic(element, text, tone = '') {
 function showHostAuthError(message) {
   hostAuthError.textContent = message;
   hostAuthError.hidden = !message;
+}
+
+function showPackError(message) {
+  packError.textContent = message;
+  packError.hidden = !message;
+}
+
+function resetQuestionPackUi(message = 'Sign in to load packs.') {
+  packSelect.innerHTML = '';
+  const option = document.createElement('option');
+  option.textContent = 'Sign in to load packs';
+  packSelect.append(option);
+  packSelect.disabled = true;
+  importSamplePackButton.disabled = true;
+  refreshPacksButton.disabled = true;
+  packStatus.textContent = message;
+  showPackError('');
+}
+
+function friendlyDatabaseError(error) {
+  const code = error?.code || error?.message || 'unknown-error';
+  if (/permission/i.test(code)) {
+    return 'Permission denied. Deploy the question-pack security rules and make sure this host UID is listed under config/hostUids.';
+  }
+  if (/network|unavailable/i.test(code)) {
+    return 'The Realtime Database could not be reached. Check the network connection.';
+  }
+  return `The question-pack database operation failed. (${code})`;
 }
 
 function shortUid(uid) {
@@ -256,13 +291,149 @@ async function initialiseHostFirebase() {
     firebaseAuth,
     firebaseDatabase,
     GoogleAuthProvider,
+    get,
     onAuthStateChanged,
     onValue,
     ref,
+    set,
     signInWithEmailAndPassword,
     signInWithPopup,
     signOut,
   } = firebase;
+
+  const loadedPacks = new Map();
+  let packLoadToken = 0;
+
+  function updateSelectedPackStatus() {
+    const pack = loadedPacks.get(packSelect.value);
+    if (!pack) {
+      packStatus.textContent = 'No pack selected.';
+      return;
+    }
+    packStatus.textContent = `Selected “${pack.title}” — ${pack.questions.length} questions. Correct answers remain host-only.`;
+  }
+
+  function packOperationError(error) {
+    if (!error?.code && error?.message) {
+      return error.message;
+    }
+    return friendlyDatabaseError(error);
+  }
+
+  async function loadQuestionPacks() {
+    const token = ++packLoadToken;
+    showPackError('');
+    packStatus.textContent = 'Loading question packs…';
+    packSelect.disabled = true;
+    refreshPacksButton.disabled = true;
+    importSamplePackButton.disabled = true;
+
+    try {
+      const snapshot = await get(ref(firebaseDatabase, 'questionPacks'));
+      if (token !== packLoadToken) {
+        return;
+      }
+
+      const rawPacks = snapshot.val() || {};
+      const validPacks = [];
+      const invalidPacks = [];
+      loadedPacks.clear();
+
+      Object.entries(rawPacks).forEach(([key, rawPack]) => {
+        const result = validateQuestionPack(rawPack);
+        if (result.valid) {
+          validPacks.push([key, result.pack]);
+          loadedPacks.set(key, result.pack);
+        } else {
+          invalidPacks.push([key, result.errors]);
+        }
+      });
+
+      validPacks.sort(([, a], [, b]) => a.title.localeCompare(b.title));
+      packSelect.innerHTML = '';
+
+      if (validPacks.length === 0) {
+        const option = document.createElement('option');
+        option.textContent = invalidPacks.length > 0 ? 'No valid packs' : 'No packs found';
+        packSelect.append(option);
+        packSelect.disabled = true;
+        packStatus.textContent = invalidPacks.length > 0
+          ? 'Question packs were found but failed validation.'
+          : 'No question packs exist yet. Import the sample pack or add one in Firebase.';
+      } else {
+        validPacks.forEach(([key, pack]) => {
+          const option = document.createElement('option');
+          option.value = key;
+          option.textContent = `${pack.title} (${pack.questions.length})`;
+          packSelect.append(option);
+        });
+        packSelect.disabled = false;
+        updateSelectedPackStatus();
+      }
+
+      if (invalidPacks.length > 0) {
+        const details = invalidPacks
+          .slice(0, 2)
+          .map(([key, errors]) => `${key}: ${errors[0]}`)
+          .join(' ');
+        showPackError(`Malformed question pack data. ${details}`);
+      }
+    } catch (error) {
+      if (token === packLoadToken) {
+        packSelect.innerHTML = '';
+        const option = document.createElement('option');
+        option.textContent = 'Packs unavailable';
+        packSelect.append(option);
+        packSelect.disabled = true;
+        packStatus.textContent = 'Question packs could not be loaded.';
+        showPackError(friendlyDatabaseError(error));
+      }
+    } finally {
+      if (token === packLoadToken) {
+        refreshPacksButton.disabled = false;
+        importSamplePackButton.disabled = false;
+      }
+    }
+  }
+
+  async function importSamplePack() {
+    showPackError('');
+    importSamplePackButton.disabled = true;
+    importSamplePackButton.textContent = 'Importing…';
+
+    try {
+      const response = await fetch('question-packs/sample-brain-burst.json', { cache: 'no-store' });
+      if (!response.ok) {
+        throw new Error(`The bundled sample pack could not be loaded from this site. (HTTP ${response.status})`);
+      }
+
+      const samplePack = await response.json();
+      const validation = validateQuestionPack(samplePack);
+      if (!validation.valid) {
+        throw new Error(`The bundled sample pack is malformed: ${validation.errors[0]}`);
+      }
+
+      const packId = validation.pack.id || 'sample-brain-burst';
+      await set(ref(firebaseDatabase, `questionPacks/${packId}`), validation.pack);
+      packStatus.textContent = `Imported “${validation.pack.title}”. Refreshing packs…`;
+      await loadQuestionPacks();
+      packSelect.value = packId;
+      updateSelectedPackStatus();
+    } catch (error) {
+      showPackError(packOperationError(error));
+    } finally {
+      importSamplePackButton.disabled = false;
+      importSamplePackButton.textContent = 'Import sample pack';
+    }
+  }
+
+  packSelect.addEventListener('change', updateSelectedPackStatus);
+  refreshPacksButton.addEventListener('click', () => {
+    void loadQuestionPacks();
+  });
+  importSamplePackButton.addEventListener('click', () => {
+    void importSamplePack();
+  });
 
   onAuthStateChanged(firebaseAuth, (user) => {
     const signedIn = Boolean(user && !user.isAnonymous);
@@ -275,12 +446,17 @@ async function initialiseHostFirebase() {
       setDiagnostic(authDiagnostic, `Signed in: ${identity}`, 'good');
       setDiagnostic(uidDiagnostic, shortUid(user.uid), 'good');
       showHostAuthError('');
-    } else if (user?.isAnonymous) {
-      setDiagnostic(authDiagnostic, 'Host sign-in required', 'warning');
-      setDiagnostic(uidDiagnostic, 'None');
+      void loadQuestionPacks();
     } else {
-      setDiagnostic(authDiagnostic, 'Signed out', 'warning');
-      setDiagnostic(uidDiagnostic, 'None');
+      packLoadToken += 1;
+      resetQuestionPackUi();
+      if (user?.isAnonymous) {
+        setDiagnostic(authDiagnostic, 'Host sign-in required', 'warning');
+        setDiagnostic(uidDiagnostic, 'None');
+      } else {
+        setDiagnostic(authDiagnostic, 'Signed out', 'warning');
+        setDiagnostic(uidDiagnostic, 'None');
+      }
     }
   });
 
