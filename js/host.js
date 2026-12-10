@@ -609,21 +609,19 @@ async function initialiseHostFirebase() {
       for (let attempt = 0; attempt < 6; attempt += 1) {
         const roomCode = generateRoomCode();
         const result = await runTransaction(
-          ref(firebaseDatabase, `sessions/${roomCode}`),
+          ref(firebaseDatabase, `sessions/${roomCode}/meta`),
           (current) => {
             if (current !== null) {
               return undefined;
             }
             return {
-              meta: {
-                hostUid: activeHostUser.uid,
-                packId: selectedPackId,
-                state: 'lobby',
-                questionIndex: 0,
-                maxPlayers,
-                createdAt: Date.now(),
-                updatedAt: Date.now(),
-              },
+              hostUid: activeHostUser.uid,
+              packId: selectedPackId,
+              state: 'lobby',
+              questionIndex: 0,
+              maxPlayers,
+              createdAt: Date.now(),
+              updatedAt: Date.now(),
             };
           },
         );
