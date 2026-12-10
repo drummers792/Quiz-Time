@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Play — Quiz-Time</title>
+  <meta name="description" content="Join and play Quiz-Time from a phone browser.">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body class="player-body">
+  <main class="player-shell">
+    <section class="phone-card" id="join-card" aria-labelledby="join-title">
+      <p class="eyebrow">Player controller</p>
+      <h1 class="phone-title" id="join-title">Join the quiz.</h1>
+      <p class="phone-copy">Enter the six-character room code shown on the TV, then choose the name everyone will see.</p>
+
+      <form class="nickname-form" id="player-join-form">
+        <div>
+          <label for="room-code">Room code</label>
+          <input id="room-code" name="room" type="text" inputmode="latin" autocomplete="off" maxlength="6" placeholder="K7P2Q9" required>
+        </div>
+        <div>
+          <label for="nickname">Nickname</label>
+          <input id="nickname" name="nickname" type="text" autocomplete="nickname" maxlength="18" placeholder="Your quiz name" required>
+        </div>
+        <button class="button button--secondary" type="submit">Join game</button>
+        <p class="form-error" id="join-error" role="alert" hidden></p>
+      </form>
+
+      <p class="demo-note">Static shell preview: joining is not connected to Firebase yet.</p>
+    </section>
+
+    <section class="phone-card" id="game-card" hidden aria-live="polite">
+      <div class="player-topline">
+        <span>Room <span class="room-chip" id="active-room-code">K7P2Q9</span></span>
+        <span id="active-player-name">Player</span>
+      </div>
+
+      <div class="phone-state" data-player-state-panel="waiting">
+        <p class="eyebrow">You are in</p>
+        <h1 class="phone-title">Waiting for the host…</h1>
+        <div class="waiting-animation" aria-hidden="true"><span></span><span></span><span></span></div>
+        <p class="phone-copy">The game will begin when the quizmaster starts the first question.</p>
+      </div>
+
+      <div class="phone-state" data-player-state-panel="question" hidden>
+        <p class="eyebrow">Question 1</p>
+        <h1 class="phone-title">Choose your answer.</h1>
+        <p class="phone-question">Which planet is known as the Red Planet?</p>
+        <div class="phone-answers" aria-label="Answer choices">
+          <button class="phone-answer answer-a" type="button"><span class="answer-letter">A</span><span>Venus</span></button>
+          <button class="phone-answer answer-b" type="button"><span class="answer-letter">B</span><span>Mars</span></button>
+          <button class="phone-answer answer-c" type="button"><span class="answer-letter">C</span><span>Jupiter</span></button>
+          <button class="phone-answer answer-d" type="button"><span class="answer-letter">D</span><span>Mercury</span></button>
+        </div>
+      </div>
+
+      <div class="phone-state" data-player-state-panel="submitted" hidden>
+        <p class="eyebrow">Answer locked</p>
+        <h1 class="phone-title" id="submitted-choice-title">You chose Mars.</h1>
+        <div class="confirmation-card">Answer submitted. Wait for the host to reveal the correct choice.</div>
+        <div class="mini-scoreboard">
+          <div><span>Your score</span><strong>0</strong></div>
+          <div><span>Position</span><strong>—</strong></div>
+        </div>
+      </div>
+
+      <div class="phone-state" data-player-state-panel="reveal" hidden>
+        <p class="eyebrow">Reveal</p>
+        <h1 class="phone-title">Correct. Well played.</h1>
+        <div class="result-card">B — Mars was the correct answer. You gained 500 points.</div>
+        <div class="mini-scoreboard">
+          <div><span>Your score</span><strong>500</strong></div>
+          <div><span>Position</span><strong>1st</strong></div>
+        </div>
+      </div>
+
+      <div class="phone-state" data-player-state-panel="finished" hidden>
+        <p class="eyebrow">Game over</p>
+        <h1 class="phone-title">You finished 1st.</h1>
+        <div class="result-card">Final score: 4,300 points.</div>
+        <p class="phone-copy">The host can now close the session or start another room.</p>
+      </div>
+
+      <p class="demo-note">Preview the planned player states below. Real answers will be locked by Firebase rules in the integrated version.</p>
+      <div class="player-preview-tabs" role="group" aria-label="Preview player screen state">
+        <button class="preview-tab" type="button" data-player-state-button="waiting" aria-pressed="true">Waiting</button>
+        <button class="preview-tab" type="button" data-player-state-button="question" aria-pressed="false">Question</button>
+        <button class="preview-tab" type="button" data-player-state-button="reveal" aria-pressed="false">Reveal</button>
+        <button class="preview-tab" type="button" data-player-state-button="finished" aria-pressed="false">Final</button>
+      </div>
+    </section>
+  </main>
+
+  <script src="js/play.js" defer></script>
+</body>
+</html>
