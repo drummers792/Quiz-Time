@@ -176,6 +176,24 @@
           </dl>
         </section>
 
+        <section class="control-card" id="question-pack-card">
+          <h2>Question pack</h2>
+          <p>Sign in as host to list, validate, import, and select host-only question packs.</p>
+
+          <label class="pack-label" for="pack-select">Available packs</label>
+          <select class="pack-select" id="pack-select" disabled>
+            <option>Sign in to load packs</option>
+          </select>
+
+          <div class="control-stack pack-actions">
+            <button class="button button--secondary" type="button" id="import-sample-pack-button" disabled>Import sample pack</button>
+            <button class="button button--ghost" type="button" id="refresh-packs-button" disabled>Refresh packs</button>
+          </div>
+
+          <p class="pack-status" id="pack-status">No pack selected.</p>
+          <p class="form-error" id="pack-error" role="alert" hidden></p>
+        </section>
+
         <section class="control-card">
           <h2>Room controls</h2>
           <p>Realtime room creation is the next milestone after authentication is verified.</p>
@@ -194,6 +212,7 @@
             <li>Add public web config</li>
             <li>Enable email/password and anonymous auth</li>
             <li>Create host user in Firebase Authentication</li>
+            <li>Import or create a validated question pack</li>
             <li>Connect realtime room state</li>
             <li>Validate security rules in emulator</li>
           </ul>

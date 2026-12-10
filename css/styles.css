@@ -1010,6 +1010,45 @@ a {
   box-shadow: 0 0 0 4px rgba(53, 214, 255, 0.12);
 }
 
+.pack-label {
+  display: block;
+  margin-top: 1rem;
+  color: var(--ink);
+  font-size: 0.9rem;
+  font-weight: 900;
+}
+
+.pack-select {
+  width: 100%;
+  min-height: 2.9rem;
+  margin-top: 0.45rem;
+  padding: 0.7rem 0.85rem;
+  border: 2px solid rgba(255, 255, 255, 0.16);
+  border-radius: var(--radius-sm);
+  outline: none;
+  color: var(--ink);
+  background: rgba(7, 16, 31, 0.72);
+  font-weight: 800;
+}
+
+.pack-select:focus {
+  border-color: var(--cyan);
+  box-shadow: 0 0 0 4px rgba(53, 214, 255, 0.12);
+}
+
+.pack-select option {
+  color: #07101f;
+}
+
+.pack-actions {
+  margin-top: 0.7rem;
+}
+
+.pack-status {
+  margin-bottom: 0;
+  font-size: 0.92rem;
+}
+
 .auth-secondary-actions {
   margin-top: 0.7rem;
 }

@@ -13,8 +13,10 @@ export {
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 
 export {
+  get,
   onValue,
   ref,
+  set,
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js';
 
 export const firebaseApp = initializeApp(firebaseConfig);
