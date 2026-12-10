@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quiz-Time</title>
+  <meta name="description" content="A browser-based multiplayer quiz game for TV hosts and phone players.">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body class="landing-page">
+  <main class="landing-shell">
+    <section class="hero" aria-labelledby="page-title">
+      <p class="eyebrow">Live party quiz</p>
+      <h1 id="page-title">Quiz-Time</h1>
+      <p class="tagline">One TV host. Seven phones. No app install.</p>
+      <p class="status-banner">Static application shell — Firebase gameplay integration comes next.</p>
+    </section>
+
+    <section class="mode-grid" aria-label="Choose how to play">
+      <article class="mode-card host-mode">
+        <div class="mode-card__icon" aria-hidden="true">TV</div>
+        <h2>Host a game</h2>
+        <p>Show the lobby, questions, answers and leaderboard on the big screen.</p>
+        <a class="button button--primary" href="host.html">Open host screen</a>
+        <ul class="feature-list">
+          <li>Google sign-in planned</li>
+          <li>Room code and QR join</li>
+          <li>Host-controlled rounds</li>
+        </ul>
+      </article>
+
+      <article class="mode-card player-mode">
+        <div class="mode-card__icon" aria-hidden="true">7</div>
+        <h2>Join a game</h2>
+        <p>Enter the room code shown on the TV and answer from your phone browser.</p>
+        <form id="quick-join-form" class="join-form" action="play.html" method="get">
+          <label for="quick-room">Room code</label>
+          <div class="join-form__row">
+            <input id="quick-room" name="room" type="text" inputmode="latin" autocomplete="off" maxlength="6" placeholder="K7P2Q9" aria-describedby="quick-room-help">
+            <button class="button button--secondary" type="submit">Join</button>
+          </div>
+          <p id="quick-room-help" class="form-help">Six letters or numbers, shown on the host screen.</p>
+        </form>
+      </article>
+    </section>
+
+    <section class="how-it-works" aria-labelledby="how-title">
+      <h2 id="how-title">How it works</h2>
+      <div class="steps">
+        <article>
+          <span class="step-number">1</span>
+          <h3>Host opens the TV display</h3>
+          <p>The quizmaster signs in, chooses a question pack and creates a room.</p>
+        </article>
+        <article>
+          <span class="step-number">2</span>
+          <h3>Players join by phone</h3>
+          <p>Up to seven contestants enter the room code or scan the QR code.</p>
+        </article>
+        <article>
+          <span class="step-number">3</span>
+          <h3>Everyone plays live</h3>
+          <p>Questions appear together, first answers are locked, and scores update after each reveal.</p>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <script src="js/index.js" defer></script>
+</body>
+</html>
