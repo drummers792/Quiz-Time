@@ -149,11 +149,37 @@
           </div>
         </section>
 
+        <section class="control-card" id="host-auth-card">
+          <h2>Host sign-in</h2>
+          <p>Use the host email and password created in Firebase Authentication. Google sign-in remains available as an optional secondary method.</p>
+
+          <form class="auth-form" id="host-signin-form">
+            <label for="host-email">Email</label>
+            <input id="host-email" name="email" type="email" autocomplete="email" required>
+            <label for="host-password">Password</label>
+            <input id="host-password" name="password" type="password" autocomplete="current-password" required>
+            <button class="button button--primary" type="submit" id="email-signin-button">Sign in</button>
+          </form>
+
+          <div class="control-stack auth-secondary-actions">
+            <button class="button button--ghost" type="button" id="google-signin-button">Sign in with Google</button>
+            <button class="button button--secondary" type="button" id="signout-button" hidden>Sign out</button>
+          </div>
+
+          <p class="form-error" id="host-auth-error" role="alert" hidden></p>
+
+          <dl class="diagnostic-list" aria-label="Development diagnostics">
+            <div><dt>Authentication</dt><dd id="auth-diagnostic">Starting</dd></div>
+            <div><dt>Network</dt><dd id="network-diagnostic">Checking</dd></div>
+            <div><dt>Database</dt><dd id="database-diagnostic">Not connected</dd></div>
+            <div><dt>Host UID</dt><dd id="uid-diagnostic">None</dd></div>
+          </dl>
+        </section>
+
         <section class="control-card">
-          <h2>Host controls</h2>
-          <p>These controls are visual placeholders until Firebase authentication and realtime sessions are connected.</p>
+          <h2>Room controls</h2>
+          <p>Realtime room creation is the next milestone after authentication is verified.</p>
           <div class="control-stack">
-            <button class="button button--primary" type="button" disabled>Sign in with Google</button>
             <button class="button button--secondary" type="button" disabled>Create room</button>
             <button class="button button--ghost" type="button" disabled>Start game</button>
             <button class="button button--ghost" type="button" disabled>Reveal answer</button>
@@ -166,7 +192,8 @@
           <ul class="check-list">
             <li>Configure Firebase project</li>
             <li>Add public web config</li>
-            <li>Enable Google and anonymous auth</li>
+            <li>Enable email/password and anonymous auth</li>
+            <li>Create host user in Firebase Authentication</li>
             <li>Connect realtime room state</li>
             <li>Validate security rules in emulator</li>
           </ul>
@@ -175,6 +202,6 @@
     </div>
   </main>
 
-  <script src="js/host.js" defer></script>
+  <script type="module" src="js/host.js"></script>
 </body>
 </html>

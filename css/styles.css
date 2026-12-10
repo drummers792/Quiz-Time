@@ -976,6 +976,86 @@ a {
   font-size: 0.78rem;
 }
 
+/* Authentication and diagnostics */
+.auth-form {
+  display: grid;
+  gap: 0.55rem;
+  margin-top: 1rem;
+}
+
+.auth-form label {
+  color: var(--ink);
+  font-size: 0.9rem;
+  font-weight: 900;
+}
+
+.auth-form input {
+  width: 100%;
+  min-height: 2.9rem;
+  padding: 0.7rem 0.85rem;
+  border: 2px solid rgba(255, 255, 255, 0.16);
+  border-radius: var(--radius-sm);
+  outline: none;
+  color: var(--ink);
+  background: rgba(7, 16, 31, 0.72);
+  font-weight: 800;
+}
+
+.auth-form input:focus {
+  border-color: var(--cyan);
+  box-shadow: 0 0 0 4px rgba(53, 214, 255, 0.12);
+}
+
+.auth-secondary-actions {
+  margin-top: 0.7rem;
+}
+
+.diagnostic-list {
+  display: grid;
+  gap: 0.5rem;
+  margin: 1rem 0 0;
+  padding: 0.8rem;
+  border-radius: var(--radius-sm);
+  background: rgba(7, 16, 31, 0.46);
+}
+
+.diagnostic-list div {
+  display: grid;
+  grid-template-columns: 6.5rem 1fr;
+  gap: 0.6rem;
+  align-items: baseline;
+}
+
+.diagnostic-list dt {
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 900;
+}
+
+.diagnostic-list dd {
+  margin: 0;
+  color: var(--ink);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.76rem;
+  overflow-wrap: anywhere;
+}
+
+.diagnostic-list dd.is-good {
+  color: var(--green);
+}
+
+.diagnostic-list dd.is-warning {
+  color: var(--yellow);
+}
+
+.diagnostic-list dd.is-error {
+  color: var(--red);
+}
+
+.player-diagnostics {
+  margin-top: 1rem;
+}
+
 /* Buzz virtual host */
 .stage-card {
   position: relative;

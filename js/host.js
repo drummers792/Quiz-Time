@@ -181,3 +181,157 @@ buttons.forEach((button) => {
 });
 
 scheduleHost('lobby');
+
+const hostSigninForm = document.querySelector('#host-signin-form');
+const hostEmailInput = document.querySelector('#host-email');
+const hostPasswordInput = document.querySelector('#host-password');
+const emailSigninButton = document.querySelector('#email-signin-button');
+const googleSigninButton = document.querySelector('#google-signin-button');
+const signoutButton = document.querySelector('#signout-button');
+const hostAuthError = document.querySelector('#host-auth-error');
+const authDiagnostic = document.querySelector('#auth-diagnostic');
+const networkDiagnostic = document.querySelector('#network-diagnostic');
+const databaseDiagnostic = document.querySelector('#database-diagnostic');
+const uidDiagnostic = document.querySelector('#uid-diagnostic');
+
+function setDiagnostic(element, text, tone = '') {
+  if (!element) return;
+  element.textContent = text;
+  element.classList.remove('is-good', 'is-warning', 'is-error');
+  if (tone) {
+    element.classList.add(`is-${tone}`);
+  }
+}
+
+function showHostAuthError(message) {
+  hostAuthError.textContent = message;
+  hostAuthError.hidden = !message;
+}
+
+function shortUid(uid) {
+  return uid ? `${uid.slice(0, 8)}…${uid.slice(-4)}` : 'None';
+}
+
+function friendlyAuthError(error) {
+  const code = error?.code || 'unknown-error';
+  const messages = {
+    'auth/configuration-not-found': 'This sign-in method is not enabled in Firebase Authentication.',
+    'auth/invalid-credential': 'The email or password was not accepted. Check the host user in Firebase Authentication.',
+    'auth/invalid-email': 'Enter a valid email address.',
+    'auth/missing-password': 'Enter the host password.',
+    'auth/network-request-failed': 'Firebase authentication could not be reached. Check the network connection.',
+    'auth/popup-blocked': 'The browser blocked the Google sign-in popup.',
+    'auth/popup-closed-by-user': 'The Google sign-in popup was closed before sign-in finished.',
+    'auth/too-many-requests': 'Too many sign-in attempts. Wait a moment and try again.',
+    'auth/unauthorized-domain': 'This domain is not authorised in Firebase Authentication settings.',
+    'auth/user-disabled': 'This host user is disabled in Firebase Authentication.',
+    'auth/user-not-found': 'No Firebase host user exists for that email address.',
+    'auth/wrong-password': 'The host password is incorrect.',
+  };
+  return `${messages[code] || 'Firebase sign-in failed.'} (${code})`;
+}
+
+function updateNetworkDiagnostic() {
+  const online = navigator.onLine;
+  setDiagnostic(networkDiagnostic, online ? 'Online' : 'Offline', online ? 'good' : 'error');
+}
+
+async function initialiseHostFirebase() {
+  updateNetworkDiagnostic();
+  window.addEventListener('online', updateNetworkDiagnostic);
+  window.addEventListener('offline', updateNetworkDiagnostic);
+  setDiagnostic(authDiagnostic, 'Loading Firebase', 'warning');
+
+  let firebase;
+  try {
+    firebase = await import('./firebase-client.js');
+  } catch (error) {
+    setDiagnostic(authDiagnostic, 'Firebase SDK unavailable', 'error');
+    setDiagnostic(databaseDiagnostic, 'Unavailable', 'error');
+    showHostAuthError('The Firebase SDK could not be loaded. Check the network connection and CDN access.');
+    return;
+  }
+
+  const {
+    firebaseAuth,
+    firebaseDatabase,
+    GoogleAuthProvider,
+    onAuthStateChanged,
+    onValue,
+    ref,
+    signInWithEmailAndPassword,
+    signInWithPopup,
+    signOut,
+  } = firebase;
+
+  onAuthStateChanged(firebaseAuth, (user) => {
+    const signedIn = Boolean(user);
+    hostSigninForm.hidden = signedIn;
+    googleSigninButton.hidden = signedIn;
+    signoutButton.hidden = !signedIn;
+
+    if (user) {
+      const identity = user.email || 'Google host account';
+      setDiagnostic(authDiagnostic, `Signed in: ${identity}`, 'good');
+      setDiagnostic(uidDiagnostic, shortUid(user.uid), 'good');
+      showHostAuthError('');
+    } else {
+      setDiagnostic(authDiagnostic, 'Signed out', 'warning');
+      setDiagnostic(uidDiagnostic, 'None');
+    }
+  });
+
+  onValue(
+    ref(firebaseDatabase, '.info/connected'),
+    (snapshot) => {
+      const connected = snapshot.val() === true;
+      setDiagnostic(databaseDiagnostic, connected ? 'Connected' : 'Disconnected', connected ? 'good' : 'warning');
+    },
+    (error) => {
+      setDiagnostic(databaseDiagnostic, error.message, 'error');
+    },
+  );
+
+  hostSigninForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    showHostAuthError('');
+    emailSigninButton.disabled = true;
+    emailSigninButton.textContent = 'Signing in…';
+    setDiagnostic(authDiagnostic, 'Signing in', 'warning');
+
+    try {
+      await signInWithEmailAndPassword(firebaseAuth, hostEmailInput.value.trim(), hostPasswordInput.value);
+      hostPasswordInput.value = '';
+    } catch (error) {
+      setDiagnostic(authDiagnostic, 'Sign-in failed', 'error');
+      showHostAuthError(friendlyAuthError(error));
+    } finally {
+      emailSigninButton.disabled = false;
+      emailSigninButton.textContent = 'Sign in';
+    }
+  });
+
+  googleSigninButton.addEventListener('click', async () => {
+    showHostAuthError('');
+    googleSigninButton.disabled = true;
+
+    try {
+      await signInWithPopup(firebaseAuth, new GoogleAuthProvider());
+    } catch (error) {
+      showHostAuthError(friendlyAuthError(error));
+    } finally {
+      googleSigninButton.disabled = false;
+    }
+  });
+
+  signoutButton.addEventListener('click', async () => {
+    showHostAuthError('');
+    try {
+      await signOut(firebaseAuth);
+    } catch (error) {
+      showHostAuthError(friendlyAuthError(error));
+    }
+  });
+}
+
+initialiseHostFirebase();

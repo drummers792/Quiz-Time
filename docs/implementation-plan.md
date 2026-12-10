@@ -41,7 +41,7 @@ Recommended MVP decisions:
 - Create the public GitHub repository.
 - Add this planning documentation.
 - Create the Firebase project.
-- Enable Anonymous and Google authentication.
+- Enable Anonymous and Email/Password authentication, with Google optional.
 - Create the Realtime Database in locked mode.
 - Decide the initial question-pack JSON format.
 
@@ -75,14 +75,14 @@ Recommended MVP decisions:
 
 - Add Firebase modular SDK imports.
 - Add the public Firebase web configuration.
-- Implement Google sign-in/sign-out for the host.
+- Implement Email/Password sign-in/sign-out for the host, with Google as an optional secondary method.
 - Implement anonymous sign-in for players.
 - Add error handling for unavailable network/database connectivity.
 - Add a small diagnostic display during development.
 
 ### Acceptance criteria
 
-- Host can sign in using Google.
+- Host can sign in using email/password.
 - Player browser receives an anonymous UID.
 - Authentication state survives a normal page refresh.
 - No player-facing sign-in complexity is introduced.

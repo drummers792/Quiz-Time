@@ -27,10 +27,11 @@ The `databaseURL` is region-specific. Copy the exact value shown by Firebase rat
 In **Build → Authentication → Sign-in method**:
 
 1. Enable **Anonymous** authentication for players.
-2. Enable **Google** sign-in for the host.
-3. Select the appropriate project support email when prompted.
+2. Enable **Email/Password** authentication for the host. This is the primary TV-friendly sign-in method because the TV browser does not need an attached Google account.
+3. Optionally enable **Google** sign-in as a secondary host method for a laptop or phone browser.
+4. In **Authentication → Users**, choose **Add user** and create the host email/password account. Use a strong password that is practical to type on the TV browser.
 
-No player registration or password reset flow is needed for the MVP.
+No player registration or password reset flow is needed for the MVP. The host password is verified by Firebase and must never be embedded in the public JavaScript.
 
 ## 4. Create the Realtime Database
 
@@ -51,8 +52,8 @@ config/hostUids/{HOST_FIREBASE_UID}: true
 
 The workflow is:
 
-1. Implement host Google sign-in.
-2. Sign in once using the intended host Google account.
+1. Implement host email/password sign-in.
+2. Sign in once using the intended host account.
 3. Open **Authentication → Users** in the Firebase console.
 4. Copy that user's UID.
 5. In the Realtime Database data editor, create:

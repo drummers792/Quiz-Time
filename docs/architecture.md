@@ -16,7 +16,7 @@ TV browser                           Phone browsers
                 Firebase services
         +----------------+-------------------+
         | Authentication                   |
-        | - Google sign-in for host        |
+        | - Email/password sign-in for host |
         | - Anonymous sign-in for players  |
         |                                  |
         | Realtime Database                |
@@ -56,7 +56,7 @@ TV-oriented display and quizmaster console. It should prioritize:
 - leaderboard;
 - controls for starting the game, advancing questions, revealing answers, and ending the session.
 
-The host must sign in with Google before creating or controlling a session.
+The host must sign in with Firebase Authentication before creating or controlling a session. Email/password is the primary TV-friendly mechanism; Google sign-in can remain available as a secondary option.
 
 ### `play.html`
 
@@ -163,7 +163,7 @@ Because only approved hosts can create sessions, room-code guessing mainly expos
 
 ### Creating a session
 
-1. Host signs in with Google.
+1. Host signs in with email/password or Google.
 2. Host selects a question pack.
 3. Client generates a random room code.
 4. Client creates `sessions/{roomCode}` only if it does not already exist.
