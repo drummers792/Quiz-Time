@@ -10,7 +10,11 @@ A question pack is the host-only source material for a quiz. It is stored in the
   "title": "Sample Brain Burst",
   "description": "A six-question mixed sample pack for development and emulator testing.",
   "version": 1,
-  "questions": []
+  "questions": [],
+  "specialistRound": {
+    "title": "Specialist subjects",
+    "subjects": {}
+  }
 }
 ```
 
@@ -21,6 +25,7 @@ A question pack is the host-only source material for a quiz. It is stored in the
 | `description` | no | string | maximum 240 characters |
 | `version` | no | integer | positive integer |
 | `questions` | yes | array | 1–50 question objects |
+| `specialistRound` | no | object | optional specialist-subject round, described below |
 
 Firebase may represent contiguous numeric arrays as objects internally. The validator accepts either arrays or contiguous numeric-keyed objects for `questions` and `options`.
 
@@ -43,6 +48,39 @@ Firebase may represent contiguous numeric arrays as objects internally. The vali
 | `correctIndex` | yes | integer | `0`–`3`; host-only until reveal |
 | `timeLimitSeconds` | yes | integer | `5`–`120` |
 | `explanation` | no | string | maximum 500 characters; host-only until reveal |
+
+## Optional specialist round
+
+A pack may include one optional specialist round. It is additional host-only source material and is independent from the normal linear `questions` list. The host can include or skip it when starting a session.
+
+```json
+{
+  "specialistRound": {
+    "title": "Specialist subjects",
+    "subjects": {
+      "science": {
+        "title": "Science",
+        "questions": []
+      },
+      "music": {
+        "title": "Music",
+        "questions": []
+      }
+    }
+  }
+}
+```
+
+| Field | Required | Type | Rules |
+| --- | --- | --- | --- |
+| `specialistRound.title` | yes | non-empty string | maximum 120 characters |
+| `specialistRound.subjects` | yes | object | 2–8 subject entries; keys use letters, numbers, and hyphens |
+| subject `title` | yes | non-empty string | maximum 80 characters |
+| subject `questions` | yes | array | question objects using the normal question schema |
+
+Every subject must contain the same number of questions. For each synchronized step, the `timeLimitSeconds` values should match across subjects so all players advance together. Correct answers and explanations remain host-only and use the same reveal rules as normal questions.
+
+Players may choose duplicate subjects. A subject is therefore a question stream, not a one-player-only resource.
 
 ## Public/private split
 

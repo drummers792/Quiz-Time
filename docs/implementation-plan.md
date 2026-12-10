@@ -179,6 +179,30 @@ Recommended MVP decisions:
 - Incorrect and absent answers receive zero.
 - Leaderboard ordering is deterministic.
 
+## Milestone 7A — specialist-subject round
+
+### Tasks
+
+- Extend the question-pack schema with one optional `specialistRound` containing multiple subject-specific question sets.
+- Validate that every subject has the same number of questions and matching per-step time limits.
+- Add a host option to include or skip the specialist round for a session.
+- Add a `specialist-select` state in which each player independently chooses a subject on their phone.
+- Allow duplicate subject choices; subjects are not exclusive.
+- Write the chosen subject onto the player's own session entry.
+- Run the specialist questions concurrently in synchronized steps, with each player receiving questions from their chosen subject.
+- Publish only public question text/options for the current step; keep correct answers host-only until reveal.
+- Show a player-by-subject progress board on the TV rather than all full question text.
+- Score each player against their own subject's correct answers.
+
+### Acceptance criteria
+
+- The host can enable or skip the specialist round when starting a session.
+- Each player can independently choose any subject, including a subject already chosen by another player.
+- Players on different subjects receive different questions concurrently.
+- Players cannot read specialist correct answers before reveal.
+- TV progress remains readable with seven players.
+- Scoring treats all subjects equally and remains deterministic.
+
 ## Milestone 8 — game completion
 
 ### Tasks

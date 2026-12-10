@@ -53,8 +53,8 @@ The proposed controls are:
 
 1. **Host creation restriction** — only allowlisted host UIDs can create sessions.
 2. **Host-only game control** — only the session host can change game state and scores.
-3. **Hidden question packs** — correct answers remain readable only by host UIDs.
-4. **Player write isolation** — players can write only under their own UID.
+3. **Hidden question packs** — correct answers remain readable only by host UIDs, including correct answers for optional specialist subjects.
+4. **Player write isolation** — players can write only under their own UID, including their own specialist-subject choice.
 5. **Single answer submission** — players cannot overwrite an answer after submitting.
 6. **Input validation** — names, answer choices, and timestamps are constrained.
 7. **Player cap** — the client enforces the configured seven-player limit. Realtime Database rules cannot count sibling children, so rules focus on per-player write isolation and shape validation.
