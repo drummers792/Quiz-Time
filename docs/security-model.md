@@ -57,7 +57,7 @@ The proposed controls are:
 4. **Player write isolation** — players can write only under their own UID.
 5. **Single answer submission** — players cannot overwrite an answer after submitting.
 6. **Input validation** — names, answer choices, and timestamps are constrained.
-7. **Player cap** — rules attempt to enforce the configured seven-player limit.
+7. **Player cap** — the client enforces the configured seven-player limit. Realtime Database rules cannot count sibling children, so rules focus on per-player write isolation and shape validation.
 8. **No public answer access** — individual answers are host-readable, not player-readable.
 9. **No client access to host allowlist** — `config/hostUids` is not publicly readable or writable.
 
@@ -74,7 +74,7 @@ This is mitigated because:
 - anonymous users cannot read question packs;
 - anonymous users cannot write scores;
 - room writes are constrained to small validated structures;
-- the player cap limits write amplification in a room;
+- players can write only beneath their own UID;
 - only the fixed host identity can load hidden question content.
 
 Additional optional protections:

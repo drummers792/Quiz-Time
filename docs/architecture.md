@@ -160,7 +160,7 @@ Room codes should be short enough to type but sufficiently random to discourage 
 
 Example: `K7P2Q9`
 
-Because only approved hosts can create sessions, room-code guessing mainly exposes a lobby join path rather than allowing database abuse. The seven-player cap further limits nuisance impact.
+Because only approved hosts can create sessions, room-code guessing mainly exposes a lobby join path rather than allowing database abuse. The seven-player cap is client-enforced in the MVP; Realtime Database rules cannot count sibling child nodes.
 
 ## Realtime flow
 
