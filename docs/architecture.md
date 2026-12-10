@@ -77,9 +77,10 @@ Players authenticate anonymously. They do not need passwords or accounts.
 Recommended states stored under `sessions/{roomCode}/meta/state`:
 
 1. `lobby` — players may join; host can start the game.
-2. `question` — public question is visible and answers are accepted.
-3. `reveal` — correct answer and scoring outcome are shown.
-4. `finished` — final leaderboard is shown.
+2. `specialist-select` — players independently choose a specialist subject when that optional round is enabled.
+3. `question` — public question is visible and answers are accepted.
+4. `reveal` — correct answer and scoring outcome are shown.
+5. `finished` — final leaderboard is shown.
 
 The host is the only client allowed to transition these states.
 
@@ -113,7 +114,8 @@ sessions/
     meta/
       hostUid: string
       packId: string
-      state: lobby | question | reveal | finished
+      state: lobby | specialist-select | question | reveal | finished
+      questionMode: standard | specialist, optional
       questionIndex: number
       questionEndsAt: timestamp, optional
       maxPlayers: number
@@ -129,15 +131,31 @@ sessions/
         2: string
         3: string
 
+    specialistPublicQuestions/
+      SUBJECT_ID/
+        index: number
+        text: string
+        options/
+          0: string
+          1: string
+          2: string
+          3: string
+
     reveal/
       correctIndex: number
       explanation: string, optional
+
+    specialistReveal/
+      SUBJECT_ID/
+        correctIndex: number
+        explanation: string, optional
 
     players/
       PLAYER_UID/
         name: string
         joinedAt: timestamp
         connected: boolean
+        specialistSubject: string, optional
 
     answers/
       QUESTION_INDEX/
@@ -185,6 +203,17 @@ Because only approved hosts can create sessions, room-code guessing mainly expos
 2. Host writes the question text/options to `publicQuestion`.
 3. Host updates `meta/state` to `question` and writes `questionEndsAt`.
 4. Player clients subscribe to these public nodes and render answer buttons.
+
+### Running a specialist-subject round
+
+1. If the selected pack contains `specialistRound` and the host enables it, the host moves the session into `specialist-select`.
+2. Each player chooses one subject on their phone. Duplicate subject choices are allowed, so no reservation transaction is needed.
+3. The player client writes `players/{uid}/specialistSubject`; future rules should validate that value as a short subject key while still preventing writes to other players' entries.
+4. For each synchronized step, the host copies only the public text/options for every chosen subject into `specialistPublicQuestions/{subjectId}` and advances the shared `questionIndex`.
+5. Player clients read their own subject choice and subscribe to the matching public question. Correct answers remain in the host-only pack.
+6. Answers still use `answers/{questionIndex}/{uid}` because all players answer one concurrent question per synchronized step.
+7. On reveal, the host writes `specialistReveal/{subjectId}` and scores each player against the correct answer for that player's chosen subject.
+8. The TV shows a compact player-by-subject progress board rather than every full question, keeping seven-player games readable.
 
 ### Submitting answers
 
