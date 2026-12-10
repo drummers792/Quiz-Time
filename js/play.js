@@ -45,6 +45,14 @@ function enterLiveRoom(roomCode, nickname) {
   showPlayerState('waiting');
 }
 
+function enterDemoPreview() {
+  activeRoomCode.textContent = 'DEMO';
+  activePlayerName.textContent = 'Preview';
+  joinCard.hidden = true;
+  gameCard.hidden = false;
+  showPlayerState('waiting');
+}
+
 if (roomInput) {
   const params = new URLSearchParams(window.location.search);
   const roomFromUrl = normaliseRoomCode(params.get('room') || '');
@@ -310,6 +318,10 @@ async function initialisePlayerFirebase() {
     joinError.textContent = friendlyPlayerAuthError(error);
     joinError.hidden = false;
   }
+}
+
+if (new URLSearchParams(window.location.search).get('demo') === '1') {
+  enterDemoPreview();
 }
 
 initialisePlayerFirebase();
