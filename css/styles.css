@@ -442,6 +442,7 @@ a {
   border-radius: var(--radius-lg);
   place-items: center;
   text-align: center;
+  container-type: inline-size;
   background:
     linear-gradient(rgba(7, 16, 31, 0.72), rgba(7, 16, 31, 0.72)),
     repeating-linear-gradient(45deg, rgba(255, 212, 71, 0.24) 0 1rem, rgba(255, 79, 154, 0.22) 1rem 2rem);
@@ -458,9 +459,10 @@ a {
 .room-code {
   margin: 0.3rem 0;
   color: var(--yellow);
-  font-size: clamp(4rem, 11vw, 10rem);
+  font-size: clamp(3rem, 6vw, 7rem);
+  font-size: clamp(2.5rem, 15cqw, 8rem);
   font-weight: 1000;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.06em;
   line-height: 1;
   text-shadow: 0 8px 0 rgba(0, 0, 0, 0.28);
 }

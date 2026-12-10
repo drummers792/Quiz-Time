@@ -9,6 +9,7 @@ const activePlayerName = document.querySelector('#active-player-name');
 const statePanels = document.querySelectorAll('[data-player-state-panel]');
 const stateButtons = document.querySelectorAll('[data-player-state-button]');
 const answerButtons = document.querySelectorAll('.phone-answer');
+const submittedChoiceTitle = document.querySelector('#submitted-choice-title');
 
 function normaliseRoomCode(value) {
   return value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
@@ -79,9 +80,11 @@ stateButtons.forEach((button) => {
 
 answerButtons.forEach((button) => {
   button.addEventListener('click', () => {
+    const choiceText = button.querySelector('span:last-child')?.textContent || 'that answer';
     answerButtons.forEach((answer) => {
       answer.disabled = true;
     });
+    submittedChoiceTitle.textContent = `You chose ${choiceText}.`;
     showPlayerState('submitted');
   });
 });
