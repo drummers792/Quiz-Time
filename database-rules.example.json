@@ -28,7 +28,7 @@
         "players": {
           ".read": "auth != null",
           "$uid": {
-            ".write": "auth != null && auth.uid === $uid",
+            ".write": "auth != null && auth.uid === $uid && root.child('sessions').child($sessionId).child('meta').exists() && (data.exists() || root.child('sessions').child($sessionId).child('meta').child('state').val() === 'lobby')",
             ".validate": "newData.hasChildren(['name', 'joinedAt', 'connected']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 24 && newData.child('joinedAt').isNumber() && newData.child('connected').isBoolean()",
             "$other": {
               ".validate": false

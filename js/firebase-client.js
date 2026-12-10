@@ -14,8 +14,11 @@ export {
 
 export {
   get,
+  onDisconnect,
   onValue,
   ref,
+  runTransaction,
+  serverTimestamp,
   set,
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js';
 
