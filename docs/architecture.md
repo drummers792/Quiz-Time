@@ -120,6 +120,9 @@ sessions/
       questionKey: string, optional
       questionEndsAt: timestamp, optional
       revealMode: question | round | game
+      automationMode: manual | questions | full
+      automationPaused: boolean
+      questionTimeLimitSeconds: number, optional
       revealIndex: number, optional
       revealThrough: number, optional
       nextRevealIndex: number
@@ -199,7 +202,7 @@ Because only approved hosts can create sessions, room-code guessing mainly expos
 ### Creating a session
 
 1. Host signs in with email/password or Google.
-2. Host selects a question pack and reveal timing mode.
+2. Host selects a question pack, reveal timing mode, question-flow automation mode, and optional room-level question timer override.
 3. Client generates a random room code.
 4. Client creates `sessions/{roomCode}` only if it does not already exist.
 5. Security rules verify that the authenticated user is in `config/hostUids`.
@@ -215,7 +218,7 @@ Because only approved hosts can create sessions, room-code guessing mainly expos
 
 1. Host reads the question and hidden correct answer from the host-only question pack.
 2. Host writes the question text/options to `publicQuestion`.
-3. Host updates `meta/state` to `question` and writes `questionIndex`, string `questionKey`, and `questionEndsAt`.
+3. Host updates `meta/state` to `question` and writes `questionIndex`, string `questionKey`, and `questionEndsAt`. `questionEndsAt` uses the room-level `questionTimeLimitSeconds` override when present, otherwise the question's pack-defined `timeLimitSeconds`.
 4. Player clients subscribe to these public nodes and render answer buttons.
 
 ### Running a specialist-subject round
@@ -243,12 +246,14 @@ Because only approved hosts can create sessions, room-code guessing mainly expos
 3. `meta/nextRevealIndex` tracks the first unrevealed question; `meta/revealIndex` and `meta/revealThrough` track the active review batch.
 4. For each revealed question, the host recalculates cumulative fixed-point scores from all answers through that question and writes absolute score totals, making refresh/retry scoring idempotent.
 5. Host writes the current review item to `reveal` and changes state to `reveal`; players and TV update automatically.
+6. `automationMode` is fixed per room. `manual` leaves every transition to the host; `questions` automatically starts the next question after expired non-reveal questions and after a completed reveal batch while the host still starts/steps reveals; `full` also starts reveal batches and steps through review items automatically. Automated question transitions begin two seconds after the question timer expires, and automated review transitions use a four-second pause. `automationPaused` lets the host suspend and resume this flow without ending the room.
 
 ## Timing model
 
 Client clocks cannot be trusted completely. For the MVP:
 
-- the host is authoritative for starting and ending questions;
+- the host browser is authoritative for starting and ending questions, including optional automatic transitions;
+- automation runs only while a host browser has the room open;
 - `questionEndsAt` is informational and used for validation/display;
 - player devices show countdowns based on the shared end time;
 - host-side scoring uses the answer timestamps recorded by Firebase.

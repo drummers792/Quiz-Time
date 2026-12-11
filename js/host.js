@@ -1,5 +1,8 @@
 import { publicQuestionFor, validateQuestionPack } from './question-pack.js';
 
+const AUTOMATION_QUESTION_GAP_MS = 2000;
+const AUTOMATION_REVIEW_PAUSE_MS = 4000;
+
 const panels = document.querySelectorAll('[data-state-panel]');
 const buttons = document.querySelectorAll('[data-state-button]');
 const presenter = document.querySelector('.host-presenter');
@@ -207,6 +210,9 @@ const packStatus = document.querySelector('#pack-status');
 const packError = document.querySelector('#pack-error');
 const createRoomButton = document.querySelector('#create-room-button');
 const revealModeSelect = document.querySelector('#reveal-mode-select');
+const automationModeSelect = document.querySelector('#automation-mode-select');
+const automationPauseButton = document.querySelector('#automation-pause-button');
+const questionTimeLimitInput = document.querySelector('#question-time-limit-input');
 const roomStatus = document.querySelector('#room-status');
 const roomError = document.querySelector('#room-error');
 const lobbyRoomCode = document.querySelector('#lobby-room-code');
@@ -375,6 +381,9 @@ async function initialiseHostFirebase() {
   let liveReveal = null;
   let liveScores = {};
   let serverTimeOffset = 0;
+  let automationActionInFlight = false;
+  let automationRetryAt = 0;
+  let automationLastStepKey = '';
 
   function serverNow() {
     return Date.now() + serverTimeOffset;
@@ -385,13 +394,17 @@ async function initialiseHostFirebase() {
   }
 
   function packForActiveRoom() {
-    const packId = liveMeta?.packId || selectedPackId;
-    return loadedPacks.get(packId) || selectedPack;
+    if (liveMeta?.packId) {
+      return loadedPacks.get(liveMeta.packId) || null;
+    }
+    return selectedPack;
   }
 
   function updateCreateRoomButton() {
     createRoomButton.disabled = !(activeHostUser && selectedPack && !activeRoomCode);
     revealModeSelect.disabled = Boolean(activeRoomCode);
+    automationModeSelect.disabled = Boolean(activeRoomCode);
+    questionTimeLimitInput.disabled = Boolean(activeRoomCode);
     updateGameControls();
   }
 
@@ -564,6 +577,31 @@ async function initialiseHostFirebase() {
     return ['question', 'round', 'game'].includes(mode) ? mode : 'question';
   }
 
+  function activeAutomationMode() {
+    const mode = liveMeta?.automationMode || automationModeSelect.value;
+    return ['manual', 'questions', 'full'].includes(mode) ? mode : 'manual';
+  }
+
+  function configuredQuestionTimeLimit() {
+    const rawValue = questionTimeLimitInput.value.trim();
+    if (!rawValue) {
+      return { seconds: null, error: '' };
+    }
+
+    const seconds = Number(rawValue);
+    if (!Number.isInteger(seconds) || seconds < 5 || seconds > 120) {
+      return { seconds: null, error: 'Enter a question timer from 5 to 120 seconds, or leave it blank to use pack timing.' };
+    }
+    return { seconds, error: '' };
+  }
+
+  function questionTimeLimitFor(publicQuestion) {
+    const override = liveMeta?.questionTimeLimitSeconds;
+    return Number.isInteger(override) && override >= 5 && override <= 120
+      ? override
+      : publicQuestion.timeLimitSeconds;
+  }
+
   function questionRound(question) {
     return Number.isInteger(question?.round) && question.round > 0 ? question.round : 1;
   }
@@ -591,11 +629,12 @@ async function initialiseHostFirebase() {
     return isFinalQuestion(questionIndex);
   }
 
-  function nextRevealIndex() {
-    if (Number.isInteger(liveMeta?.nextRevealIndex)) {
-      return liveMeta.nextRevealIndex;
+  function nextRevealIndex(meta = liveMeta) {
+    if (Number.isInteger(meta?.nextRevealIndex)) {
+      return meta.nextRevealIndex;
     }
-    return activeRevealMode() === 'question' ? currentQuestionIndex() : 0;
+    const questionIndex = Number.isInteger(meta?.questionIndex) ? meta.questionIndex : 0;
+    return activeRevealMode() === 'question' ? questionIndex : 0;
   }
 
   function answersForCurrentQuestion() {
@@ -801,6 +840,8 @@ async function initialiseHostFirebase() {
     revealAnswerButton.disabled = !mustRevealNow;
     revealAnswerButton.textContent = activeRevealMode() === 'question' ? 'Reveal answer' : 'Reveal answers';
     nextQuestionButton.disabled = !((inQuestion && !mustRevealNow) || inReveal);
+    automationPauseButton.disabled = !(activeRoomCode && activeAutomationMode() !== 'manual' && state !== 'finished');
+    automationPauseButton.textContent = liveMeta?.automationPaused === true ? 'Resume auto-flow' : 'Pause auto-flow';
     endSessionButton.disabled = !activeRoomCode;
 
     if (inReveal && revealIndex < revealThrough) {
@@ -888,26 +929,26 @@ async function initialiseHostFirebase() {
     await update(ref(firebaseDatabase), updates);
   }
 
-  async function startRevealBatch() {
-    if (!activeRoomCode || liveMeta?.state !== 'question') {
+  async function startRevealBatch(meta = liveMeta) {
+    if (!activeRoomCode || meta?.state !== 'question') {
       return;
     }
 
-    const revealThrough = currentQuestionIndex();
-    const firstRevealIndex = Math.min(nextRevealIndex(), revealThrough);
+    const revealThrough = Number.isInteger(meta.questionIndex) ? meta.questionIndex : 0;
+    const firstRevealIndex = Math.min(nextRevealIndex(meta), revealThrough);
     await revealQuestionAt(firstRevealIndex, revealThrough);
   }
 
-  async function advanceGame() {
-    if (!activeRoomCode) {
+  async function advanceGame(meta = liveMeta) {
+    if (!activeRoomCode || !meta) {
       return;
     }
 
-    const state = liveMeta?.state || 'lobby';
-    const questionIndex = currentQuestionIndex();
+    const state = meta.state || 'lobby';
+    const questionIndex = Number.isInteger(meta.questionIndex) ? meta.questionIndex : 0;
     if (state === 'question') {
       if (shouldRevealAfterQuestion(questionIndex)) {
-        await startRevealBatch();
+        await startRevealBatch(meta);
       } else {
         await startQuestion(questionIndex + 1);
       }
@@ -915,8 +956,8 @@ async function initialiseHostFirebase() {
     }
 
     if (state === 'reveal') {
-      const revealIndex = Number.isInteger(liveMeta?.revealIndex) ? liveMeta.revealIndex : questionIndex;
-      const revealThrough = Number.isInteger(liveMeta?.revealThrough) ? liveMeta.revealThrough : questionIndex;
+      const revealIndex = Number.isInteger(meta.revealIndex) ? meta.revealIndex : questionIndex;
+      const revealThrough = Number.isInteger(meta.revealThrough) ? meta.revealThrough : questionIndex;
       if (revealIndex < revealThrough) {
         await revealQuestionAt(revealIndex + 1, revealThrough);
       } else {
@@ -938,9 +979,14 @@ async function initialiseHostFirebase() {
     }
 
     const now = serverNow();
-    const questionEndsAt = now + (publicQuestion.timeLimitSeconds * 1000);
+    const effectiveTimeLimitSeconds = questionTimeLimitFor(publicQuestion);
+    const effectivePublicQuestion = {
+      ...publicQuestion,
+      timeLimitSeconds: effectiveTimeLimitSeconds,
+    };
+    const questionEndsAt = now + (effectiveTimeLimitSeconds * 1000);
     await update(ref(firebaseDatabase), {
-      [`sessions/${activeRoomCode}/publicQuestion`]: publicQuestion,
+      [`sessions/${activeRoomCode}/publicQuestion`]: effectivePublicQuestion,
       [`sessions/${activeRoomCode}/reveal`]: null,
       [`sessions/${activeRoomCode}/meta/state`]: 'question',
       [`sessions/${activeRoomCode}/meta/questionIndex`]: questionIndex,
@@ -969,6 +1015,110 @@ async function initialiseHostFirebase() {
 
     resetRoomUi();
     roomStatus.textContent = `Room ${endingRoomCode} ended. Create a new room when ready.`;
+  }
+
+  function automationStepKey(meta) {
+    if (!meta) {
+      return '';
+    }
+    return [
+      meta.state || 'lobby',
+      meta.questionIndex ?? 0,
+      meta.revealIndex ?? '',
+      meta.revealThrough ?? '',
+      meta.questionEndsAt ?? '',
+    ].join(':');
+  }
+
+  async function runAutomationStep(stepKey, expectedMeta) {
+    if (!activeRoomCode || automationActionInFlight) {
+      return;
+    }
+
+    automationActionInFlight = true;
+    try {
+      const snapshot = await get(ref(firebaseDatabase, `sessions/${activeRoomCode}/meta`));
+      if (automationStepKey(snapshot.val()) !== stepKey) {
+        return;
+      }
+      await advanceGame(expectedMeta);
+      automationRetryAt = 0;
+    } catch (error) {
+      if (automationLastStepKey === stepKey) {
+        automationLastStepKey = '';
+      }
+      automationRetryAt = serverNow() + 5000;
+      showRoomError(packOperationError(error));
+    } finally {
+      automationActionInFlight = false;
+    }
+  }
+
+  function maybeAutomateGame() {
+    const mode = activeAutomationMode();
+    if (
+      !activeRoomCode
+      || !liveMeta
+      || mode === 'manual'
+      || liveMeta.automationPaused === true
+      || automationActionInFlight
+      || serverNow() < automationRetryAt
+    ) {
+      return;
+    }
+
+    const packQuestions = packForActiveRoom()?.questions || [];
+    if (packQuestions.length === 0) {
+      return;
+    }
+
+    const state = liveMeta.state || 'lobby';
+    const questionIndex = currentQuestionIndex();
+    if (state === 'question') {
+      const endsAt = liveMeta.questionEndsAt;
+      if (!Number.isFinite(endsAt) || serverNow() < endsAt + AUTOMATION_QUESTION_GAP_MS) {
+        return;
+      }
+      if (mode === 'full' || !shouldRevealAfterQuestion(questionIndex)) {
+        const stepKey = automationStepKey(liveMeta);
+        if (stepKey !== automationLastStepKey) {
+          automationLastStepKey = stepKey;
+          void runAutomationStep(stepKey, { ...liveMeta });
+        }
+      }
+      return;
+    }
+
+    if (state !== 'reveal') {
+      return;
+    }
+
+    const updatedAt = Number.isFinite(liveMeta.updatedAt) ? liveMeta.updatedAt : 0;
+    if (serverNow() < updatedAt + AUTOMATION_REVIEW_PAUSE_MS) {
+      return;
+    }
+
+    const revealIndex = Number.isInteger(liveMeta.revealIndex) ? liveMeta.revealIndex : questionIndex;
+    const revealThrough = Number.isInteger(liveMeta.revealThrough) ? liveMeta.revealThrough : questionIndex;
+    const revealBatchComplete = revealIndex >= revealThrough;
+    if (mode === 'full' || revealBatchComplete) {
+      const stepKey = automationStepKey(liveMeta);
+      if (stepKey !== automationLastStepKey) {
+        automationLastStepKey = stepKey;
+        void runAutomationStep(stepKey, { ...liveMeta });
+      }
+    }
+  }
+
+  async function toggleAutomationPaused() {
+    if (!activeRoomCode) {
+      return;
+    }
+
+    await update(ref(firebaseDatabase), {
+      [`sessions/${activeRoomCode}/meta/automationPaused`]: liveMeta?.automationPaused !== true,
+      [`sessions/${activeRoomCode}/meta/updatedAt`]: serverNow(),
+    });
   }
 
   async function runQuestionAction(button, busyLabel, action) {
@@ -1000,6 +1150,9 @@ async function initialiseHostFirebase() {
     liveAnswers = {};
     liveReveal = null;
     liveScores = {};
+    automationActionInFlight = false;
+    automationRetryAt = 0;
+    automationLastStepKey = '';
     previewStatesCard.hidden = true;
 
     const playerUrl = joinUrlForRoom(roomCode);
@@ -1053,6 +1206,12 @@ async function initialiseHostFirebase() {
         if (['question', 'round', 'game'].includes(liveMeta.revealMode)) {
           revealModeSelect.value = liveMeta.revealMode;
         }
+        if (['manual', 'questions', 'full'].includes(liveMeta.automationMode)) {
+          automationModeSelect.value = liveMeta.automationMode;
+        }
+        questionTimeLimitInput.value = Number.isInteger(liveMeta.questionTimeLimitSeconds)
+          ? String(liveMeta.questionTimeLimitSeconds)
+          : '';
         renderLiveStage();
       },
       (error) => showRoomError(friendlyDatabaseError(error)),
@@ -1134,6 +1293,9 @@ async function initialiseHostFirebase() {
     liveAnswers = {};
     liveReveal = null;
     liveScores = {};
+    automationActionInFlight = false;
+    automationRetryAt = 0;
+    automationLastStepKey = '';
     previewStatesCard.hidden = false;
     localStorage.removeItem('quiz-time-active-room');
     lobbyRoomCode.textContent = '------';
@@ -1194,6 +1356,12 @@ async function initialiseHostFirebase() {
       return;
     }
 
+    const timerConfig = configuredQuestionTimeLimit();
+    if (timerConfig.error) {
+      showRoomError(timerConfig.error);
+      return;
+    }
+
     showRoomError('');
     createRoomButton.disabled = true;
     createRoomButton.textContent = 'Creating…';
@@ -1214,6 +1382,9 @@ async function initialiseHostFirebase() {
               state: 'lobby',
               questionIndex: 0,
               revealMode: revealModeSelect.value,
+              automationMode: automationModeSelect.value,
+              automationPaused: false,
+              ...(timerConfig.seconds === null ? {} : { questionTimeLimitSeconds: timerConfig.seconds }),
               nextRevealIndex: 0,
               maxPlayers,
               createdAt: Date.now(),
@@ -1249,11 +1420,18 @@ async function initialiseHostFirebase() {
   revealAnswerButton.addEventListener('click', () => {
     void runQuestionAction(revealAnswerButton, 'Revealing…', startRevealBatch);
   });
+  automationPauseButton.addEventListener('click', () => {
+    const busyLabel = liveMeta?.automationPaused === true ? 'Resuming…' : 'Pausing…';
+    void runQuestionAction(automationPauseButton, busyLabel, toggleAutomationPaused);
+  });
   endSessionButton.addEventListener('click', () => {
     void runQuestionAction(endSessionButton, 'Ending…', endActiveSession);
   });
 
-  window.setInterval(renderHostCountdown, 250);
+  window.setInterval(() => {
+    renderHostCountdown();
+    maybeAutomateGame();
+  }, 250);
 
   packSelect.addEventListener('change', updateSelectedPackStatus);
   refreshPacksButton.addEventListener('click', () => {

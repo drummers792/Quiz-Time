@@ -134,6 +134,8 @@ Recommended MVP decisions:
 - Subscribe player clients to current public state.
 - Display countdown on host and player devices.
 - Handle host advancing early when all players have answered.
+- Offer host-selectable manual, auto-question, and fully automatic flow modes with pause/resume.
+- Offer an optional room-level question timer override while retaining pack-defined per-question timing as the default.
 
 ### Acceptance criteria
 
@@ -141,6 +143,8 @@ Recommended MVP decisions:
 - Correct answer is not visible to player clients.
 - Countdowns are broadly synchronized.
 - Refreshing a client restores the current game state.
+- Automatic modes advance only after the shared question timer expires, preserve host-controlled reveal boundaries where selected, and can be paused without ending the room.
+- A room timer override applies consistently to every question; leaving it blank uses each question's pack timing.
 
 ## Milestone 6 — answer submission
 
