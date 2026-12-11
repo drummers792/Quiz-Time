@@ -581,6 +581,12 @@ a {
   box-shadow: 0 0 40px rgba(53, 214, 255, 0.22);
 }
 
+.timer-disc.is-low,
+.player-timer.is-low {
+  border-color: var(--red);
+  color: var(--red);
+}
+
 .question-text {
   margin: 1.5rem 0;
   font-size: clamp(2rem, 5vw, 4.8rem);
@@ -885,6 +891,20 @@ a {
 @keyframes bounce {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-0.55rem); }
+}
+
+.player-timer {
+  display: inline-grid;
+  min-width: 3.4rem;
+  min-height: 3.4rem;
+  margin: 1rem 0 0;
+  border: 0.3rem solid var(--cyan);
+  border-radius: 50%;
+  place-items: center;
+  color: var(--yellow);
+  background: rgba(7, 16, 31, 0.72);
+  font-size: 1.5rem;
+  font-weight: 1000;
 }
 
 .phone-question {

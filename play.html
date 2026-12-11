@@ -34,7 +34,7 @@
         <div><dt>Player UID</dt><dd id="player-uid-diagnostic">None</dd></div>
       </dl>
 
-      <p class="demo-note">Anonymous sign-in and live lobby joining are active; realtime questions are the next milestone.</p>
+      <p class="demo-note">Anonymous sign-in, live lobby joining, and realtime questions are active; scoring is a later milestone.</p>
     </section>
 
     <section class="phone-card" id="game-card" hidden aria-live="polite">
@@ -51,15 +51,17 @@
       </div>
 
       <div class="phone-state" data-player-state-panel="question" hidden>
-        <p class="eyebrow">Question 1</p>
+        <p class="eyebrow" id="player-question-label">Question 1</p>
         <h1 class="phone-title">Choose your answer.</h1>
-        <p class="phone-question">Which planet is known as the Red Planet?</p>
+        <p class="player-timer" id="player-timer" aria-label="Seconds remaining">20</p>
+        <p class="phone-question" id="player-question-text">Which planet is known as the Red Planet?</p>
         <div class="phone-answers" aria-label="Answer choices">
-          <button class="phone-answer answer-a" type="button"><span class="answer-letter">A</span><span>Venus</span></button>
-          <button class="phone-answer answer-b" type="button"><span class="answer-letter">B</span><span>Mars</span></button>
-          <button class="phone-answer answer-c" type="button"><span class="answer-letter">C</span><span>Jupiter</span></button>
-          <button class="phone-answer answer-d" type="button"><span class="answer-letter">D</span><span>Mercury</span></button>
+          <button class="phone-answer answer-a" type="button" data-choice="0"><span class="answer-letter">A</span><span data-player-option="0">Venus</span></button>
+          <button class="phone-answer answer-b" type="button" data-choice="1"><span class="answer-letter">B</span><span data-player-option="1">Mars</span></button>
+          <button class="phone-answer answer-c" type="button" data-choice="2"><span class="answer-letter">C</span><span data-player-option="2">Jupiter</span></button>
+          <button class="phone-answer answer-d" type="button" data-choice="3"><span class="answer-letter">D</span><span data-player-option="3">Mercury</span></button>
         </div>
+        <p class="form-error" id="answer-error" role="alert" hidden></p>
       </div>
 
       <div class="phone-state" data-player-state-panel="submitted" hidden>
@@ -84,8 +86,8 @@
 
       <div class="phone-state" data-player-state-panel="finished" hidden>
         <p class="eyebrow">Game over</p>
-        <h1 class="phone-title">You finished 1st.</h1>
-        <div class="result-card">Final score: 4,300 points.</div>
+        <h1 class="phone-title" id="player-finished-title">Game finished.</h1>
+        <div class="result-card" id="player-finished-copy">Final scores will appear here in a later milestone.</div>
         <p class="phone-copy">The host can now close the session or start another room.</p>
       </div>
 

@@ -14,6 +14,11 @@ const joinGameButton = document.querySelector('#join-game-button');
 const playerPreviewNote = document.querySelector('#player-preview-note');
 const playerPreviewControls = document.querySelector('#player-preview-controls');
 const waitingCopy = document.querySelector('#waiting-copy');
+const playerQuestionLabel = document.querySelector('#player-question-label');
+const playerQuestionText = document.querySelector('#player-question-text');
+const playerTimer = document.querySelector('#player-timer');
+const playerOptionLabels = document.querySelectorAll('[data-player-option]');
+const answerError = document.querySelector('#answer-error');
 
 function normaliseRoomCode(value) {
   return value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
@@ -38,6 +43,8 @@ function showPlayerState(state) {
 function enterLiveRoom(roomCode, nickname) {
   activeRoomCode.textContent = roomCode;
   activePlayerName.textContent = nickname;
+  localStorage.setItem('quiz-time-player-room', roomCode);
+  localStorage.setItem('quiz-time-player-name', nickname);
   joinCard.hidden = true;
   gameCard.hidden = false;
   playerPreviewNote.hidden = true;
@@ -95,6 +102,11 @@ stateButtons.forEach((button) => {
 answerButtons.forEach((button) => {
   button.addEventListener('click', () => {
     const choiceText = button.querySelector('span:last-child')?.textContent || 'that answer';
+    if (activeLiveRoomCode && liveMeta?.state === 'question') {
+      void submitLiveAnswer(Number(button.dataset.choice), choiceText);
+      return;
+    }
+
     answerButtons.forEach((answer) => {
       answer.disabled = true;
     });
@@ -140,10 +152,26 @@ function updatePlayerNetworkDiagnostic() {
 let playerFirebase = null;
 let currentPlayerUser = null;
 let unsubscribeLobbyPlayers = null;
+let unsubscribeRoomMeta = null;
+let unsubscribePublicQuestion = null;
+let activeLiveRoomCode = '';
+let liveMeta = null;
+let livePublicQuestion = null;
+let livePlayerCount = 0;
+let serverTimeOffset = 0;
+let submittedQuestionIndex = null;
+let renderedQuestionIndex = null;
+let autoRejoinAttempted = false;
+const demoPreviewMode = new URLSearchParams(window.location.search).get('demo') === '1';
 
 function showJoinError(message) {
   joinError.textContent = message;
   joinError.hidden = !message;
+}
+
+function showAnswerError(message) {
+  answerError.textContent = message;
+  answerError.hidden = !message;
 }
 
 function friendlyPlayerDatabaseError(error) {
@@ -161,28 +189,203 @@ function countJoinedPlayers(players) {
   return Object.keys(players || {}).length;
 }
 
+function serverNow() {
+  return Date.now() + serverTimeOffset;
+}
+
+function orderedOptionValues(options) {
+  if (Array.isArray(options)) {
+    return options;
+  }
+  if (!options || typeof options !== 'object') {
+    return [];
+  }
+  return Object.keys(options).sort((a, b) => Number(a) - Number(b)).map((key) => options[key]);
+}
+
+function currentQuestionIndex() {
+  return Number.isInteger(liveMeta?.questionIndex) ? liveMeta.questionIndex : 0;
+}
+
+function updateLobbyWaitingCopy() {
+  waitingCopy.textContent = livePlayerCount > 1
+    ? `${livePlayerCount} players are in the lobby. The game will begin when the quizmaster starts the first question.`
+    : 'You are the first player in the lobby. The game will begin when the quizmaster starts the first question.';
+}
+
+function renderPlayerCountdown() {
+  if (!activeLiveRoomCode || liveMeta?.state !== 'question') {
+    return;
+  }
+
+  const endsAt = liveMeta?.questionEndsAt;
+  const remaining = Number.isFinite(endsAt)
+    ? Math.max(0, Math.ceil((endsAt - serverNow()) / 1000))
+    : 0;
+  playerTimer.textContent = String(remaining);
+  playerTimer.classList.toggle('is-low', remaining <= 5);
+  playerTimer.setAttribute('aria-label', `${remaining} seconds remaining`);
+
+  if (remaining <= 0 || submittedQuestionIndex === currentQuestionIndex()) {
+    answerButtons.forEach((answer) => {
+      answer.disabled = true;
+    });
+  }
+}
+
+function renderPlayerQuestion() {
+  const questionIndex = currentQuestionIndex();
+  const options = orderedOptionValues(livePublicQuestion?.options);
+  playerQuestionLabel.textContent = `Question ${questionIndex + 1}`;
+  playerQuestionText.textContent = livePublicQuestion?.text || 'Waiting for the question to load…';
+  playerOptionLabels.forEach((label) => {
+    const optionIndex = Number(label.dataset.playerOption);
+    label.textContent = options[optionIndex] || '—';
+  });
+  renderPlayerCountdown();
+}
+
+function renderLivePlayerState() {
+  if (!activeLiveRoomCode || !liveMeta) {
+    return;
+  }
+
+  const state = liveMeta.state || 'lobby';
+  if (state === 'question') {
+    const questionIndex = currentQuestionIndex();
+    if (!livePublicQuestion || livePublicQuestion.index !== questionIndex) {
+      waitingCopy.textContent = 'The next question is loading…';
+      showPlayerState('waiting');
+      return;
+    }
+
+    if (renderedQuestionIndex !== questionIndex) {
+      renderedQuestionIndex = questionIndex;
+      showAnswerError('');
+    }
+
+    if (submittedQuestionIndex === questionIndex) {
+      showPlayerState('submitted');
+      return;
+    }
+
+    renderPlayerQuestion();
+    showPlayerState('question');
+    renderPlayerCountdown();
+  } else if (state === 'reveal') {
+    waitingCopy.textContent = 'The question has closed. Waiting for the next question…';
+    showPlayerState('waiting');
+  } else if (state === 'finished') {
+    showPlayerState('finished');
+  } else {
+    renderedQuestionIndex = null;
+    updateLobbyWaitingCopy();
+    showPlayerState('waiting');
+  }
+}
+
+async function submitLiveAnswer(choice, choiceText) {
+  if (!playerFirebase || !currentPlayerUser || !activeLiveRoomCode) {
+    return;
+  }
+
+  const questionIndex = currentQuestionIndex();
+  if (submittedQuestionIndex === questionIndex) {
+    return;
+  }
+
+  const endsAt = liveMeta?.questionEndsAt;
+  if (Number.isFinite(endsAt) && endsAt <= serverNow()) {
+    showAnswerError('Time has expired for this question. Wait for the next one.');
+    return;
+  }
+
+  const { firebaseDatabase, ref, serverTimestamp, set } = playerFirebase;
+  answerButtons.forEach((answer) => {
+    answer.disabled = true;
+  });
+  showAnswerError('');
+
+  try {
+    await set(ref(firebaseDatabase, `sessions/${activeLiveRoomCode}/answers/${questionIndex}/${currentPlayerUser.uid}`), {
+      choice,
+      submittedAt: serverTimestamp(),
+    });
+    submittedQuestionIndex = questionIndex;
+    submittedChoiceTitle.textContent = `You chose ${choiceText}.`;
+    showPlayerState('submitted');
+  } catch (error) {
+    showAnswerError('Your answer was not accepted. It may already be locked or time may have expired.');
+    answerButtons.forEach((answer) => {
+      answer.disabled = false;
+    });
+    renderPlayerCountdown();
+  }
+}
+
+function clearStoredRoomIf(roomCode) {
+  if (localStorage.getItem('quiz-time-player-room') === roomCode) {
+    localStorage.removeItem('quiz-time-player-room');
+    localStorage.removeItem('quiz-time-player-name');
+  }
+}
+
 function watchPlayerRoom(roomCode) {
   if (!playerFirebase) {
     return;
   }
   const { firebaseDatabase, onValue, ref } = playerFirebase;
 
+  activeLiveRoomCode = roomCode;
+  liveMeta = null;
+  livePublicQuestion = null;
+  renderedQuestionIndex = null;
+
   if (unsubscribeLobbyPlayers) {
     unsubscribeLobbyPlayers();
   }
+  if (unsubscribeRoomMeta) {
+    unsubscribeRoomMeta();
+  }
+  if (unsubscribePublicQuestion) {
+    unsubscribePublicQuestion();
+  }
+
   unsubscribeLobbyPlayers = onValue(
     ref(firebaseDatabase, `sessions/${roomCode}/players`),
     (snapshot) => {
       const players = snapshot.val() || {};
-      const connectedCount = Object.values(players).filter((player) => player && player.connected !== false).length;
-      waitingCopy.textContent = connectedCount > 1
-        ? `${connectedCount} players are in the lobby. The game will begin when the quizmaster starts the first question.`
-        : 'You are the first player in the lobby. The game will begin when the quizmaster starts the first question.';
-      showPlayerState('waiting');
+      livePlayerCount = Object.values(players).filter((player) => player && player.connected !== false).length;
+      if (!liveMeta || (liveMeta.state || 'lobby') === 'lobby') {
+        updateLobbyWaitingCopy();
+      }
     },
     () => {
       waitingCopy.textContent = 'The lobby connection was interrupted. Your answer controller will reconnect when the network returns.';
       showPlayerState('waiting');
+    },
+  );
+
+  unsubscribeRoomMeta = onValue(
+    ref(firebaseDatabase, `sessions/${roomCode}/meta`),
+    (snapshot) => {
+      liveMeta = snapshot.val() || {};
+      renderLivePlayerState();
+    },
+    () => {
+      waitingCopy.textContent = 'The game-state connection was interrupted. Waiting to reconnect…';
+      showPlayerState('waiting');
+    },
+  );
+
+  unsubscribePublicQuestion = onValue(
+    ref(firebaseDatabase, `sessions/${roomCode}/publicQuestion`),
+    (snapshot) => {
+      livePublicQuestion = snapshot.val() || null;
+      renderLivePlayerState();
+    },
+    () => {
+      livePublicQuestion = null;
     },
   );
 }
@@ -214,6 +417,7 @@ async function joinLiveRoom(roomCode, nickname) {
     const metaSnapshot = await get(ref(firebaseDatabase, `sessions/${roomCode}/meta`));
     if (!metaSnapshot.exists()) {
       showJoinError('No live room exists for that code. Check the TV and try again.');
+      clearStoredRoomIf(roomCode);
       return;
     }
 
@@ -225,11 +429,13 @@ async function joinLiveRoom(roomCode, nickname) {
 
     if (meta.state !== 'lobby' && !existingPlayer) {
       showJoinError('That room has already started. Ask the host to create a new lobby.');
+      clearStoredRoomIf(roomCode);
       return;
     }
 
     if (!existingPlayer && countJoinedPlayers(players) >= maxPlayers) {
       showJoinError('That room is full. Only seven players can join.');
+      clearStoredRoomIf(roomCode);
       return;
     }
 
@@ -294,6 +500,14 @@ async function initialisePlayerFirebase() {
     if (user) {
       setPlayerDiagnostic(playerAuthDiagnostic, user.isAnonymous ? 'Signed in anonymously' : 'Signed in', 'good');
       setPlayerDiagnostic(playerUidDiagnostic, shortPlayerUid(user.uid), 'good');
+      if (!autoRejoinAttempted && !demoPreviewMode) {
+        autoRejoinAttempted = true;
+        const storedRoom = localStorage.getItem('quiz-time-player-room');
+        const storedName = localStorage.getItem('quiz-time-player-name');
+        if (storedRoom && storedName) {
+          void joinLiveRoom(storedRoom, storedName);
+        }
+      }
     } else {
       setPlayerDiagnostic(playerAuthDiagnostic, 'Signing in anonymously', 'warning');
       setPlayerDiagnostic(playerUidDiagnostic, 'None');
@@ -311,6 +525,12 @@ async function initialisePlayerFirebase() {
     },
   );
 
+  onValue(ref(firebaseDatabase, '.info/serverTimeOffset'), (snapshot) => {
+    serverTimeOffset = Number(snapshot.val()) || 0;
+  });
+
+  window.setInterval(renderPlayerCountdown, 250);
+
   try {
     await signInAnonymously(firebaseAuth);
   } catch (error) {
@@ -320,7 +540,7 @@ async function initialisePlayerFirebase() {
   }
 }
 
-if (new URLSearchParams(window.location.search).get('demo') === '1') {
+if (demoPreviewMode) {
   enterDemoPreview();
 }
 
