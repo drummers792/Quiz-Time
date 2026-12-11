@@ -26,6 +26,7 @@ const playerRevealCopy = document.querySelector('#player-reveal-copy');
 const playerRevealScore = document.querySelector('#player-reveal-score');
 const playerRevealPosition = document.querySelector('#player-reveal-position');
 const playerFinishedCopy = document.querySelector('#player-finished-copy');
+const leaveRoomButton = document.querySelector('#leave-room-button');
 
 function normaliseRoomCode(value) {
   return value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
@@ -56,6 +57,7 @@ function enterLiveRoom(roomCode, nickname) {
   gameCard.hidden = false;
   playerPreviewNote.hidden = true;
   playerPreviewControls.hidden = true;
+  leaveRoomButton.hidden = false;
   showPlayerState('waiting');
 }
 
@@ -64,18 +66,31 @@ function enterDemoPreview() {
   activePlayerName.textContent = 'Preview';
   joinCard.hidden = true;
   gameCard.hidden = false;
+  leaveRoomButton.hidden = true;
   showPlayerState('waiting');
 }
 
 if (roomInput) {
   const params = new URLSearchParams(window.location.search);
   const roomFromUrl = normaliseRoomCode(params.get('room') || '');
+  if (roomFromUrl && localStorage.getItem('quiz-time-player-room') !== roomFromUrl) {
+    const previousPlayerName = localStorage.getItem('quiz-time-player-name');
+    clearStoredRoomIf(localStorage.getItem('quiz-time-player-room'));
+    if (previousPlayerName) {
+      nicknameInput.value = previousPlayerName;
+    }
+  }
   roomInput.value = roomFromUrl;
 
   roomInput.addEventListener('input', () => {
     roomInput.value = normaliseRoomCode(roomInput.value);
   });
 }
+
+leaveRoomButton.addEventListener('click', () => {
+  clearStoredRoomIf(localStorage.getItem('quiz-time-player-room'));
+  window.location.href = 'play.html';
+});
 
 if (joinForm) {
   joinForm.addEventListener('submit', (event) => {
@@ -568,7 +583,7 @@ function watchPlayerRoom(roomCode) {
   );
 }
 
-async function joinLiveRoom(roomCode, nickname) {
+async function joinLiveRoom(roomCode, nickname, { autoRejoin = false } = {}) {
   if (!playerFirebase) {
     showJoinError('Firebase is still loading. Wait a moment and try again.');
     return;
@@ -604,6 +619,11 @@ async function joinLiveRoom(roomCode, nickname) {
     const existingPlayer = players[currentPlayerUser.uid];
     const meta = metaSnapshot.val() || {};
     const maxPlayers = Number.isInteger(meta.maxPlayers) ? meta.maxPlayers : 7;
+
+    if (autoRejoin && meta.state === 'finished') {
+      clearStoredRoomIf(roomCode);
+      return;
+    }
 
     if (meta.state !== 'lobby' && !existingPlayer) {
       showJoinError('That room has already started. Ask the host to create a new lobby.');
@@ -683,7 +703,7 @@ async function initialisePlayerFirebase() {
         const storedRoom = localStorage.getItem('quiz-time-player-room');
         const storedName = localStorage.getItem('quiz-time-player-name');
         if (storedRoom && storedName) {
-          void joinLiveRoom(storedRoom, storedName);
+          void joinLiveRoom(storedRoom, storedName, { autoRejoin: true });
         }
       }
     } else {

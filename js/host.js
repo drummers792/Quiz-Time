@@ -223,6 +223,7 @@ const hostAnswerProgress = document.querySelector('#host-answer-progress');
 const startGameButton = document.querySelector('#start-game-button');
 const nextQuestionButton = document.querySelector('#next-question-button');
 const revealAnswerButton = document.querySelector('#reveal-answer-button');
+const endSessionButton = document.querySelector('#end-session-button');
 const revealCorrectAnswer = document.querySelector('#reveal-correct-answer');
 const revealExplanation = document.querySelector('#reveal-explanation');
 const revealLeaderboard = document.querySelector('#reveal-leaderboard');
@@ -744,6 +745,7 @@ async function initialiseHostFirebase() {
     startGameButton.disabled = !canStart;
     revealAnswerButton.disabled = !inQuestion;
     nextQuestionButton.disabled = !inReveal;
+    endSessionButton.disabled = !activeRoomCode;
     nextQuestionButton.textContent = totalQuestions > 0 && questionIndex >= totalQuestions - 1
       ? 'Finish game'
       : 'Next question';
@@ -829,6 +831,25 @@ async function initialiseHostFirebase() {
       [`sessions/${activeRoomCode}/meta/questionEndsAt`]: questionEndsAt,
       [`sessions/${activeRoomCode}/meta/updatedAt`]: now,
     });
+  }
+
+  async function endActiveSession() {
+    if (!activeRoomCode) {
+      return;
+    }
+
+    const endingRoomCode = activeRoomCode;
+    if ((liveMeta?.state || 'lobby') !== 'finished') {
+      const now = serverNow();
+      await update(ref(firebaseDatabase), {
+        [`sessions/${endingRoomCode}/meta/state`]: 'finished',
+        [`sessions/${endingRoomCode}/meta/questionEndsAt`]: null,
+        [`sessions/${endingRoomCode}/meta/updatedAt`]: now,
+      });
+    }
+
+    resetRoomUi();
+    roomStatus.textContent = `Room ${endingRoomCode} ended. Create a new room when ready.`;
   }
 
   async function runQuestionAction(button, busyLabel, action) {
@@ -1004,7 +1025,7 @@ async function initialiseHostFirebase() {
     renderHostCountdown();
     showState('lobby');
     showRoomError('');
-    updateGameControls();
+    updateCreateRoomButton();
   }
 
   qrImage.addEventListener('error', () => {
@@ -1103,6 +1124,9 @@ async function initialiseHostFirebase() {
   });
   revealAnswerButton.addEventListener('click', () => {
     void runQuestionAction(revealAnswerButton, 'Revealing…', revealCurrentQuestion);
+  });
+  endSessionButton.addEventListener('click', () => {
+    void runQuestionAction(endSessionButton, 'Ending…', endActiveSession);
   });
 
   window.setInterval(renderHostCountdown, 250);
