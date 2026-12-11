@@ -206,6 +206,7 @@ const refreshPacksButton = document.querySelector('#refresh-packs-button');
 const packStatus = document.querySelector('#pack-status');
 const packError = document.querySelector('#pack-error');
 const createRoomButton = document.querySelector('#create-room-button');
+const revealModeSelect = document.querySelector('#reveal-mode-select');
 const roomStatus = document.querySelector('#room-status');
 const roomError = document.querySelector('#room-error');
 const lobbyRoomCode = document.querySelector('#lobby-room-code');
@@ -224,6 +225,8 @@ const startGameButton = document.querySelector('#start-game-button');
 const nextQuestionButton = document.querySelector('#next-question-button');
 const revealAnswerButton = document.querySelector('#reveal-answer-button');
 const endSessionButton = document.querySelector('#end-session-button');
+const revealProgressLabel = document.querySelector('#reveal-progress-label');
+const revealQuestionText = document.querySelector('#reveal-question-text');
 const revealCorrectAnswer = document.querySelector('#reveal-correct-answer');
 const revealExplanation = document.querySelector('#reveal-explanation');
 const revealLeaderboard = document.querySelector('#reveal-leaderboard');
@@ -388,6 +391,7 @@ async function initialiseHostFirebase() {
 
   function updateCreateRoomButton() {
     createRoomButton.disabled = !(activeHostUser && selectedPack && !activeRoomCode);
+    revealModeSelect.disabled = Boolean(activeRoomCode);
     updateGameControls();
   }
 
@@ -555,6 +559,45 @@ async function initialiseHostFirebase() {
     return Number.isInteger(liveMeta?.questionIndex) ? liveMeta.questionIndex : 0;
   }
 
+  function activeRevealMode() {
+    const mode = liveMeta?.revealMode || revealModeSelect.value;
+    return ['question', 'round', 'game'].includes(mode) ? mode : 'question';
+  }
+
+  function questionRound(question) {
+    return Number.isInteger(question?.round) && question.round > 0 ? question.round : 1;
+  }
+
+  function isFinalQuestion(questionIndex) {
+    const totalQuestions = packForActiveRoom()?.questions?.length || 0;
+    return totalQuestions > 0 && questionIndex >= totalQuestions - 1;
+  }
+
+  function isRoundBoundary(questionIndex) {
+    const questions = packForActiveRoom()?.questions || [];
+    const question = questions[questionIndex];
+    const nextQuestion = questions[questionIndex + 1];
+    return !nextQuestion || questionRound(nextQuestion) !== questionRound(question);
+  }
+
+  function shouldRevealAfterQuestion(questionIndex) {
+    const mode = activeRevealMode();
+    if (mode === 'question') {
+      return true;
+    }
+    if (mode === 'round') {
+      return isRoundBoundary(questionIndex);
+    }
+    return isFinalQuestion(questionIndex);
+  }
+
+  function nextRevealIndex() {
+    if (Number.isInteger(liveMeta?.nextRevealIndex)) {
+      return liveMeta.nextRevealIndex;
+    }
+    return activeRevealMode() === 'question' ? currentQuestionIndex() : 0;
+  }
+
   function answersForCurrentQuestion() {
     return liveAnswers?.[currentQuestionIndex()] || {};
   }
@@ -591,11 +634,13 @@ async function initialiseHostFirebase() {
     const state = liveMeta?.state || 'lobby';
     if (state === 'question') {
       const { expected, submitted } = answerProgress();
+      const questionIndex = currentQuestionIndex();
+      const action = shouldRevealAfterQuestion(questionIndex) ? 'reveal early' : 'advance early';
       roomStatus.textContent = expected > 0 && submitted >= expected
-        ? 'All connected players have answered — you can reveal early.'
-        : `Question ${currentQuestionIndex() + 1} live — ${submitted}/${expected} answers submitted.`;
+        ? `All connected players have answered — you can ${action}.`
+        : `Question ${questionIndex + 1} live — ${submitted}/${expected} answers submitted.`;
     } else if (state === 'reveal') {
-      roomStatus.textContent = `Room ${activeRoomCode} is revealing an answer.`;
+      roomStatus.textContent = `Room ${activeRoomCode} is revealing answers.`;
     } else if (state === 'finished') {
       roomStatus.textContent = `Room ${activeRoomCode} has finished.`;
     } else {
@@ -624,9 +669,12 @@ async function initialiseHostFirebase() {
     const questionIndex = currentQuestionIndex();
     const options = orderedOptionValues(livePublicQuestion?.options);
 
+    const round = Number.isInteger(livePublicQuestion?.round)
+      ? livePublicQuestion.round
+      : questionRound(pack?.questions?.[questionIndex]);
     questionProgressLabel.textContent = totalQuestions > 0
-      ? `Question ${questionIndex + 1} of ${totalQuestions}`
-      : `Question ${questionIndex + 1}`;
+      ? `Round ${round} · Question ${questionIndex + 1} of ${totalQuestions}`
+      : `Round ${round} · Question ${questionIndex + 1}`;
     hostQuestionText.textContent = livePublicQuestion?.text || 'Waiting for the question to load…';
     hostOptionLabels.forEach((label) => {
       const optionIndex = Number(label.dataset.hostOption);
@@ -670,13 +718,17 @@ async function initialiseHostFirebase() {
   }
 
   function renderHostReveal() {
-    const questionIndex = currentQuestionIndex();
+    const questionIndex = Number.isInteger(liveReveal?.questionIndex)
+      ? liveReveal.questionIndex
+      : currentQuestionIndex();
     const packQuestion = packForActiveRoom()?.questions?.[questionIndex];
     const correctIndex = Number.isInteger(liveReveal?.correctIndex)
       ? liveReveal.correctIndex
       : packQuestion?.correctIndex;
-    const options = orderedOptionValues(livePublicQuestion?.options || packQuestion?.options);
+    const options = orderedOptionValues(liveReveal?.options || packQuestion?.options);
 
+    revealProgressLabel.textContent = `Answer reveal — question ${questionIndex + 1}`;
+    revealQuestionText.textContent = liveReveal?.text || packQuestion?.text || 'Question text unavailable';
     if (Number.isInteger(correctIndex)) {
       revealCorrectAnswer.textContent = `${answerLetter(correctIndex)} — ${options[correctIndex] || 'Correct answer'}`;
     } else {
@@ -741,14 +793,23 @@ async function initialiseHostFirebase() {
     );
     const inQuestion = Boolean(activeRoomCode && state === 'question');
     const inReveal = Boolean(activeRoomCode && state === 'reveal');
+    const mustRevealNow = inQuestion && shouldRevealAfterQuestion(questionIndex);
+    const revealIndex = Number.isInteger(liveMeta?.revealIndex) ? liveMeta.revealIndex : questionIndex;
+    const revealThrough = Number.isInteger(liveMeta?.revealThrough) ? liveMeta.revealThrough : questionIndex;
 
     startGameButton.disabled = !canStart;
-    revealAnswerButton.disabled = !inQuestion;
-    nextQuestionButton.disabled = !inReveal;
+    revealAnswerButton.disabled = !mustRevealNow;
+    revealAnswerButton.textContent = activeRevealMode() === 'question' ? 'Reveal answer' : 'Reveal answers';
+    nextQuestionButton.disabled = !((inQuestion && !mustRevealNow) || inReveal);
     endSessionButton.disabled = !activeRoomCode;
-    nextQuestionButton.textContent = totalQuestions > 0 && questionIndex >= totalQuestions - 1
-      ? 'Finish game'
-      : 'Next question';
+
+    if (inReveal && revealIndex < revealThrough) {
+      nextQuestionButton.textContent = 'Next answer';
+    } else if (totalQuestions > 0 && questionIndex >= totalQuestions - 1) {
+      nextQuestionButton.textContent = 'Finish game';
+    } else {
+      nextQuestionButton.textContent = 'Next question';
+    }
   }
 
   async function finishGame() {
@@ -760,53 +821,108 @@ async function initialiseHostFirebase() {
     await update(ref(firebaseDatabase), {
       [`sessions/${activeRoomCode}/meta/state`]: 'finished',
       [`sessions/${activeRoomCode}/meta/questionEndsAt`]: null,
+      [`sessions/${activeRoomCode}/meta/revealIndex`]: null,
+      [`sessions/${activeRoomCode}/meta/revealThrough`]: null,
       [`sessions/${activeRoomCode}/meta/updatedAt`]: now,
     });
   }
 
-  async function revealCurrentQuestion() {
+  function scoreUpdatesThrough(pack, players, answers, throughIndex) {
+    const questions = pack?.questions || [];
+    const updates = {};
+
+    Object.keys(players || {}).forEach((uid) => {
+      let total = 0;
+      for (let index = 0; index <= throughIndex; index += 1) {
+        if (answers?.[index]?.[uid]?.choice === questions[index]?.correctIndex) {
+          total += 500;
+        }
+      }
+
+      const lastAwarded = answers?.[throughIndex]?.[uid]?.choice === questions[throughIndex]?.correctIndex ? 500 : 0;
+      updates[`sessions/${activeRoomCode}/scores/${uid}`] = {
+        total,
+        lastAwarded,
+      };
+    });
+
+    return updates;
+  }
+
+  async function revealQuestionAt(questionIndex, revealThrough) {
+    if (!activeRoomCode) {
+      return;
+    }
+
+    const pack = packForActiveRoom();
+    const question = pack?.questions?.[questionIndex];
+    if (!question || !Number.isInteger(question.correctIndex)) {
+      throw new Error('The correct answer for this question could not be loaded from the host-only pack.');
+    }
+
+    const [playersSnapshot, answersSnapshot] = await Promise.all([
+      get(ref(firebaseDatabase, `sessions/${activeRoomCode}/players`)),
+      get(ref(firebaseDatabase, `sessions/${activeRoomCode}/answers`)),
+    ]);
+    const players = playersSnapshot.val() || {};
+    const answers = answersSnapshot.val() || {};
+    const now = serverNow();
+    const updates = {
+      [`sessions/${activeRoomCode}/reveal`]: {
+        questionIndex,
+        correctIndex: question.correctIndex,
+        explanation: question.explanation || '',
+        text: question.text,
+        options: [...question.options],
+        round: questionRound(question),
+      },
+      [`sessions/${activeRoomCode}/meta/state`]: 'reveal',
+      [`sessions/${activeRoomCode}/meta/revealIndex`]: questionIndex,
+      [`sessions/${activeRoomCode}/meta/revealThrough`]: revealThrough,
+      [`sessions/${activeRoomCode}/meta/nextRevealIndex`]: questionIndex + 1,
+      [`sessions/${activeRoomCode}/meta/questionEndsAt`]: null,
+      [`sessions/${activeRoomCode}/meta/updatedAt`]: now,
+      ...scoreUpdatesThrough(pack, players, answers, questionIndex),
+    };
+
+    await update(ref(firebaseDatabase), updates);
+  }
+
+  async function startRevealBatch() {
     if (!activeRoomCode || liveMeta?.state !== 'question') {
       return;
     }
 
-    const questionIndex = currentQuestionIndex();
-    const question = packForActiveRoom()?.questions?.[questionIndex];
-    if (!question || !Number.isInteger(question.correctIndex)) {
-      throw new Error('The correct answer for the current question could not be loaded from the host-only pack.');
+    const revealThrough = currentQuestionIndex();
+    const firstRevealIndex = Math.min(nextRevealIndex(), revealThrough);
+    await revealQuestionAt(firstRevealIndex, revealThrough);
+  }
+
+  async function advanceGame() {
+    if (!activeRoomCode) {
+      return;
     }
 
-    const now = serverNow();
-    const correctIndex = question.correctIndex;
-    const updates = {
-      [`sessions/${activeRoomCode}/reveal`]: {
-        questionIndex,
-        correctIndex,
-        explanation: question.explanation || '',
-      },
-      [`sessions/${activeRoomCode}/meta/state`]: 'reveal',
-      [`sessions/${activeRoomCode}/meta/questionEndsAt`]: null,
-      [`sessions/${activeRoomCode}/meta/updatedAt`]: now,
-    };
+    const state = liveMeta?.state || 'lobby';
+    const questionIndex = currentQuestionIndex();
+    if (state === 'question') {
+      if (shouldRevealAfterQuestion(questionIndex)) {
+        await startRevealBatch();
+      } else {
+        await startQuestion(questionIndex + 1);
+      }
+      return;
+    }
 
-    const [playersSnapshot, answersSnapshot, scoresSnapshot] = await Promise.all([
-      get(ref(firebaseDatabase, `sessions/${activeRoomCode}/players`)),
-      get(ref(firebaseDatabase, `sessions/${activeRoomCode}/answers`)),
-      get(ref(firebaseDatabase, `sessions/${activeRoomCode}/scores`)),
-    ]);
-    const players = playersSnapshot.val() || {};
-    const currentAnswers = (answersSnapshot.val() || {})?.[questionIndex] || {};
-    const scores = scoresSnapshot.val() || {};
-
-    Object.keys(players).forEach((uid) => {
-      const previousTotal = Number(scores?.[uid]?.total) || 0;
-      const awarded = currentAnswers?.[uid]?.choice === correctIndex ? 500 : 0;
-      updates[`sessions/${activeRoomCode}/scores/${uid}`] = {
-        total: previousTotal + awarded,
-        lastAwarded: awarded,
-      };
-    });
-
-    await update(ref(firebaseDatabase), updates);
+    if (state === 'reveal') {
+      const revealIndex = Number.isInteger(liveMeta?.revealIndex) ? liveMeta.revealIndex : questionIndex;
+      const revealThrough = Number.isInteger(liveMeta?.revealThrough) ? liveMeta.revealThrough : questionIndex;
+      if (revealIndex < revealThrough) {
+        await revealQuestionAt(revealIndex + 1, revealThrough);
+      } else {
+        await startQuestion(questionIndex + 1);
+      }
+    }
   }
 
   async function startQuestion(questionIndex) {
@@ -828,7 +944,10 @@ async function initialiseHostFirebase() {
       [`sessions/${activeRoomCode}/reveal`]: null,
       [`sessions/${activeRoomCode}/meta/state`]: 'question',
       [`sessions/${activeRoomCode}/meta/questionIndex`]: questionIndex,
+      [`sessions/${activeRoomCode}/meta/questionKey`]: String(questionIndex),
       [`sessions/${activeRoomCode}/meta/questionEndsAt`]: questionEndsAt,
+      [`sessions/${activeRoomCode}/meta/revealIndex`]: null,
+      [`sessions/${activeRoomCode}/meta/revealThrough`]: null,
       [`sessions/${activeRoomCode}/meta/updatedAt`]: now,
     });
   }
@@ -931,6 +1050,9 @@ async function initialiseHostFirebase() {
       ref(firebaseDatabase, `sessions/${roomCode}/meta`),
       (snapshot) => {
         liveMeta = snapshot.val() || {};
+        if (['question', 'round', 'game'].includes(liveMeta.revealMode)) {
+          revealModeSelect.value = liveMeta.revealMode;
+        }
         renderLiveStage();
       },
       (error) => showRoomError(friendlyDatabaseError(error)),
@@ -1091,6 +1213,8 @@ async function initialiseHostFirebase() {
               packId: selectedPackId,
               state: 'lobby',
               questionIndex: 0,
+              revealMode: revealModeSelect.value,
+              nextRevealIndex: 0,
               maxPlayers,
               createdAt: Date.now(),
               updatedAt: Date.now(),
@@ -1120,10 +1244,10 @@ async function initialiseHostFirebase() {
     void runQuestionAction(startGameButton, 'Starting…', () => startQuestion(0));
   });
   nextQuestionButton.addEventListener('click', () => {
-    void runQuestionAction(nextQuestionButton, 'Advancing…', () => startQuestion(currentQuestionIndex() + 1));
+    void runQuestionAction(nextQuestionButton, 'Advancing…', advanceGame);
   });
   revealAnswerButton.addEventListener('click', () => {
-    void runQuestionAction(revealAnswerButton, 'Revealing…', revealCurrentQuestion);
+    void runQuestionAction(revealAnswerButton, 'Revealing…', startRevealBatch);
   });
   endSessionButton.addEventListener('click', () => {
     void runQuestionAction(endSessionButton, 'Ending…', endActiveSession);

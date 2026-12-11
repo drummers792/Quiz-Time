@@ -148,16 +148,16 @@ Recommended MVP decisions:
 
 - Implement large mobile answer buttons.
 - Write answers to `answers/{questionIndex}/{uid}`.
-- Disable controls after submission.
-- Show submission confirmation.
+- Keep controls open after submission so the player can change their answer before the timer expires.
+- Show the currently recorded answer clearly.
 - Track submitted count on host screen.
-- Reject malformed, duplicate, late, or non-player submissions through rules.
+- Reject malformed, late, cross-question, or non-player submissions through rules.
 
 ### Acceptance criteria
 
 - Player cannot submit as someone else.
-- Player cannot submit twice.
-- Player cannot submit in `lobby`, `reveal`, or `finished` states.
+- Player can overwrite only their own answer while the current question remains open.
+- Player cannot submit in `lobby`, `reveal`, or `finished` states, after the timer, or for another question index.
 - Host answer count updates in realtime.
 
 ## Milestone 7 — reveal and scoring
@@ -165,12 +165,13 @@ Recommended MVP decisions:
 ### Tasks
 
 - Implement host question close/reveal action.
-- Read correct answer from host-only question pack.
-- Calculate scores in host client.
+- Let the host choose reveal timing per room: after each question, after each pack-defined round, or at the end of the game.
+- Read correct answers from the host-only question pack.
+- Calculate scores in host client using idempotent cumulative recomputation.
 - Write score updates and reveal data.
-- Show correct answer on TV and phones.
+- Step through deferred answers in order on TV and phones, including the original question text.
 - Show per-player points gained.
-- Show leaderboard after each question.
+- Show leaderboards after reveals and at the end.
 
 ### Acceptance criteria
 

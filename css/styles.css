@@ -948,6 +948,20 @@ a {
   opacity: 0.64;
 }
 
+.phone-answer.is-selected {
+  outline: 0.35rem solid var(--ink);
+  outline-offset: 0.2rem;
+  filter: saturate(1.15);
+}
+
+.answer-change-note {
+  margin: 0.9rem 0 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+  font-weight: 800;
+  line-height: 1.35;
+}
+
 .confirmation-card,
 .result-card {
   margin-top: 1.2rem;

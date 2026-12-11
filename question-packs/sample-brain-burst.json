@@ -9,6 +9,7 @@
       "options": ["Venus", "Mars", "Jupiter", "Mercury"],
       "correctIndex": 1,
       "timeLimitSeconds": 20,
+      "round": 1,
       "explanation": "Mars appears red because iron oxide dust covers much of its surface."
     },
     {
@@ -16,6 +17,7 @@
       "options": ["African elephant", "Blue whale", "Giraffe", "Hippopotamus"],
       "correctIndex": 1,
       "timeLimitSeconds": 15,
+      "round": 1,
       "explanation": "Blue whales can grow to around 30 metres long."
     },
     {
@@ -23,6 +25,7 @@
       "options": ["United States", "France", "United Kingdom", "Italy"],
       "correctIndex": 0,
       "timeLimitSeconds": 20,
+      "round": 1,
       "explanation": "The first modern crossword was published in New York in 1913."
     },
     {
@@ -30,6 +33,7 @@
       "options": ["9", "10", "11", "12"],
       "correctIndex": 2,
       "timeLimitSeconds": 10,
+      "round": 2,
       "explanation": "Each association football team starts with eleven players."
     },
     {
@@ -37,6 +41,7 @@
       "options": ["Accordion", "Piano", "Violin", "Trumpet"],
       "correctIndex": 1,
       "timeLimitSeconds": 15,
+      "round": 2,
       "explanation": "A piano produces sound when its keys cause hammers to strike strings."
     },
     {
@@ -44,6 +49,7 @@
       "options": ["Page structure", "Network speed", "Database security", "Image compression"],
       "correctIndex": 0,
       "timeLimitSeconds": 20,
+      "round": 2,
       "explanation": "HTML is a markup language used to structure content on web pages."
     }
   ]

@@ -49,7 +49,7 @@
           "$questionIndex": {
             "$uid": {
               ".read": "auth != null && auth.uid === $uid",
-              ".write": "auth != null && auth.uid === $uid && !data.exists() && root.child('sessions').child($sessionId).child('players').child(auth.uid).exists() && root.child('sessions').child($sessionId).child('meta').child('state').val() === 'question' && now <= root.child('sessions').child($sessionId).child('meta').child('questionEndsAt').val()",
+              ".write": "auth != null && auth.uid === $uid && root.child('sessions').child($sessionId).child('players').child(auth.uid).exists() && root.child('sessions').child($sessionId).child('meta').child('state').val() === 'question' && $questionIndex === root.child('sessions').child($sessionId).child('meta').child('questionKey').val() && now <= root.child('sessions').child($sessionId).child('meta').child('questionEndsAt').val()",
               ".validate": "newData.hasChildren(['choice', 'submittedAt'])",
               "choice": {
                 ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 3"

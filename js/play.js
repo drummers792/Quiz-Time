@@ -19,9 +19,11 @@ const playerQuestionText = document.querySelector('#player-question-text');
 const playerTimer = document.querySelector('#player-timer');
 const playerOptionLabels = document.querySelectorAll('[data-player-option]');
 const answerError = document.querySelector('#answer-error');
+const answerChangeNote = document.querySelector('#answer-change-note');
 const submittedScore = document.querySelector('#submitted-score');
 const submittedPosition = document.querySelector('#submitted-position');
 const playerRevealTitle = document.querySelector('#player-reveal-title');
+const playerRevealQuestion = document.querySelector('#player-reveal-question');
 const playerRevealCopy = document.querySelector('#player-reveal-copy');
 const playerRevealScore = document.querySelector('#player-reveal-score');
 const playerRevealPosition = document.querySelector('#player-reveal-position');
@@ -190,6 +192,7 @@ let renderedQuestionIndex = null;
 let autoRejoinAttempted = false;
 let answerRestoreKey = '';
 let answerRestoreToken = 0;
+let answerWriteInProgress = false;
 const demoPreviewMode = new URLSearchParams(window.location.search).get('demo') === '1';
 
 function showJoinError(message) {
@@ -255,8 +258,8 @@ function rememberAnswerChoice(roomCode, questionIndex, choice) {
   localStorage.setItem(answerStorageKey(roomCode, questionIndex), String(choice));
 }
 
-function currentSubmittedChoice() {
-  return storedAnswerChoice(activeLiveRoomCode, currentQuestionIndex());
+function currentSubmittedChoice(questionIndex = currentQuestionIndex()) {
+  return storedAnswerChoice(activeLiveRoomCode, questionIndex);
 }
 
 function answerLetter(index) {
@@ -282,8 +285,8 @@ function ownScorePosition() {
   return higherScores + 1;
 }
 
-function choiceText(choice) {
-  const options = orderedOptionValues(livePublicQuestion?.options);
+function choiceText(choice, source = livePublicQuestion) {
+  const options = orderedOptionValues(source?.options);
   return options[choice] || 'your answer';
 }
 
@@ -336,22 +339,28 @@ function renderPlayerCountdown() {
   playerTimer.classList.toggle('is-low', remaining <= 5);
   playerTimer.setAttribute('aria-label', `${remaining} seconds remaining`);
 
-  if (remaining <= 0 || submittedQuestionIndex === currentQuestionIndex()) {
-    answerButtons.forEach((answer) => {
-      answer.disabled = true;
-    });
-  }
+  answerButtons.forEach((answer) => {
+    answer.disabled = remaining <= 0 || answerWriteInProgress;
+  });
 }
 
 function renderPlayerQuestion() {
   const questionIndex = currentQuestionIndex();
   const options = orderedOptionValues(livePublicQuestion?.options);
-  playerQuestionLabel.textContent = `Question ${questionIndex + 1}`;
+  const choice = currentSubmittedChoice(questionIndex);
+  const round = Number.isInteger(livePublicQuestion?.round) ? livePublicQuestion.round : 1;
+  playerQuestionLabel.textContent = `Round ${round} · Question ${questionIndex + 1}`;
   playerQuestionText.textContent = livePublicQuestion?.text || 'Waiting for the question to load…';
   playerOptionLabels.forEach((label) => {
     const optionIndex = Number(label.dataset.playerOption);
     label.textContent = options[optionIndex] || '—';
   });
+  answerButtons.forEach((button) => {
+    button.classList.toggle('is-selected', Number(button.dataset.choice) === choice);
+  });
+  answerChangeNote.textContent = Number.isInteger(choice)
+    ? `Answer recorded: ${choiceText(choice)}. Tap another answer to change it before time runs out.`
+    : 'Tap an answer. You can change it until the timer runs out.';
   renderPlayerCountdown();
 }
 
@@ -368,11 +377,15 @@ function showSubmittedForCurrentQuestion() {
 }
 
 function renderPlayerReveal() {
+  const revealQuestionIndex = Number.isInteger(liveReveal?.questionIndex)
+    ? liveReveal.questionIndex
+    : currentQuestionIndex();
   const correctIndex = Number.isInteger(liveReveal?.correctIndex) ? liveReveal.correctIndex : null;
-  const choice = currentSubmittedChoice();
-  const correctText = Number.isInteger(correctIndex) ? choiceText(correctIndex) : 'the correct answer';
+  const choice = currentSubmittedChoice(revealQuestionIndex);
+  const correctText = Number.isInteger(correctIndex) ? choiceText(correctIndex, liveReveal) : 'the correct answer';
   const correctLabel = Number.isInteger(correctIndex) ? `${answerLetter(correctIndex)} — ${correctText}` : correctText;
   const lastAwarded = Number(liveScores?.[currentPlayerUser?.uid]?.lastAwarded) || 0;
+  playerRevealQuestion.textContent = liveReveal?.text || 'Question text unavailable';
 
   if (!Number.isInteger(correctIndex)) {
     playerRevealTitle.textContent = 'Revealing the answer…';
@@ -385,7 +398,7 @@ function renderPlayerReveal() {
     playerRevealCopy.textContent = `${correctLabel} was the correct answer. You gained ${lastAwarded.toLocaleString()} points.`;
   } else {
     playerRevealTitle.textContent = 'Not this time.';
-    playerRevealCopy.textContent = `You chose ${choiceText(choice)}. ${correctLabel} was the correct answer.`;
+    playerRevealCopy.textContent = `You chose ${choiceText(choice, liveReveal)}. ${correctLabel} was the correct answer.`;
   }
 
   playerRevealScore.textContent = ownScore().toLocaleString();
@@ -422,16 +435,11 @@ function renderLivePlayerState() {
     }
     restoreSubmittedAnswer(questionIndex);
 
-    if (submittedQuestionIndex === questionIndex) {
-      showSubmittedForCurrentQuestion();
-      return;
-    }
-
     renderPlayerQuestion();
     showPlayerState('question');
     renderPlayerCountdown();
   } else if (state === 'reveal') {
-    restoreSubmittedAnswer(currentQuestionIndex());
+    restoreSubmittedAnswer(Number.isInteger(liveReveal?.questionIndex) ? liveReveal.questionIndex : currentQuestionIndex());
     renderPlayerReveal();
     showPlayerState('reveal');
   } else if (state === 'finished') {
@@ -444,13 +452,13 @@ function renderLivePlayerState() {
   }
 }
 
-async function submitLiveAnswer(choice, choiceText) {
-  if (!playerFirebase || !currentPlayerUser || !activeLiveRoomCode) {
+async function submitLiveAnswer(choice, choiceLabel) {
+  if (!playerFirebase || !currentPlayerUser || !activeLiveRoomCode || answerWriteInProgress) {
     return;
   }
 
   const questionIndex = currentQuestionIndex();
-  if (submittedQuestionIndex === questionIndex) {
+  if (currentSubmittedChoice(questionIndex) === choice) {
     return;
   }
 
@@ -461,6 +469,7 @@ async function submitLiveAnswer(choice, choiceText) {
   }
 
   const { firebaseDatabase, ref, serverTimestamp, set } = playerFirebase;
+  answerWriteInProgress = true;
   answerButtons.forEach((answer) => {
     answer.disabled = true;
   });
@@ -473,14 +482,12 @@ async function submitLiveAnswer(choice, choiceText) {
     });
     submittedQuestionIndex = questionIndex;
     rememberAnswerChoice(activeLiveRoomCode, questionIndex, choice);
-    submittedChoiceTitle.textContent = `You chose ${choiceText}.`;
-    showPlayerState('submitted');
+    submittedChoiceTitle.textContent = `You chose ${choiceLabel}.`;
   } catch (error) {
-    showAnswerError('Your answer was not accepted. It may already be locked or time may have expired.');
-    answerButtons.forEach((answer) => {
-      answer.disabled = false;
-    });
-    renderPlayerCountdown();
+    showAnswerError('Your answer was not accepted. Time may have expired.');
+  } finally {
+    answerWriteInProgress = false;
+    renderPlayerQuestion();
   }
 }
 

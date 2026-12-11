@@ -112,11 +112,14 @@ Mitigation:
 - answer paths include the writer's UID;
 - rules require `auth.uid === $uid`.
 
-### Changing an answer after submission
+### Changing an answer after the question closes
 
-Mitigation:
+Players may intentionally overwrite their own answer while the current question is open. Mitigation for late or cross-question changes:
 
-- rules use `!data.exists()` on the answer path.
+- rules require the session state to be `question`;
+- rules require the answer key to equal the current string `meta/questionKey`;
+- rules require `now <= meta/questionEndsAt`;
+- players can write only their own UID and cannot write in `lobby`, `reveal`, or `finished` states.
 
 ### Host manipulation
 

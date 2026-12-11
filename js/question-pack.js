@@ -112,6 +112,18 @@ export function validateQuestionPack(rawPack) {
       if (!Number.isInteger(question.timeLimitSeconds) || question.timeLimitSeconds < 5 || question.timeLimitSeconds > 120) {
         errors.push(`${prefix}.timeLimitSeconds must be an integer from 5 to 120.`);
       }
+
+      if (question.round !== undefined && (!Number.isInteger(question.round) || question.round < 1 || question.round > 20)) {
+        errors.push(`${prefix}.round must be an integer from 1 to 20 when present.`);
+      }
+    });
+
+    const rounds = pack.questions.map((question) => (Number.isInteger(question?.round) ? question.round : 1));
+    rounds.forEach((round, index) => {
+      const previous = index === 0 ? 1 : rounds[index - 1];
+      if ((index === 0 && round !== 1) || round < previous || round > previous + 1) {
+        errors.push('question rounds must be contiguous, non-decreasing, and start at round 1.');
+      }
     });
   }
 
@@ -129,5 +141,6 @@ export function publicQuestionFor(pack, questionIndex) {
     text: question.text,
     options: [...question.options],
     timeLimitSeconds: question.timeLimitSeconds,
+    round: Number.isInteger(question.round) ? question.round : 1,
   };
 }

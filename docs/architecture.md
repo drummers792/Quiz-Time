@@ -117,7 +117,12 @@ sessions/
       state: lobby | specialist-select | question | reveal | finished
       questionMode: standard | specialist, optional
       questionIndex: number
+      questionKey: string, optional
       questionEndsAt: timestamp, optional
+      revealMode: question | round | game
+      revealIndex: number, optional
+      revealThrough: number, optional
+      nextRevealIndex: number
       maxPlayers: number
       createdAt: timestamp
       updatedAt: timestamp
@@ -125,6 +130,7 @@ sessions/
     publicQuestion/
       index: number
       text: string
+      round: number
       options/
         0: string
         1: string
@@ -142,7 +148,15 @@ sessions/
           3: string
 
     reveal/
+      questionIndex: number
       correctIndex: number
+      text: string
+      options/
+        0: string
+        1: string
+        2: string
+        3: string
+      round: number
       explanation: string, optional
 
     specialistReveal/
@@ -170,7 +184,7 @@ sessions/
         lastResponseMs: number, optional
 ```
 
-Correct answers remain in `questionPacks`, which is readable only by approved host identities. The detailed validation contract is documented in `docs/question-pack-schema.md` and implemented by `js/question-pack.js`. The host copies only the question text and options into `publicQuestion`. When the question closes, the host writes `correctIndex` into `reveal`.
+Correct answers remain in `questionPacks`, which is readable only by approved host identities. The detailed validation contract is documented in `docs/question-pack-schema.md` and implemented by `js/question-pack.js`. The host copies only the question text, options, and round number into `publicQuestion`. When a question or batch of questions closes, the host writes the reviewed question's `correctIndex`, text, options, and explanation into `reveal`.
 
 ## Room codes
 
@@ -185,7 +199,7 @@ Because only approved hosts can create sessions, room-code guessing mainly expos
 ### Creating a session
 
 1. Host signs in with email/password or Google.
-2. Host selects a question pack.
+2. Host selects a question pack and reveal timing mode.
 3. Client generates a random room code.
 4. Client creates `sessions/{roomCode}` only if it does not already exist.
 5. Security rules verify that the authenticated user is in `config/hostUids`.
@@ -201,7 +215,7 @@ Because only approved hosts can create sessions, room-code guessing mainly expos
 
 1. Host reads the question and hidden correct answer from the host-only question pack.
 2. Host writes the question text/options to `publicQuestion`.
-3. Host updates `meta/state` to `question` and writes `questionEndsAt`.
+3. Host updates `meta/state` to `question` and writes `questionIndex`, string `questionKey`, and `questionEndsAt`.
 4. Player clients subscribe to these public nodes and render answer buttons.
 
 ### Running a specialist-subject round
@@ -217,17 +231,18 @@ Because only approved hosts can create sessions, room-code guessing mainly expos
 
 ### Submitting answers
 
-1. Player writes `answers/{questionIndex}/{uid}` exactly once.
-2. Rules reject answers as another player, duplicate answers, malformed choices, and answers outside the question state.
-3. Host subscribes to the answer count and individual responses.
+1. Player writes `answers/{questionIndex}/{uid}`.
+2. While the same question remains open, the player may overwrite that answer to change their choice.
+3. Rules reject answers as another player, malformed choices, answers outside the question state, answers after the shared end time, and answers for a previous or future question index.
+4. Host subscribes to the answer count and individual responses.
 
 ### Revealing and scoring
 
-1. Host closes the question.
-2. Host calculates points for each player.
-3. Host writes score updates.
-4. Host writes `reveal/correctIndex` and changes state to `reveal`.
-5. Players and TV update automatically.
+1. The host chooses `revealMode` when creating the room: after each question, after each pack-defined round, or at the end of the game.
+2. In deferred modes, the host advances directly through questions until the selected boundary, then steps through the withheld answers one at a time.
+3. `meta/nextRevealIndex` tracks the first unrevealed question; `meta/revealIndex` and `meta/revealThrough` track the active review batch.
+4. For each revealed question, the host recalculates cumulative fixed-point scores from all answers through that question and writes absolute score totals, making refresh/retry scoring idempotent.
+5. Host writes the current review item to `reveal` and changes state to `reveal`; players and TV update automatically.
 
 ## Timing model
 
