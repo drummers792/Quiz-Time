@@ -73,6 +73,11 @@ function enterDemoPreview() {
 }
 
 if (roomInput) {
+  const storedNickname = localStorage.getItem('quiz-time-player-name');
+  if (storedNickname) {
+    nicknameInput.value = storedNickname;
+  }
+
   const params = new URLSearchParams(window.location.search);
   const roomFromUrl = normaliseRoomCode(params.get('room') || '');
   if (roomFromUrl && localStorage.getItem('quiz-time-player-room') !== roomFromUrl) {
@@ -181,6 +186,7 @@ let unsubscribePublicQuestion = null;
 let unsubscribeReveal = null;
 let unsubscribeScores = null;
 let activeLiveRoomCode = '';
+let roomCleared = false;
 let liveMeta = null;
 let livePublicQuestion = null;
 let liveReveal = null;
@@ -239,6 +245,9 @@ function currentQuestionIndex() {
 }
 
 function updateLobbyWaitingCopy() {
+  if (roomCleared) {
+    return;
+  }
   waitingCopy.textContent = livePlayerCount > 1
     ? `${livePlayerCount} players are in the lobby. The game will begin when the quizmaster starts the first question.`
     : 'You are the first player in the lobby. The game will begin when the quizmaster starts the first question.';
@@ -494,7 +503,6 @@ async function submitLiveAnswer(choice, choiceLabel) {
 function clearStoredRoomIf(roomCode) {
   if (localStorage.getItem('quiz-time-player-room') === roomCode) {
     localStorage.removeItem('quiz-time-player-room');
-    localStorage.removeItem('quiz-time-player-name');
   }
 }
 
@@ -505,6 +513,7 @@ function watchPlayerRoom(roomCode) {
   const { firebaseDatabase, onValue, ref } = playerFirebase;
 
   activeLiveRoomCode = roomCode;
+  roomCleared = false;
   liveMeta = null;
   livePublicQuestion = null;
   liveReveal = null;
@@ -547,6 +556,14 @@ function watchPlayerRoom(roomCode) {
   unsubscribeRoomMeta = onValue(
     ref(firebaseDatabase, `sessions/${roomCode}/meta`),
     (snapshot) => {
+      if (!snapshot.exists()) {
+        liveMeta = null;
+        roomCleared = true;
+        clearStoredRoomIf(roomCode);
+        waitingCopy.textContent = 'The host has cleared this room. Use Join different room when a new code is ready.';
+        showPlayerState('waiting');
+        return;
+      }
       liveMeta = snapshot.val() || {};
       renderLivePlayerState();
     },

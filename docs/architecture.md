@@ -123,6 +123,12 @@ sessions/
       automationMode: manual | questions | full
       automationPaused: boolean
       questionTimeLimitSeconds: number, optional
+      scoringMode: speed | fixed
+      questionTiming/
+        QUESTION_INDEX/
+          startedAt: timestamp
+          endsAt: timestamp
+          timeLimitSeconds: number
       revealIndex: number, optional
       revealThrough: number, optional
       nextRevealIndex: number
@@ -202,7 +208,7 @@ Because only approved hosts can create sessions, room-code guessing mainly expos
 ### Creating a session
 
 1. Host signs in with email/password or Google.
-2. Host selects a question pack, reveal timing mode, question-flow automation mode, and optional room-level question timer override.
+2. Host selects a question pack, reveal timing mode, question-flow automation mode, scoring mode, and optional room-level question timer override.
 3. Client generates a random room code.
 4. Client creates `sessions/{roomCode}` only if it does not already exist.
 5. Security rules verify that the authenticated user is in `config/hostUids`.
@@ -236,7 +242,7 @@ Because only approved hosts can create sessions, room-code guessing mainly expos
 
 1. Player writes `answers/{questionIndex}/{uid}`.
 2. While the same question remains open, the player may overwrite that answer to change their choice.
-3. Rules reject answers as another player, malformed choices, answers outside the question state, answers after the shared end time, and answers for a previous or future question index.
+3. Rules reject answers as another player, malformed choices, answers outside the question state, answers after the shared end time, answers for a previous or future question index, timestamps outside the active question window, backdated timestamps, and overwrite attempts that move `submittedAt` backwards.
 4. Host subscribes to the answer count and individual responses.
 
 ### Revealing and scoring
@@ -244,7 +250,7 @@ Because only approved hosts can create sessions, room-code guessing mainly expos
 1. The host chooses `revealMode` when creating the room: after each question, after each pack-defined round, or at the end of the game.
 2. In deferred modes, the host advances directly through questions until the selected boundary, then steps through the withheld answers one at a time.
 3. `meta/nextRevealIndex` tracks the first unrevealed question; `meta/revealIndex` and `meta/revealThrough` track the active review batch.
-4. For each revealed question, the host recalculates cumulative fixed-point scores from all answers through that question and writes absolute score totals, making refresh/retry scoring idempotent.
+4. For each revealed question, the host recalculates cumulative scores from all answers and stored per-question timing through that question, then writes absolute score totals, making refresh/retry scoring idempotent.
 5. Host writes the current review item to `reveal` and changes state to `reveal`; players and TV update automatically.
 6. `automationMode` is fixed per room. `manual` leaves every transition to the host; `questions` automatically starts the next question after expired non-reveal questions and after a completed reveal batch while the host still starts/steps reveals; `full` also starts reveal batches and steps through review items automatically. Automated question transitions begin two seconds after the question timer expires, and automated review transitions use a four-second pause. `automationPaused` lets the host suspend and resume this flow without ending the room.
 
@@ -260,20 +266,15 @@ Client clocks cannot be trusted completely. For the MVP:
 
 For a casual seven-player game this is acceptable. If the game becomes competitive, scoring should move to a server-authoritative component such as Cloud Functions.
 
-## Scoring proposal
+## Scoring modes
 
-A simple initial formula:
+The host chooses the scoring mode per room:
 
-- correct answer: 500 base points;
-- speed bonus: up to 500 additional points, decreasing linearly over the question duration;
+- `speed`: a correct answer earns 500 base points plus up to 500 additional points, decreasing linearly from question start to deadline. Because answer changes update `submittedAt`, the final recorded answer determines the speed bonus.
+- `fixed`: a correct answer earns 500 points with no speed bonus.
 - incorrect answer or no answer: 0 points.
 
-Alternative simpler MVP formula:
-
-- correct answer: 100 points;
-- no speed bonus.
-
-The exact scoring rule is an open product decision and does not affect the database architecture.
+Scores are recalculated cumulatively by the host browser from stored answers and `meta/questionTiming`, then written as absolute totals. This keeps scoring deterministic across refreshes and retries. Fully server-authoritative scoring would require Cloud Functions or another trusted backend.
 
 ## Presence and disconnection
 
@@ -310,7 +311,6 @@ The design leaves room for:
 
 - multiple question packs;
 - image-based questions;
-- custom question duration;
 - team play;
 - multiple simultaneous rooms;
 - server-authoritative scoring;

@@ -55,11 +55,12 @@ The proposed controls are:
 2. **Host-only game control** — only the session host can change game state and scores.
 3. **Hidden question packs** — correct answers remain readable only by host UIDs, including correct answers for optional specialist subjects.
 4. **Player write isolation** — players can write only under their own UID, including their own specialist-subject choice.
-5. **Single answer submission** — players cannot overwrite an answer after submitting.
+5. **Controlled answer changing** — players can overwrite only their own answer while the current question remains open.
 6. **Input validation** — names, answer choices, and timestamps are constrained.
 7. **Player cap** — the client enforces the configured seven-player limit. Realtime Database rules cannot count sibling children, so rules focus on per-player write isolation and shape validation.
 8. **Answer read isolation** — the host can read all answers, while a player can read only their own submitted answer for refresh restoration.
 9. **No client access to host allowlist** — `config/hostUids` is not publicly readable or writable.
+10. **Host-only room deletion** — a host can delete only a session whose `meta.hostUid` matches their authenticated UID; players and other hosts cannot delete it.
 
 See `database-rules.example.json` for the proposed starting point. It must be tested in the Firebase emulator before production use.
 
@@ -82,7 +83,7 @@ Additional optional protections:
 - enable Firebase App Check;
 - monitor Firebase usage in the console;
 - remove or rotate unused question packs;
-- delete finished sessions;
+- use the host-controlled room-data deletion flow for finished sessions;
 - keep the project on the Spark plan so exceeding free quotas does not silently create charges.
 
 App Check raises the cost of abuse but is not a complete guarantee against a determined attacker.
@@ -119,6 +120,8 @@ Players may intentionally overwrite their own answer while the current question 
 - rules require the session state to be `question`;
 - rules require the answer key to equal the current string `meta/questionKey`;
 - rules require `now <= meta/questionEndsAt`;
+- `submittedAt` must be within the active question window and close to the server's current time;
+- overwriting an answer cannot move `submittedAt` backwards, so changing an answer cannot manufacture a faster response time;
 - players can write only their own UID and cannot write in `lobby`, `reveal`, or `finished` states.
 
 ### Host manipulation

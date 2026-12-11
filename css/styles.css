@@ -626,6 +626,13 @@ a {
   background: rgba(7, 16, 31, 0.82);
 }
 
+.answer-tile [data-host-option] {
+  flex: 1 1 auto;
+  min-width: 0;
+  line-height: 1.08;
+  overflow-wrap: anywhere;
+}
+
 .answer-a { background: var(--yellow); }
 .answer-b { background: var(--cyan); }
 .answer-c { background: var(--pink); }
@@ -679,6 +686,7 @@ a {
   margin-top: 0.35rem;
   font-size: clamp(2.2rem, 6vw, 5.5rem);
   line-height: 1;
+  overflow-wrap: anywhere;
 }
 
 .leaderboard {
@@ -940,6 +948,12 @@ a {
 .phone-answer .answer-letter {
   width: 2.7rem;
   height: 2.7rem;
+}
+
+.phone-answer [data-player-option],
+.result-card {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .phone-answer:disabled {

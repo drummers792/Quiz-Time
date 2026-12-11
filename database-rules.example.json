@@ -12,7 +12,7 @@
     },
     "sessions": {
       "$sessionId": {
-        ".write": "auth != null && !data.exists() && root.child('config').child('hostUids').child(auth.uid).exists() && newData.child('meta').child('hostUid').val() === auth.uid",
+        ".write": "auth != null && root.child('config').child('hostUids').child(auth.uid).exists() && ((!data.exists() && newData.child('meta').child('hostUid').val() === auth.uid) || (!newData.exists() && data.child('meta').child('hostUid').val() === auth.uid))",
         "meta": {
           ".read": "auth != null",
           ".write": "auth != null && auth.uid === root.child('sessions').child($sessionId).child('meta').child('hostUid').val()"
@@ -50,12 +50,12 @@
             "$uid": {
               ".read": "auth != null && auth.uid === $uid",
               ".write": "auth != null && auth.uid === $uid && root.child('sessions').child($sessionId).child('players').child(auth.uid).exists() && root.child('sessions').child($sessionId).child('meta').child('state').val() === 'question' && $questionIndex === root.child('sessions').child($sessionId).child('meta').child('questionKey').val() && now <= root.child('sessions').child($sessionId).child('meta').child('questionEndsAt').val()",
-              ".validate": "newData.hasChildren(['choice', 'submittedAt'])",
+              ".validate": "newData.hasChildren(['choice', 'submittedAt']) && (!data.child('submittedAt').exists() || newData.child('submittedAt').val() >= data.child('submittedAt').val())",
               "choice": {
                 ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 3"
               },
               "submittedAt": {
-                ".validate": "newData.isNumber() && newData.val() <= now"
+                ".validate": "newData.isNumber() && newData.val() <= now && newData.val() >= now - 1000 && (!root.child('sessions').child($sessionId).child('meta').child('questionTiming').child($questionIndex).child('startedAt').exists() || newData.val() >= root.child('sessions').child($sessionId).child('meta').child('questionTiming').child($questionIndex).child('startedAt').val())"
               },
               "$other": {
                 ".validate": false

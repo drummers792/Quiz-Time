@@ -172,6 +172,7 @@ Recommended MVP decisions:
 - Let the host choose reveal timing per room: after each question, after each pack-defined round, or at the end of the game.
 - Read correct answers from the host-only question pack.
 - Calculate scores in host client using idempotent cumulative recomputation.
+- Offer fixed scoring or speed-bonus scoring per room, with overwrite timestamps protected against backwards manipulation.
 - Write score updates and reveal data.
 - Step through deferred answers in order on TV and phones, including the original question text.
 - Show per-player points gained.
@@ -216,13 +217,14 @@ Recommended MVP decisions:
 - Display winner/podium and complete leaderboard.
 - Provide host option to end session.
 - Provide host option to start another room.
-- Decide whether completed session data is retained or deleted.
+- Retain completed session data by default, with an explicit host-confirmed option to delete room data.
 
 ### Acceptance criteria
 
 - Final standings are stable and readable.
 - Players can no longer submit answers.
 - Host can cleanly finish the session.
+- Host can delete only their own room data after confirmation; players see a friendly cleared-room state and keep their nickname for the next room.
 
 ## Milestone 9 — rules hardening and emulator tests
 

@@ -190,13 +190,19 @@
           </select>
           <label class="pack-label" for="question-time-limit-input">Question timer seconds</label>
           <input class="pack-select" id="question-time-limit-input" type="number" min="5" max="120" step="5" placeholder="Use pack timing">
+          <label class="pack-label" for="scoring-mode-select">Scoring</label>
+          <select class="pack-select" id="scoring-mode-select">
+            <option value="speed">Speed bonus — 500 to 1,000 points</option>
+            <option value="fixed">Fixed — 500 points per correct answer</option>
+          </select>
           <div class="control-stack">
             <button class="button button--secondary" type="button" id="create-room-button" disabled>Create room</button>
             <button class="button button--primary" type="button" id="start-game-button" disabled>Start game</button>
             <button class="button button--secondary" type="button" id="next-question-button" disabled>Next question</button>
             <button class="button button--ghost" type="button" id="reveal-answer-button" disabled>Reveal answer</button>
             <button class="button button--ghost" type="button" id="automation-pause-button" disabled>Pause auto-flow</button>
-            <button class="button button--ghost" type="button" id="end-session-button" disabled>End session</button>
+            <button class="button button--ghost" type="button" id="end-session-button" disabled>End session — keep data</button>
+            <button class="button button--ghost" type="button" id="delete-session-button" disabled>Delete room data</button>
           </div>
           <p class="pack-status" id="room-status">No live room.</p>
           <p class="form-error" id="room-error" role="alert" hidden></p>

@@ -213,6 +213,7 @@ const revealModeSelect = document.querySelector('#reveal-mode-select');
 const automationModeSelect = document.querySelector('#automation-mode-select');
 const automationPauseButton = document.querySelector('#automation-pause-button');
 const questionTimeLimitInput = document.querySelector('#question-time-limit-input');
+const scoringModeSelect = document.querySelector('#scoring-mode-select');
 const roomStatus = document.querySelector('#room-status');
 const roomError = document.querySelector('#room-error');
 const lobbyRoomCode = document.querySelector('#lobby-room-code');
@@ -231,6 +232,7 @@ const startGameButton = document.querySelector('#start-game-button');
 const nextQuestionButton = document.querySelector('#next-question-button');
 const revealAnswerButton = document.querySelector('#reveal-answer-button');
 const endSessionButton = document.querySelector('#end-session-button');
+const deleteSessionButton = document.querySelector('#delete-session-button');
 const revealProgressLabel = document.querySelector('#reveal-progress-label');
 const revealQuestionText = document.querySelector('#reveal-question-text');
 const revealCorrectAnswer = document.querySelector('#reveal-correct-answer');
@@ -405,6 +407,7 @@ async function initialiseHostFirebase() {
     revealModeSelect.disabled = Boolean(activeRoomCode);
     automationModeSelect.disabled = Boolean(activeRoomCode);
     questionTimeLimitInput.disabled = Boolean(activeRoomCode);
+    scoringModeSelect.disabled = Boolean(activeRoomCode);
     updateGameControls();
   }
 
@@ -600,6 +603,14 @@ async function initialiseHostFirebase() {
     return Number.isInteger(override) && override >= 5 && override <= 120
       ? override
       : publicQuestion.timeLimitSeconds;
+  }
+
+  function activeScoringMode(meta = liveMeta) {
+    const mode = meta?.scoringMode;
+    if (['speed', 'fixed'].includes(mode)) {
+      return mode;
+    }
+    return meta ? 'fixed' : scoringModeSelect.value;
   }
 
   function questionRound(question) {
@@ -843,6 +854,7 @@ async function initialiseHostFirebase() {
     automationPauseButton.disabled = !(activeRoomCode && activeAutomationMode() !== 'manual' && state !== 'finished');
     automationPauseButton.textContent = liveMeta?.automationPaused === true ? 'Resume auto-flow' : 'Pause auto-flow';
     endSessionButton.disabled = !activeRoomCode;
+    deleteSessionButton.disabled = !activeRoomCode;
 
     if (inReveal && revealIndex < revealThrough) {
       nextQuestionButton.textContent = 'Next answer';
@@ -868,19 +880,37 @@ async function initialiseHostFirebase() {
     });
   }
 
-  function scoreUpdatesThrough(pack, players, answers, throughIndex) {
+  function pointsForAnswer(answer, question, timing, scoringMode) {
+    if (!answer || answer.choice !== question?.correctIndex) {
+      return 0;
+    }
+    if (scoringMode !== 'speed') {
+      return 500;
+    }
+
+    const submittedAt = Number(answer.submittedAt);
+    const startedAt = Number(timing?.startedAt);
+    const endsAt = Number(timing?.endsAt);
+    if (!Number.isFinite(submittedAt) || !Number.isFinite(startedAt) || !Number.isFinite(endsAt) || endsAt <= startedAt) {
+      return 500;
+    }
+
+    const durationMs = endsAt - startedAt;
+    const remainingRatio = Math.min(1, Math.max(0, (endsAt - submittedAt) / durationMs));
+    return 500 + Math.round(500 * remainingRatio);
+  }
+
+  function scoreUpdatesThrough(pack, players, answers, throughIndex, questionTiming = {}, scoringMode = 'fixed') {
     const questions = pack?.questions || [];
     const updates = {};
 
     Object.keys(players || {}).forEach((uid) => {
       let total = 0;
       for (let index = 0; index <= throughIndex; index += 1) {
-        if (answers?.[index]?.[uid]?.choice === questions[index]?.correctIndex) {
-          total += 500;
-        }
+        total += pointsForAnswer(answers?.[index]?.[uid], questions[index], questionTiming?.[index], scoringMode);
       }
 
-      const lastAwarded = answers?.[throughIndex]?.[uid]?.choice === questions[throughIndex]?.correctIndex ? 500 : 0;
+      const lastAwarded = pointsForAnswer(answers?.[throughIndex]?.[uid], questions[throughIndex], questionTiming?.[throughIndex], scoringMode);
       updates[`sessions/${activeRoomCode}/scores/${uid}`] = {
         total,
         lastAwarded,
@@ -901,12 +931,14 @@ async function initialiseHostFirebase() {
       throw new Error('The correct answer for this question could not be loaded from the host-only pack.');
     }
 
-    const [playersSnapshot, answersSnapshot] = await Promise.all([
+    const [playersSnapshot, answersSnapshot, metaSnapshot] = await Promise.all([
       get(ref(firebaseDatabase, `sessions/${activeRoomCode}/players`)),
       get(ref(firebaseDatabase, `sessions/${activeRoomCode}/answers`)),
+      get(ref(firebaseDatabase, `sessions/${activeRoomCode}/meta`)),
     ]);
     const players = playersSnapshot.val() || {};
     const answers = answersSnapshot.val() || {};
+    const sessionMeta = metaSnapshot.val() || liveMeta || {};
     const now = serverNow();
     const updates = {
       [`sessions/${activeRoomCode}/reveal`]: {
@@ -923,7 +955,14 @@ async function initialiseHostFirebase() {
       [`sessions/${activeRoomCode}/meta/nextRevealIndex`]: questionIndex + 1,
       [`sessions/${activeRoomCode}/meta/questionEndsAt`]: null,
       [`sessions/${activeRoomCode}/meta/updatedAt`]: now,
-      ...scoreUpdatesThrough(pack, players, answers, questionIndex),
+      ...scoreUpdatesThrough(
+        pack,
+        players,
+        answers,
+        questionIndex,
+        sessionMeta.questionTiming || {},
+        activeScoringMode(sessionMeta),
+      ),
     };
 
     await update(ref(firebaseDatabase), updates);
@@ -992,6 +1031,11 @@ async function initialiseHostFirebase() {
       [`sessions/${activeRoomCode}/meta/questionIndex`]: questionIndex,
       [`sessions/${activeRoomCode}/meta/questionKey`]: String(questionIndex),
       [`sessions/${activeRoomCode}/meta/questionEndsAt`]: questionEndsAt,
+      [`sessions/${activeRoomCode}/meta/questionTiming/${questionIndex}`]: {
+        startedAt: now,
+        endsAt: questionEndsAt,
+        timeLimitSeconds: effectiveTimeLimitSeconds,
+      },
       [`sessions/${activeRoomCode}/meta/revealIndex`]: null,
       [`sessions/${activeRoomCode}/meta/revealThrough`]: null,
       [`sessions/${activeRoomCode}/meta/updatedAt`]: now,
@@ -1015,6 +1059,17 @@ async function initialiseHostFirebase() {
 
     resetRoomUi();
     roomStatus.textContent = `Room ${endingRoomCode} ended. Create a new room when ready.`;
+  }
+
+  async function deleteActiveSession() {
+    if (!activeRoomCode) {
+      return;
+    }
+
+    const deletingRoomCode = activeRoomCode;
+    await set(ref(firebaseDatabase, `sessions/${deletingRoomCode}`), null);
+    resetRoomUi();
+    roomStatus.textContent = `Room ${deletingRoomCode} data was deleted. Create a new room when ready.`;
   }
 
   function automationStepKey(meta) {
@@ -1212,6 +1267,9 @@ async function initialiseHostFirebase() {
         questionTimeLimitInput.value = Number.isInteger(liveMeta.questionTimeLimitSeconds)
           ? String(liveMeta.questionTimeLimitSeconds)
           : '';
+        if (['speed', 'fixed'].includes(liveMeta.scoringMode)) {
+          scoringModeSelect.value = liveMeta.scoringMode;
+        }
         renderLiveStage();
       },
       (error) => showRoomError(friendlyDatabaseError(error)),
@@ -1384,6 +1442,7 @@ async function initialiseHostFirebase() {
               revealMode: revealModeSelect.value,
               automationMode: automationModeSelect.value,
               automationPaused: false,
+              scoringMode: scoringModeSelect.value,
               ...(timerConfig.seconds === null ? {} : { questionTimeLimitSeconds: timerConfig.seconds }),
               nextRevealIndex: 0,
               maxPlayers,
@@ -1426,6 +1485,12 @@ async function initialiseHostFirebase() {
   });
   endSessionButton.addEventListener('click', () => {
     void runQuestionAction(endSessionButton, 'Ending…', endActiveSession);
+  });
+  deleteSessionButton.addEventListener('click', () => {
+    if (!activeRoomCode || !window.confirm(`Delete all data for room ${activeRoomCode}? Players will lose this room and its results. This cannot be undone.`)) {
+      return;
+    }
+    void runQuestionAction(deleteSessionButton, 'Deleting…', deleteActiveSession);
   });
 
   window.setInterval(() => {
