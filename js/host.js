@@ -4,6 +4,7 @@ import {
   specialistSubjectEntries,
   validateQuestionPack,
 } from './question-pack.js';
+import { createQuizAudio } from './quiz-audio.js';
 
 const AUTOMATION_QUESTION_GAP_MS = 2000;
 const AUTOMATION_REVIEW_PAUSE_MS = 4000;
@@ -71,7 +72,28 @@ Object.values(moments).forEach(({ pose }) => {
   image.src = `assets/host/buzz-${pose}.webp`;
 });
 
+const hostAudio = createQuizAudio({ musicVolume: 0.16, effectVolume: 0.75, voiceVolume: 0.95 });
+const BUZZ_INTRODUCTIONS = {
+  lobby: {
+    audio: 'assets/audio/buzz-lobby-intro.mp3',
+    text: 'Welcome to Quiz-Time! I’m Buzz, your fully charged quiz host. Players, grab your phones, scan the code, and get those answering fingers warmed up!',
+  },
+  specialistChoice: {
+    audio: 'assets/audio/buzz-specialist-choice.mp3',
+    text: 'The quiz is about to begin! First, choose your specialist subject. Pick a topic you can defend with honour, speed, and only moderate panic.',
+  },
+  specialistStart: {
+    audio: 'assets/audio/buzz-specialist-start.mp3',
+    text: 'Subjects are locked in! The specialist round starts now. Time to prove your niche knowledge is finally useful!',
+  },
+  standardStart: {
+    audio: 'assets/audio/buzz-standard-start.mp3',
+    text: 'The quiz is about to begin! Eyes down, fingers ready, and remember: confident guessing is still technically a strategy.',
+  },
+};
+let hostHasActiveRoom = () => false;
 let hostTimers = [];
+let buzzAnnouncementUntil = 0;
 let activeMoment = 'idle';
 const quipPositions = {};
 
@@ -100,6 +122,28 @@ function setQuip(text) {
   speech.classList.remove('quip-change');
   void speech.offsetWidth;
   speech.classList.add('quip-change');
+}
+
+async function announceBuzz(text, audioPath = '') {
+  const holdMs = Math.min(11000, 2600 + text.length * 52);
+  buzzAnnouncementUntil = Date.now() + holdMs;
+  clearHostTimers();
+  addHostTimer(() => scheduleHost(displayedStageState || 'lobby'), holdMs);
+  setQuip(text);
+
+  let speaking = false;
+  if (audioPath) {
+    speaking = await hostAudio.playVoiceClip(audioPath);
+  }
+  if (!speaking) {
+    speaking = hostAudio.speak(text, { rate: 0.98, pitch: 0.92 });
+  }
+  return speaking;
+}
+
+function announceLobbyIntroduction() {
+  hostAudio.play('start');
+  void announceBuzz(BUZZ_INTRODUCTIONS.lobby.text, BUZZ_INTRODUCTIONS.lobby.audio);
 }
 
 function nextQuipIndex(moment) {
@@ -161,6 +205,17 @@ function scheduleFinished() {
 }
 
 function scheduleHost(state) {
+  if (Date.now() < buzzAnnouncementUntil) {
+    const moment = state === 'question' ? 'question' : state === 'reveal' ? 'correct' : state === 'finished' ? 'finale' : 'idle';
+    const config = moments[moment];
+    activeMoment = moment;
+    presenter.dataset.pose = config.pose;
+    poseImage.src = `assets/host/buzz-${config.pose}.webp`;
+    poseImage.alt = `Buzz, the robot quiz host — ${config.pose} pose`;
+    restartTransition();
+    return;
+  }
+
   clearHostTimers();
 
   if (state === 'question') {
@@ -252,6 +307,73 @@ const revealLeaderboard = document.querySelector('#reveal-leaderboard');
 const finishedTitle = document.querySelector('#finished-title');
 const finishedCopy = document.querySelector('#finished-copy');
 const finishedLeaderboard = document.querySelector('#finished-leaderboard');
+const soundToggle = document.querySelector('#sound-toggle');
+
+function renderSoundToggle() {
+  if (!soundToggle) {
+    return;
+  }
+  if (hostAudio.isMuted()) {
+    soundToggle.textContent = 'Enable sound';
+  } else if (!hostAudio.isUnlocked()) {
+    soundToggle.textContent = 'Tap for sound';
+  } else {
+    soundToggle.textContent = 'Mute sound';
+  }
+  soundToggle.setAttribute('aria-pressed', String(!hostAudio.isMuted()));
+}
+
+async function unlockHostSound() {
+  if (hostAudio.isMuted()) {
+    renderSoundToggle();
+    return false;
+  }
+  const unlocked = await hostAudio.unlock();
+  if (unlocked && hostHasActiveRoom()) {
+    hostAudio.startMusic();
+  }
+  renderSoundToggle();
+  return unlocked;
+}
+
+if (soundToggle) {
+  soundToggle.addEventListener('click', () => {
+    if (hostAudio.isMuted()) {
+      hostAudio.setMuted(false);
+      void unlockHostSound();
+      return;
+    }
+    if (!hostAudio.isUnlocked()) {
+      void unlockHostSound();
+      return;
+    }
+    hostAudio.setMuted(true);
+    renderSoundToggle();
+  });
+}
+
+document.addEventListener('pointerdown', (event) => {
+  if (event.target.closest('#sound-toggle')) {
+    return;
+  }
+  void unlockHostSound();
+}, { passive: true });
+
+document.querySelectorAll('[data-sound-category]').forEach((input) => {
+  input.checked = hostAudio.isCategoryEnabled(input.dataset.soundCategory);
+  input.addEventListener('change', () => {
+    hostAudio.setCategoryEnabled(input.dataset.soundCategory, input.checked);
+    if (input.dataset.soundCategory === 'music' && input.checked && hostHasActiveRoom()) {
+      void unlockHostSound().then((unlocked) => {
+        if (unlocked) {
+          hostAudio.startMusic();
+        }
+      });
+    }
+  });
+});
+
+renderSoundToggle();
 
 function setDiagnostic(element, text, tone = '') {
   if (!element) return;
@@ -401,6 +523,10 @@ async function initialiseHostFirebase() {
   let automationActionInFlight = false;
   let automationRetryAt = 0;
   let automationLastStepKey = '';
+  let hostSoundSignature = '';
+  let hostCountdownSoundKey = '';
+  let hostCountdownSecond = null;
+  hostHasActiveRoom = () => Boolean(activeRoomCode);
 
   function serverNow() {
     return Date.now() + serverTimeOffset;
@@ -848,13 +974,28 @@ async function initialiseHostFirebase() {
       hostTimer.textContent = '—';
       hostTimer.classList.remove('is-low');
       hostTimer.setAttribute('aria-label', 'No active question timer');
+      hostCountdownSoundKey = '';
+      hostCountdownSecond = null;
       return;
     }
 
+    const countdownKey = `${activeRoomCode}:${currentQuestionIndex()}`;
+    if (hostCountdownSoundKey !== countdownKey) {
+      hostCountdownSoundKey = countdownKey;
+      hostCountdownSecond = null;
+    }
     const remaining = Math.max(0, Math.ceil((endsAt - serverNow()) / 1000));
     hostTimer.textContent = String(remaining);
     hostTimer.classList.toggle('is-low', remaining <= 5);
     hostTimer.setAttribute('aria-label', `${remaining} seconds remaining`);
+    if (hostCountdownSecond !== remaining) {
+      if (remaining > 0 && remaining <= 5) {
+        hostAudio.play('tick');
+      } else if (remaining === 0 && hostCountdownSecond !== null) {
+        hostAudio.play('timeup');
+      }
+      hostCountdownSecond = remaining;
+    }
   }
 
   function renderHostQuestion() {
@@ -1002,6 +1143,24 @@ async function initialiseHostFirebase() {
     }
 
     const state = liveMeta.state || 'lobby';
+    const soundSignature = [
+      activeRoomCode,
+      state,
+      liveMeta.questionIndex ?? 0,
+      liveMeta.revealIndex ?? '',
+      liveMeta.questionMode || '',
+    ].join(':');
+    if (hostSoundSignature !== soundSignature) {
+      hostSoundSignature = soundSignature;
+      hostAudio.startMusic();
+      if (state === 'question') {
+        hostAudio.play('question');
+      } else if (state === 'reveal') {
+        hostAudio.play('reveal');
+      } else if (state === 'finished') {
+        hostAudio.play('finish');
+      }
+    }
     if (state === 'question') {
       showState('question');
       renderHostQuestion();
@@ -1519,6 +1678,10 @@ async function initialiseHostFirebase() {
 
   function activateRoom(roomCode) {
     activeRoomCode = roomCode;
+    hostSoundSignature = '';
+    hostCountdownSoundKey = '';
+    hostCountdownSecond = null;
+    hostAudio.startMusic();
     localStorage.setItem('quiz-time-active-room', roomCode);
     liveMeta = null;
     livePublicQuestion = null;
@@ -1706,6 +1869,9 @@ async function initialiseHostFirebase() {
     }
 
     activeRoomCode = '';
+    hostSoundSignature = '';
+    hostCountdownSoundKey = '';
+    hostCountdownSecond = null;
     liveMeta = null;
     livePublicQuestion = null;
     livePlayers = {};
@@ -1820,6 +1986,7 @@ async function initialiseHostFirebase() {
 
         if (result.committed) {
           activateRoom(roomCode);
+          announceLobbyIntroduction();
           return;
         }
       }
@@ -1834,10 +2001,24 @@ async function initialiseHostFirebase() {
   }
 
   createRoomButton.addEventListener('click', () => {
+    void unlockHostSound();
     void createRoom();
   });
   startGameButton.addEventListener('click', () => {
-    const action = (liveMeta?.state || 'lobby') === 'specialist-select' ? advanceGame : startGameFlow;
+    void unlockHostSound().then((unlocked) => {
+      if (unlocked) {
+        hostAudio.play('start');
+      }
+    });
+    const specialistSelection = (liveMeta?.state || 'lobby') === 'specialist-select';
+    const specialistRound = specialistSelection || roomHasSpecialistRound();
+    const introduction = specialistSelection
+      ? BUZZ_INTRODUCTIONS.specialistStart
+      : specialistRound
+        ? BUZZ_INTRODUCTIONS.specialistChoice
+        : BUZZ_INTRODUCTIONS.standardStart;
+    void announceBuzz(introduction.text, introduction.audio);
+    const action = specialistSelection ? advanceGame : startGameFlow;
     void runQuestionAction(startGameButton, 'Starting…', action);
   });
   nextQuestionButton.addEventListener('click', () => {

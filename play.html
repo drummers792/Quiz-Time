@@ -100,6 +100,14 @@
         <p class="phone-copy">The host can now close the session or start another room.</p>
       </div>
 
+      <details class="sound-settings sound-settings--player">
+        <summary>Sound options</summary>
+        <label class="pack-check"><input type="checkbox" data-sound-category="music" checked> Background music</label>
+        <label class="pack-check"><input type="checkbox" data-sound-category="effects" checked> Answer and result effects</label>
+        <label class="pack-check"><input type="checkbox" data-sound-category="countdown" checked> Countdown ticks</label>
+        <p class="sound-credit">Music: “Brightly Fancy” by Kevin MacLeod, incompetech.com, licensed CC BY 4.0.</p>
+      </details>
+
       <button class="button button--ghost button--small" type="button" id="leave-room-button" hidden>Join different room</button>
       <p class="demo-note" id="player-preview-note">Development preview controls. They are hidden after joining a live room.</p>
       <div class="player-preview-tabs" id="player-preview-controls" role="group" aria-label="Preview player screen state">
@@ -110,6 +118,8 @@
       </div>
     </section>
   </main>
+
+  <button class="button button--ghost button--small sound-toggle sound-toggle--floating" type="button" id="sound-toggle" aria-pressed="false">Enable sound</button>
 
   <script type="module" src="js/play.js"></script>
 </body>

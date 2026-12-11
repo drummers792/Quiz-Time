@@ -14,6 +14,7 @@
       <span>Quiz-Time Host</span>
     </a>
     <div class="header-actions">
+      <button class="button button--ghost button--small sound-toggle" type="button" id="sound-toggle" aria-pressed="false">Enable sound</button>
       <span class="status-pill">Static shell preview</span>
       <a class="button button--ghost button--small" href="index.html">Back home</a>
     </div>
@@ -209,6 +210,14 @@
             <input id="specialist-round-checkbox" type="checkbox" checked>
             Include specialist subject round
           </label>
+          <details class="sound-settings">
+            <summary>Sound options</summary>
+            <label class="pack-check"><input type="checkbox" data-sound-category="music" checked> Background music</label>
+            <label class="pack-check"><input type="checkbox" data-sound-category="effects" checked> Game effects</label>
+            <label class="pack-check"><input type="checkbox" data-sound-category="countdown" checked> Countdown ticks</label>
+            <label class="pack-check"><input type="checkbox" data-sound-category="voice" checked> Buzz voice</label>
+            <p class="sound-credit">Music: “Brightly Fancy” by Kevin MacLeod, incompetech.com, licensed CC BY 4.0.</p>
+          </details>
           <div class="control-stack">
             <button class="button button--secondary" type="button" id="create-room-button" disabled>Create room</button>
             <button class="button button--primary" type="button" id="start-game-button" disabled>Start game</button>
