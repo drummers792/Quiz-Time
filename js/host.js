@@ -222,6 +222,13 @@ const hostAnswerCount = document.querySelector('#host-answer-count');
 const hostAnswerProgress = document.querySelector('#host-answer-progress');
 const startGameButton = document.querySelector('#start-game-button');
 const nextQuestionButton = document.querySelector('#next-question-button');
+const revealAnswerButton = document.querySelector('#reveal-answer-button');
+const revealCorrectAnswer = document.querySelector('#reveal-correct-answer');
+const revealExplanation = document.querySelector('#reveal-explanation');
+const revealLeaderboard = document.querySelector('#reveal-leaderboard');
+const finishedTitle = document.querySelector('#finished-title');
+const finishedCopy = document.querySelector('#finished-copy');
+const finishedLeaderboard = document.querySelector('#finished-leaderboard');
 
 function setDiagnostic(element, text, tone = '') {
   if (!element) return;
@@ -354,11 +361,15 @@ async function initialiseHostFirebase() {
   let unsubscribeMeta = null;
   let unsubscribePublicQuestion = null;
   let unsubscribeAnswers = null;
+  let unsubscribeReveal = null;
+  let unsubscribeScores = null;
   let roomRestoreToken = 0;
   let liveMeta = null;
   let livePublicQuestion = null;
   let livePlayers = {};
   let liveAnswers = {};
+  let liveReveal = null;
+  let liveScores = {};
   let serverTimeOffset = 0;
 
   function serverNow() {
@@ -580,7 +591,7 @@ async function initialiseHostFirebase() {
     if (state === 'question') {
       const { expected, submitted } = answerProgress();
       roomStatus.textContent = expected > 0 && submitted >= expected
-        ? 'All connected players have answered — you can advance early.'
+        ? 'All connected players have answered — you can reveal early.'
         : `Question ${currentQuestionIndex() + 1} live — ${submitted}/${expected} answers submitted.`;
     } else if (state === 'reveal') {
       roomStatus.textContent = `Room ${activeRoomCode} is revealing an answer.`;
@@ -624,6 +635,73 @@ async function initialiseHostFirebase() {
     renderHostCountdown();
   }
 
+  function answerLetter(index) {
+    return String.fromCharCode(65 + index);
+  }
+
+  function scoreEntries() {
+    return Object.entries(livePlayers || {})
+      .filter(([, player]) => player && typeof player.name === 'string')
+      .map(([uid, player]) => ({
+        uid,
+        name: player.name,
+        joinedAt: player.joinedAt || 0,
+        total: Number(liveScores?.[uid]?.total) || 0,
+      }))
+      .sort((a, b) => (b.total - a.total) || (a.joinedAt - b.joinedAt));
+  }
+
+  function renderLeaderboard(target) {
+    target.innerHTML = '';
+    scoreEntries().forEach((entry, index) => {
+      const row = document.createElement('li');
+      const rank = document.createElement('span');
+      rank.className = 'rank';
+      rank.textContent = String(index + 1);
+      const name = document.createElement('span');
+      name.textContent = entry.name;
+      const score = document.createElement('span');
+      score.className = 'score';
+      score.textContent = entry.total.toLocaleString();
+      row.append(rank, name, score);
+      target.append(row);
+    });
+  }
+
+  function renderHostReveal() {
+    const questionIndex = currentQuestionIndex();
+    const packQuestion = packForActiveRoom()?.questions?.[questionIndex];
+    const correctIndex = Number.isInteger(liveReveal?.correctIndex)
+      ? liveReveal.correctIndex
+      : packQuestion?.correctIndex;
+    const options = orderedOptionValues(livePublicQuestion?.options || packQuestion?.options);
+
+    if (Number.isInteger(correctIndex)) {
+      revealCorrectAnswer.textContent = `${answerLetter(correctIndex)} — ${options[correctIndex] || 'Correct answer'}`;
+    } else {
+      revealCorrectAnswer.textContent = 'Correct answer unavailable';
+    }
+    revealExplanation.textContent = liveReveal?.explanation || packQuestion?.explanation || 'No explanation is available for this question.';
+    renderLeaderboard(revealLeaderboard);
+  }
+
+  function renderHostFinished() {
+    const entries = scoreEntries();
+    const topScore = entries[0]?.total || 0;
+    const winners = entries.filter((entry) => entry.total === topScore);
+    if (entries.length === 0) {
+      finishedTitle.textContent = 'Quiz-Time finished.';
+      finishedCopy.textContent = 'No players joined this room.';
+    } else if (winners.length > 1) {
+      finishedTitle.textContent = 'It is a tie at the top.';
+      finishedCopy.textContent = `${winners.map((entry) => entry.name).join(' and ')} finished level on ${topScore.toLocaleString()} points.`;
+    } else {
+      finishedTitle.textContent = `${winners[0].name} wins Quiz-Time.`;
+      finishedCopy.textContent = `${winners[0].name} finished with ${topScore.toLocaleString()} points.`;
+    }
+    renderLeaderboard(finishedLeaderboard);
+  }
+
   function renderLiveStage() {
     if (!activeRoomCode || !liveMeta) {
       renderRoomStatus();
@@ -637,8 +715,10 @@ async function initialiseHostFirebase() {
       renderHostQuestion();
     } else if (state === 'reveal') {
       showState('reveal');
+      renderHostReveal();
     } else if (state === 'finished') {
       showState('finished');
+      renderHostFinished();
     } else {
       showState('lobby');
     }
@@ -659,9 +739,11 @@ async function initialiseHostFirebase() {
       && totalQuestions > 0,
     );
     const inQuestion = Boolean(activeRoomCode && state === 'question');
+    const inReveal = Boolean(activeRoomCode && state === 'reveal');
 
     startGameButton.disabled = !canStart;
-    nextQuestionButton.disabled = !inQuestion;
+    revealAnswerButton.disabled = !inQuestion;
+    nextQuestionButton.disabled = !inReveal;
     nextQuestionButton.textContent = totalQuestions > 0 && questionIndex >= totalQuestions - 1
       ? 'Finish game'
       : 'Next question';
@@ -680,6 +762,51 @@ async function initialiseHostFirebase() {
     });
   }
 
+  async function revealCurrentQuestion() {
+    if (!activeRoomCode || liveMeta?.state !== 'question') {
+      return;
+    }
+
+    const questionIndex = currentQuestionIndex();
+    const question = packForActiveRoom()?.questions?.[questionIndex];
+    if (!question || !Number.isInteger(question.correctIndex)) {
+      throw new Error('The correct answer for the current question could not be loaded from the host-only pack.');
+    }
+
+    const now = serverNow();
+    const correctIndex = question.correctIndex;
+    const updates = {
+      [`sessions/${activeRoomCode}/reveal`]: {
+        questionIndex,
+        correctIndex,
+        explanation: question.explanation || '',
+      },
+      [`sessions/${activeRoomCode}/meta/state`]: 'reveal',
+      [`sessions/${activeRoomCode}/meta/questionEndsAt`]: null,
+      [`sessions/${activeRoomCode}/meta/updatedAt`]: now,
+    };
+
+    const [playersSnapshot, answersSnapshot, scoresSnapshot] = await Promise.all([
+      get(ref(firebaseDatabase, `sessions/${activeRoomCode}/players`)),
+      get(ref(firebaseDatabase, `sessions/${activeRoomCode}/answers`)),
+      get(ref(firebaseDatabase, `sessions/${activeRoomCode}/scores`)),
+    ]);
+    const players = playersSnapshot.val() || {};
+    const currentAnswers = (answersSnapshot.val() || {})?.[questionIndex] || {};
+    const scores = scoresSnapshot.val() || {};
+
+    Object.keys(players).forEach((uid) => {
+      const previousTotal = Number(scores?.[uid]?.total) || 0;
+      const awarded = currentAnswers?.[uid]?.choice === correctIndex ? 500 : 0;
+      updates[`sessions/${activeRoomCode}/scores/${uid}`] = {
+        total: previousTotal + awarded,
+        lastAwarded: awarded,
+      };
+    });
+
+    await update(ref(firebaseDatabase), updates);
+  }
+
   async function startQuestion(questionIndex) {
     if (!activeRoomCode) {
       return;
@@ -696,6 +823,7 @@ async function initialiseHostFirebase() {
     const questionEndsAt = now + (publicQuestion.timeLimitSeconds * 1000);
     await update(ref(firebaseDatabase), {
       [`sessions/${activeRoomCode}/publicQuestion`]: publicQuestion,
+      [`sessions/${activeRoomCode}/reveal`]: null,
       [`sessions/${activeRoomCode}/meta/state`]: 'question',
       [`sessions/${activeRoomCode}/meta/questionIndex`]: questionIndex,
       [`sessions/${activeRoomCode}/meta/questionEndsAt`]: questionEndsAt,
@@ -730,6 +858,8 @@ async function initialiseHostFirebase() {
     livePublicQuestion = null;
     livePlayers = {};
     liveAnswers = {};
+    liveReveal = null;
+    liveScores = {};
     previewStatesCard.hidden = true;
 
     const playerUrl = joinUrlForRoom(roomCode);
@@ -760,6 +890,12 @@ async function initialiseHostFirebase() {
     }
     if (unsubscribeAnswers) {
       unsubscribeAnswers();
+    }
+    if (unsubscribeReveal) {
+      unsubscribeReveal();
+    }
+    if (unsubscribeScores) {
+      unsubscribeScores();
     }
 
     unsubscribePlayers = onValue(
@@ -798,6 +934,26 @@ async function initialiseHostFirebase() {
         renderAnswerProgress();
       },
     );
+    unsubscribeReveal = onValue(
+      ref(firebaseDatabase, `sessions/${roomCode}/reveal`),
+      (snapshot) => {
+        liveReveal = snapshot.val() || null;
+        renderLiveStage();
+      },
+      () => {
+        liveReveal = null;
+      },
+    );
+    unsubscribeScores = onValue(
+      ref(firebaseDatabase, `sessions/${roomCode}/scores`),
+      (snapshot) => {
+        liveScores = snapshot.val() || {};
+        renderLiveStage();
+      },
+      () => {
+        liveScores = {};
+      },
+    );
     updateCreateRoomButton();
   }
 
@@ -819,12 +975,22 @@ async function initialiseHostFirebase() {
       unsubscribeAnswers();
       unsubscribeAnswers = null;
     }
+    if (unsubscribeReveal) {
+      unsubscribeReveal();
+      unsubscribeReveal = null;
+    }
+    if (unsubscribeScores) {
+      unsubscribeScores();
+      unsubscribeScores = null;
+    }
 
     activeRoomCode = '';
     liveMeta = null;
     livePublicQuestion = null;
     livePlayers = {};
     liveAnswers = {};
+    liveReveal = null;
+    liveScores = {};
     previewStatesCard.hidden = false;
     localStorage.removeItem('quiz-time-active-room');
     lobbyRoomCode.textContent = '------';
@@ -934,6 +1100,9 @@ async function initialiseHostFirebase() {
   });
   nextQuestionButton.addEventListener('click', () => {
     void runQuestionAction(nextQuestionButton, 'Advancing…', () => startQuestion(currentQuestionIndex() + 1));
+  });
+  revealAnswerButton.addEventListener('click', () => {
+    void runQuestionAction(revealAnswerButton, 'Revealing…', revealCurrentQuestion);
   });
 
   window.setInterval(renderHostCountdown, 250);

@@ -31,7 +31,7 @@ Only UIDs in this allowlist may:
 - create sessions;
 - control session state;
 - read question packs containing correct answers;
-- read submitted answers;
+- read all submitted answers;
 - update scores;
 - reveal correct answers.
 
@@ -43,7 +43,7 @@ A shared password checked only by public JavaScript would not be secure because 
 
 Players use Firebase Anonymous Authentication.
 
-This gives each browser a stable UID without requiring player accounts. Rules use that UID to ensure a contestant can write only their own player entry and answer submission.
+This gives each browser a stable UID without requiring player accounts. Rules use that UID to ensure a contestant can write only their own player entry and answer submission, and read back only their own submitted answer.
 
 Anonymous authentication is not strong identity verification. It is adequate for casual play, but it does not stop a determined person from generating another anonymous identity.
 
@@ -58,7 +58,7 @@ The proposed controls are:
 5. **Single answer submission** — players cannot overwrite an answer after submitting.
 6. **Input validation** — names, answer choices, and timestamps are constrained.
 7. **Player cap** — the client enforces the configured seven-player limit. Realtime Database rules cannot count sibling children, so rules focus on per-player write isolation and shape validation.
-8. **No public answer access** — individual answers are host-readable, not player-readable.
+8. **Answer read isolation** — the host can read all answers, while a player can read only their own submitted answer for refresh restoration.
 9. **No client access to host allowlist** — `config/hostUids` is not publicly readable or writable.
 
 See `database-rules.example.json` for the proposed starting point. It must be tested in the Firebase emulator before production use.

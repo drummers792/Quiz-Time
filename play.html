@@ -34,7 +34,7 @@
         <div><dt>Player UID</dt><dd id="player-uid-diagnostic">None</dd></div>
       </dl>
 
-      <p class="demo-note">Anonymous sign-in, live lobby joining, and realtime questions are active; scoring is a later milestone.</p>
+      <p class="demo-note">Anonymous sign-in, live lobby joining, realtime questions, reveal, and fixed-point scoring are active.</p>
     </section>
 
     <section class="phone-card" id="game-card" hidden aria-live="polite">
@@ -69,25 +69,25 @@
         <h1 class="phone-title" id="submitted-choice-title">You chose Mars.</h1>
         <div class="confirmation-card">Answer submitted. Wait for the host to reveal the correct choice.</div>
         <div class="mini-scoreboard">
-          <div><span>Your score</span><strong>0</strong></div>
-          <div><span>Position</span><strong>—</strong></div>
+          <div><span>Your score</span><strong id="submitted-score">0</strong></div>
+          <div><span>Position</span><strong id="submitted-position">—</strong></div>
         </div>
       </div>
 
       <div class="phone-state" data-player-state-panel="reveal" hidden>
         <p class="eyebrow">Reveal</p>
-        <h1 class="phone-title">Correct. Well played.</h1>
-        <div class="result-card">B — Mars was the correct answer. You gained 500 points.</div>
+        <h1 class="phone-title" id="player-reveal-title">Answer revealed.</h1>
+        <div class="result-card" id="player-reveal-copy">The correct answer will appear here.</div>
         <div class="mini-scoreboard">
-          <div><span>Your score</span><strong>500</strong></div>
-          <div><span>Position</span><strong>1st</strong></div>
+          <div><span>Your score</span><strong id="player-reveal-score">0</strong></div>
+          <div><span>Position</span><strong id="player-reveal-position">—</strong></div>
         </div>
       </div>
 
       <div class="phone-state" data-player-state-panel="finished" hidden>
         <p class="eyebrow">Game over</p>
         <h1 class="phone-title" id="player-finished-title">Game finished.</h1>
-        <div class="result-card" id="player-finished-copy">Final scores will appear here in a later milestone.</div>
+        <div class="result-card" id="player-finished-copy">Your final score will appear here.</div>
         <p class="phone-copy">The host can now close the session or start another room.</p>
       </div>
 
