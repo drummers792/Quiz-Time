@@ -80,7 +80,7 @@ A pack may include one optional specialist round. It is additional host-only sou
 | subject `title` | yes | non-empty string | maximum 80 characters |
 | subject `questions` | yes | array | question objects using the normal question schema |
 
-Every subject must contain the same number of questions. For each synchronized step, the `timeLimitSeconds` values should match across subjects so all players advance together. Correct answers and explanations remain host-only and use the same reveal rules as normal questions.
+Every subject must contain the same number of questions. For each synchronized step, the `timeLimitSeconds` values must match across subjects so all players advance together. Correct answers and explanations remain host-only and use the same reveal rules as normal questions.
 
 Players may choose duplicate subjects. A subject is therefore a question stream, not a one-player-only resource.
 
@@ -102,4 +102,4 @@ Reveal state may add `correctIndex`, `explanation`, the question text, and the a
 
 ## Development sample
 
-`question-packs/sample-brain-burst.json` is deliberately public because it is only development sample content. It divides its six questions into two rounds so the host reveal-timing modes can be tested. Real quiz packs should be added directly to the host-only `questionPacks` database location and should not be committed as public static files.
+`question-packs/sample-brain-burst.json` is deliberately public because it is only development sample content. It divides its six standard questions into two rounds and includes a two-step, three-subject specialist round so concurrent specialist play and host reveal-timing modes can be tested. Real quiz packs should be added directly to the host-only `questionPacks` database location and should not be committed as public static files.

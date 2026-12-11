@@ -56,6 +56,13 @@
           </div>
         </div>
 
+        <div class="stage-state" data-state-panel="specialist-select" hidden>
+          <p class="stage-kicker">Specialist round</p>
+          <h1 class="stage-title">Choose your subjects.</h1>
+          <p class="stage-copy">Players are picking their specialist subjects on their phones. Duplicate choices are allowed.</p>
+          <div class="specialist-board" id="specialist-select-board" aria-label="Specialist subject selections"></div>
+        </div>
+
         <div class="stage-state" data-state-panel="question" hidden>
           <div class="question-header">
             <div>
@@ -74,6 +81,8 @@
             <div class="answer-tile answer-d"><span class="answer-letter">D</span><span data-host-option="3">Mercury</span></div>
           </div>
 
+          <div class="specialist-board" id="specialist-question-board" hidden aria-label="Specialist player progress"></div>
+
           <div class="answer-progress">
             <strong id="host-answer-count">0 of 0</strong> answers submitted
             <div class="progress-track" aria-hidden="true"><div class="progress-fill" id="host-answer-progress"></div></div>
@@ -89,6 +98,7 @@
             <strong id="reveal-correct-answer">Waiting for reveal…</strong>
           </div>
           <p class="stage-copy" id="reveal-explanation">The correct answer will appear here.</p>
+          <div class="specialist-board" id="specialist-reveal-board" hidden aria-label="Specialist correct answers"></div>
 
           <ol class="leaderboard" id="reveal-leaderboard" aria-label="Leaderboard after this question"></ol>
         </div>
@@ -195,6 +205,10 @@
             <option value="speed">Speed bonus — 500 to 1,000 points</option>
             <option value="fixed">Fixed — 500 points per correct answer</option>
           </select>
+          <label class="pack-check" for="specialist-round-checkbox">
+            <input id="specialist-round-checkbox" type="checkbox" checked>
+            Include specialist subject round
+          </label>
           <div class="control-stack">
             <button class="button button--secondary" type="button" id="create-room-button" disabled>Create room</button>
             <button class="button button--primary" type="button" id="start-game-button" disabled>Start game</button>

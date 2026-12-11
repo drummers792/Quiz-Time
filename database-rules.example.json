@@ -21,6 +21,18 @@
           ".read": "auth != null",
           ".write": "auth != null && auth.uid === root.child('sessions').child($sessionId).child('meta').child('hostUid').val()"
         },
+        "specialistSubjects": {
+          ".read": "auth != null",
+          ".write": "auth != null && auth.uid === root.child('sessions').child($sessionId).child('meta').child('hostUid').val()"
+        },
+        "specialistPublicQuestions": {
+          ".read": "auth != null",
+          ".write": "auth != null && auth.uid === root.child('sessions').child($sessionId).child('meta').child('hostUid').val()"
+        },
+        "specialistReveal": {
+          ".read": "auth != null",
+          ".write": "auth != null && auth.uid === root.child('sessions').child($sessionId).child('meta').child('hostUid').val()"
+        },
         "reveal": {
           ".read": "auth != null",
           ".write": "auth != null && auth.uid === root.child('sessions').child($sessionId).child('meta').child('hostUid').val()"
@@ -38,6 +50,9 @@
             },
             "connected": {
               ".validate": "newData.isBoolean()"
+            },
+            "specialistSubject": {
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40 && root.child('sessions').child($sessionId).child('specialistSubjects').child(newData.val()).exists()"
             },
             "$other": {
               ".validate": false

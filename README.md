@@ -4,7 +4,7 @@ Quiz-Time is a planned browser-based multiplayer quiz game. A quizmaster display
 
 ## Project status
 
-This repository contains the proposed architecture, Firebase configuration, security model, implementation roadmap, static application shell, animated Buzz host presentation, Firebase client authentication integration, host-only question-pack validation/import/listing, the live room lobby implementation, realtime question flow, changeable answers, configurable reveal timing and question timers, selectable question-flow automation, fixed or speed-bonus scoring, live final results, and host-confirmed room-data cleanup.
+This repository contains the proposed architecture, Firebase configuration, security model, implementation roadmap, static application shell, animated Buzz host presentation, Firebase client authentication integration, host-only question-pack validation/import/listing, the live room lobby implementation, realtime question flow, changeable answers, configurable reveal timing and question timers, selectable question-flow automation, fixed or speed-bonus scoring, concurrent specialist-subject rounds, live final results, and host-confirmed room-data cleanup.
 
 ## High-level design
 

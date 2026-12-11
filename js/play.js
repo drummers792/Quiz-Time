@@ -14,6 +14,8 @@ const joinGameButton = document.querySelector('#join-game-button');
 const playerPreviewNote = document.querySelector('#player-preview-note');
 const playerPreviewControls = document.querySelector('#player-preview-controls');
 const waitingCopy = document.querySelector('#waiting-copy');
+const specialistSelectCopy = document.querySelector('#specialist-select-copy');
+const specialistSubjectList = document.querySelector('#specialist-subject-list');
 const playerQuestionLabel = document.querySelector('#player-question-label');
 const playerQuestionText = document.querySelector('#player-question-text');
 const playerTimer = document.querySelector('#player-timer');
@@ -182,12 +184,19 @@ let playerFirebase = null;
 let currentPlayerUser = null;
 let unsubscribeLobbyPlayers = null;
 let unsubscribeRoomMeta = null;
+let unsubscribeSpecialistSubjects = null;
+let unsubscribeSpecialistPublicQuestions = null;
+let unsubscribeSpecialistReveal = null;
 let unsubscribePublicQuestion = null;
 let unsubscribeReveal = null;
 let unsubscribeScores = null;
 let activeLiveRoomCode = '';
 let roomCleared = false;
 let liveMeta = null;
+let livePlayers = {};
+let liveSpecialistSubjects = {};
+let liveSpecialistPublicQuestions = {};
+let liveSpecialistReveal = {};
 let livePublicQuestion = null;
 let liveReveal = null;
 let liveScores = {};
@@ -199,6 +208,7 @@ let autoRejoinAttempted = false;
 let answerRestoreKey = '';
 let answerRestoreToken = 0;
 let answerWriteInProgress = false;
+let specialistSelectionInProgress = false;
 const demoPreviewMode = new URLSearchParams(window.location.search).get('demo') === '1';
 
 function showJoinError(message) {
@@ -242,6 +252,89 @@ function orderedOptionValues(options) {
 
 function currentQuestionIndex() {
   return Number.isInteger(liveMeta?.questionIndex) ? liveMeta.questionIndex : 0;
+}
+
+function orderedSpecialistSubjectEntries() {
+  return Object.entries(liveSpecialistSubjects || {})
+    .sort(([, a], [, b]) => String(a?.title || '').localeCompare(String(b?.title || '')));
+}
+
+function ownPlayer() {
+  return livePlayers?.[currentPlayerUser?.uid] || null;
+}
+
+function ownSpecialistSubject() {
+  return ownPlayer()?.specialistSubject || '';
+}
+
+function specialistQuestionMode() {
+  return liveMeta?.questionMode === 'specialist';
+}
+
+function currentQuestionSource() {
+  if (!specialistQuestionMode()) {
+    return livePublicQuestion;
+  }
+  return liveSpecialistPublicQuestions?.[ownSpecialistSubject()] || null;
+}
+
+function currentRevealSource() {
+  if (!specialistQuestionMode()) {
+    return liveReveal;
+  }
+  return liveSpecialistReveal?.[ownSpecialistSubject()] || null;
+}
+
+async function chooseSpecialistSubject(subjectId, subjectTitle) {
+  if (!playerFirebase || !currentPlayerUser || !activeLiveRoomCode || specialistSelectionInProgress) {
+    return;
+  }
+
+  specialistSelectionInProgress = true;
+  renderSpecialistSelection();
+  try {
+    const { firebaseDatabase, ref, update } = playerFirebase;
+    await update(ref(firebaseDatabase, `sessions/${activeLiveRoomCode}/players/${currentPlayerUser.uid}`), {
+      specialistSubject: subjectId,
+    });
+    specialistSelectCopy.textContent = `You chose ${subjectTitle}. Waiting for the host to start the round.`;
+  } catch (error) {
+    specialistSelectCopy.textContent = friendlyPlayerDatabaseError(error);
+  } finally {
+    specialistSelectionInProgress = false;
+    renderSpecialistSelection();
+  }
+}
+
+function renderSpecialistSelection() {
+  const entries = orderedSpecialistSubjectEntries();
+  const selectedSubject = ownSpecialistSubject();
+  specialistSubjectList.innerHTML = '';
+
+  if (entries.length === 0) {
+    specialistSelectCopy.textContent = 'Waiting for the host to publish the specialist subjects…';
+    return;
+  }
+
+  if (selectedSubject) {
+    const selectedTitle = entries.find(([subjectId]) => subjectId === selectedSubject)?.[1]?.title || 'your subject';
+    specialistSelectCopy.textContent = `You chose ${selectedTitle}. You can change it until the host starts the round.`;
+  } else {
+    specialistSelectCopy.textContent = 'Pick one specialist subject. Other players may choose the same one.';
+  }
+
+  entries.forEach(([subjectId, subject]) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'specialist-subject-button';
+    button.classList.toggle('is-selected', subjectId === selectedSubject);
+    button.disabled = specialistSelectionInProgress;
+    button.textContent = subject?.title || subjectId;
+    button.addEventListener('click', () => {
+      void chooseSpecialistSubject(subjectId, subject?.title || subjectId);
+    });
+    specialistSubjectList.append(button);
+  });
 }
 
 function updateLobbyWaitingCopy() {
@@ -294,7 +387,7 @@ function ownScorePosition() {
   return higherScores + 1;
 }
 
-function choiceText(choice, source = livePublicQuestion) {
+function choiceText(choice, source = currentQuestionSource()) {
   const options = orderedOptionValues(source?.options);
   return options[choice] || 'your answer';
 }
@@ -355,11 +448,14 @@ function renderPlayerCountdown() {
 
 function renderPlayerQuestion() {
   const questionIndex = currentQuestionIndex();
-  const options = orderedOptionValues(livePublicQuestion?.options);
+  const question = currentQuestionSource();
+  const options = orderedOptionValues(question?.options);
   const choice = currentSubmittedChoice(questionIndex);
-  const round = Number.isInteger(livePublicQuestion?.round) ? livePublicQuestion.round : 1;
-  playerQuestionLabel.textContent = `Round ${round} · Question ${questionIndex + 1}`;
-  playerQuestionText.textContent = livePublicQuestion?.text || 'Waiting for the question to load…';
+  const round = Number.isInteger(question?.round) ? question.round : 1;
+  playerQuestionLabel.textContent = specialistQuestionMode()
+    ? `Specialist round · Question ${questionIndex + 1}`
+    : `Round ${round} · Question ${questionIndex + 1}`;
+  playerQuestionText.textContent = question?.text || 'Waiting for the question to load…';
   playerOptionLabels.forEach((label) => {
     const optionIndex = Number(label.dataset.playerOption);
     label.textContent = options[optionIndex] || '—';
@@ -386,15 +482,16 @@ function showSubmittedForCurrentQuestion() {
 }
 
 function renderPlayerReveal() {
-  const revealQuestionIndex = Number.isInteger(liveReveal?.questionIndex)
-    ? liveReveal.questionIndex
+  const reveal = currentRevealSource();
+  const revealQuestionIndex = Number.isInteger(reveal?.questionIndex)
+    ? reveal.questionIndex
     : currentQuestionIndex();
-  const correctIndex = Number.isInteger(liveReveal?.correctIndex) ? liveReveal.correctIndex : null;
+  const correctIndex = Number.isInteger(reveal?.correctIndex) ? reveal.correctIndex : null;
   const choice = currentSubmittedChoice(revealQuestionIndex);
-  const correctText = Number.isInteger(correctIndex) ? choiceText(correctIndex, liveReveal) : 'the correct answer';
+  const correctText = Number.isInteger(correctIndex) ? choiceText(correctIndex, reveal) : 'the correct answer';
   const correctLabel = Number.isInteger(correctIndex) ? `${answerLetter(correctIndex)} — ${correctText}` : correctText;
   const lastAwarded = Number(liveScores?.[currentPlayerUser?.uid]?.lastAwarded) || 0;
-  playerRevealQuestion.textContent = liveReveal?.text || 'Question text unavailable';
+  playerRevealQuestion.textContent = reveal?.text || 'Question text unavailable';
 
   if (!Number.isInteger(correctIndex)) {
     playerRevealTitle.textContent = 'Revealing the answer…';
@@ -407,7 +504,7 @@ function renderPlayerReveal() {
     playerRevealCopy.textContent = `${correctLabel} was the correct answer. You gained ${lastAwarded.toLocaleString()} points.`;
   } else {
     playerRevealTitle.textContent = 'Not this time.';
-    playerRevealCopy.textContent = `You chose ${choiceText(choice, liveReveal)}. ${correctLabel} was the correct answer.`;
+    playerRevealCopy.textContent = `You chose ${choiceText(choice, reveal)}. ${correctLabel} was the correct answer.`;
   }
 
   playerRevealScore.textContent = ownScore().toLocaleString();
@@ -426,10 +523,20 @@ function renderLivePlayerState() {
   }
 
   const state = liveMeta.state || 'lobby';
+  if (state === 'specialist-select') {
+    renderedQuestionIndex = null;
+    renderSpecialistSelection();
+    showPlayerState('specialist-select');
+    return;
+  }
+
   if (state === 'question') {
     const questionIndex = currentQuestionIndex();
-    if (!livePublicQuestion || livePublicQuestion.index !== questionIndex) {
-      waitingCopy.textContent = 'The next question is loading…';
+    const question = currentQuestionSource();
+    if (!question || question.index !== questionIndex) {
+      waitingCopy.textContent = specialistQuestionMode() && !ownSpecialistSubject()
+        ? 'No specialist subject is selected for this device. Ask the host to restart the room if you need to choose.'
+        : 'The next question is loading…';
       showPlayerState('waiting');
       return;
     }
@@ -448,7 +555,8 @@ function renderLivePlayerState() {
     showPlayerState('question');
     renderPlayerCountdown();
   } else if (state === 'reveal') {
-    restoreSubmittedAnswer(Number.isInteger(liveReveal?.questionIndex) ? liveReveal.questionIndex : currentQuestionIndex());
+    const reveal = currentRevealSource();
+    restoreSubmittedAnswer(Number.isInteger(reveal?.questionIndex) ? reveal.questionIndex : currentQuestionIndex());
     renderPlayerReveal();
     showPlayerState('reveal');
   } else if (state === 'finished') {
@@ -515,6 +623,10 @@ function watchPlayerRoom(roomCode) {
   activeLiveRoomCode = roomCode;
   roomCleared = false;
   liveMeta = null;
+  livePlayers = {};
+  liveSpecialistSubjects = {};
+  liveSpecialistPublicQuestions = {};
+  liveSpecialistReveal = {};
   livePublicQuestion = null;
   liveReveal = null;
   liveScores = {};
@@ -531,6 +643,15 @@ function watchPlayerRoom(roomCode) {
   if (unsubscribePublicQuestion) {
     unsubscribePublicQuestion();
   }
+  if (unsubscribeSpecialistSubjects) {
+    unsubscribeSpecialistSubjects();
+  }
+  if (unsubscribeSpecialistPublicQuestions) {
+    unsubscribeSpecialistPublicQuestions();
+  }
+  if (unsubscribeSpecialistReveal) {
+    unsubscribeSpecialistReveal();
+  }
   if (unsubscribeReveal) {
     unsubscribeReveal();
   }
@@ -542,9 +663,12 @@ function watchPlayerRoom(roomCode) {
     ref(firebaseDatabase, `sessions/${roomCode}/players`),
     (snapshot) => {
       const players = snapshot.val() || {};
+      livePlayers = players;
       livePlayerCount = Object.values(players).filter((player) => player && player.connected !== false).length;
       if (!liveMeta || (liveMeta.state || 'lobby') === 'lobby') {
         updateLobbyWaitingCopy();
+      } else if (['specialist-select', 'question', 'reveal'].includes(liveMeta.state)) {
+        renderLivePlayerState();
       }
     },
     () => {
@@ -581,6 +705,39 @@ function watchPlayerRoom(roomCode) {
     },
     () => {
       livePublicQuestion = null;
+    },
+  );
+
+  unsubscribeSpecialistSubjects = onValue(
+    ref(firebaseDatabase, `sessions/${roomCode}/specialistSubjects`),
+    (snapshot) => {
+      liveSpecialistSubjects = snapshot.val() || {};
+      renderLivePlayerState();
+    },
+    () => {
+      liveSpecialistSubjects = {};
+    },
+  );
+
+  unsubscribeSpecialistPublicQuestions = onValue(
+    ref(firebaseDatabase, `sessions/${roomCode}/specialistPublicQuestions`),
+    (snapshot) => {
+      liveSpecialistPublicQuestions = snapshot.val() || {};
+      renderLivePlayerState();
+    },
+    () => {
+      liveSpecialistPublicQuestions = {};
+    },
+  );
+
+  unsubscribeSpecialistReveal = onValue(
+    ref(firebaseDatabase, `sessions/${roomCode}/specialistReveal`),
+    (snapshot) => {
+      liveSpecialistReveal = snapshot.val() || {};
+      renderLivePlayerState();
+    },
+    () => {
+      liveSpecialistReveal = {};
     },
   );
 
@@ -666,6 +823,7 @@ async function joinLiveRoom(roomCode, nickname, { autoRejoin = false } = {}) {
       name: nickname.slice(0, 24),
       joinedAt: existingPlayer?.joinedAt || serverTimestamp(),
       connected: true,
+      ...(existingPlayer?.specialistSubject ? { specialistSubject: existingPlayer.specialistSubject } : {}),
     });
     await onDisconnect(playerRef).update({ connected: false });
 
@@ -705,6 +863,7 @@ async function initialisePlayerFirebase() {
     serverTimestamp,
     set,
     signInAnonymously,
+    update,
   } = firebase;
 
   playerFirebase = {
@@ -715,6 +874,7 @@ async function initialisePlayerFirebase() {
     ref,
     serverTimestamp,
     set,
+    update,
   };
 
   onAuthStateChanged(firebaseAuth, (user) => {

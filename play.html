@@ -34,7 +34,7 @@
         <div><dt>Player UID</dt><dd id="player-uid-diagnostic">None</dd></div>
       </dl>
 
-      <p class="demo-note">Anonymous sign-in, live lobby joining, realtime questions, reveal, and fixed or speed-bonus scoring are active.</p>
+      <p class="demo-note">Anonymous sign-in, live lobby joining, realtime questions, specialist rounds, reveal, and fixed or speed-bonus scoring are active.</p>
     </section>
 
     <section class="phone-card" id="game-card" hidden aria-live="polite">
@@ -48,6 +48,13 @@
         <h1 class="phone-title">Waiting for the host…</h1>
         <div class="waiting-animation" aria-hidden="true"><span></span><span></span><span></span></div>
         <p class="phone-copy" id="waiting-copy">The game will begin when the quizmaster starts the first question.</p>
+      </div>
+
+      <div class="phone-state" data-player-state-panel="specialist-select" hidden>
+        <p class="eyebrow">Specialist round</p>
+        <h1 class="phone-title">Choose your subject.</h1>
+        <p class="phone-copy" id="specialist-select-copy">Pick one specialist subject. Other players may choose the same one.</p>
+        <div class="specialist-subject-list" id="specialist-subject-list" aria-label="Specialist subjects"></div>
       </div>
 
       <div class="phone-state" data-player-state-panel="question" hidden>
