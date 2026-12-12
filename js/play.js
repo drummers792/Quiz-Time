@@ -49,6 +49,7 @@ const playerNumericRevealList = document.querySelector('#player-numeric-reveal-l
 const playerRevealScore = document.querySelector('#player-reveal-score');
 const playerRevealPosition = document.querySelector('#player-reveal-position');
 const playerFinishedCopy = document.querySelector('#player-finished-copy');
+const playerScoreBreakdown = document.querySelector('#player-score-breakdown');
 const leaveRoomButton = document.querySelector('#leave-room-button');
 const soundToggle = document.querySelector('#sound-toggle');
 
@@ -919,10 +920,77 @@ function renderPlayerReveal() {
   }
 }
 
+function scoreBreakdownRoundEntries(breakdown) {
+  const roundNumber = (key) => Number(key.startsWith('round-') ? key.slice(6) : key);
+  return Object.keys(breakdown?.rounds || {})
+    .sort((a, b) => {
+      if (a === 'specialist') return -1;
+      if (b === 'specialist') return 1;
+      return roundNumber(a) - roundNumber(b);
+    })
+    .map((key) => {
+      const roundNumber = key.startsWith('round-') ? key.slice(6) : key;
+      const typeCopy = key === 'specialist' ? '' : roundTypeCopy(Number(roundNumber)).replace(' · ', ' ');
+      return {
+        label: key === 'specialist' ? 'Specialist' : `R${roundNumber}${typeCopy}`,
+        points: Number(breakdown.rounds[key]) || 0,
+      };
+    });
+}
+
+function scoreBreakdownQuestionEntries(breakdown) {
+  const specialistCount = Number.isInteger(liveMeta?.specialistQuestionCount) ? liveMeta.specialistQuestionCount : 0;
+  return Object.keys(breakdown?.questions || {})
+    .sort((a, b) => Number(a) - Number(b))
+    .map((key) => {
+      const questionIndex = Number(key);
+      return {
+        label: questionIndex < specialistCount ? `S${questionIndex + 1}` : `Q${questionIndex - specialistCount + 1}`,
+        points: Number(breakdown.questions[key]) || 0,
+      };
+    });
+}
+
+function appendScoreBreakdownChips(target, entries) {
+  entries.forEach((entry) => {
+    const chip = document.createElement('span');
+    chip.className = 'score-breakdown-chip';
+    chip.textContent = `${entry.label} ${entry.points.toLocaleString()}`;
+    target.append(chip);
+  });
+}
+
+function appendScoreBreakdownGroup(target, label, entries) {
+  if (entries.length === 0) {
+    return;
+  }
+  const group = document.createElement('div');
+  group.className = 'score-breakdown-group';
+  const caption = document.createElement('span');
+  caption.className = 'score-breakdown-caption';
+  caption.textContent = label;
+  const chips = document.createElement('div');
+  chips.className = 'score-breakdown-chips';
+  appendScoreBreakdownChips(chips, entries);
+  group.append(caption, chips);
+  target.append(group);
+}
+
+function renderPlayerScoreBreakdown() {
+  const breakdown = liveScores?.[currentPlayerUser?.uid]?.breakdown;
+  const roundEntries = scoreBreakdownRoundEntries(breakdown);
+  const questionEntries = scoreBreakdownQuestionEntries(breakdown);
+  playerScoreBreakdown.innerHTML = '';
+  appendScoreBreakdownGroup(playerScoreBreakdown, 'By round', roundEntries);
+  appendScoreBreakdownGroup(playerScoreBreakdown, 'By question', questionEntries);
+  playerScoreBreakdown.hidden = roundEntries.length === 0 && questionEntries.length === 0;
+}
+
 function renderPlayerFinished() {
   const total = ownScore();
   const position = ownScorePosition();
   playerFinishedCopy.textContent = `You finished ${ordinal(position)} with ${total.toLocaleString()} points.`;
+  renderPlayerScoreBreakdown();
 }
 
 function renderLivePlayerState() {

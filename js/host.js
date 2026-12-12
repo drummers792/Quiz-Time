@@ -736,6 +736,7 @@ async function initialiseHostFirebase() {
   }
 
   const MAX_ROUND_COUNT = 10;
+  const MAX_QUESTIONS_PER_ROUND = 20;
   const ROUND_TYPE_VALUES = ['standard', 'lightning', 'double-points'];
 
   function normalizeRoundType(value) {
@@ -812,15 +813,18 @@ async function initialiseHostFirebase() {
       return { error: 'No unused questions remain in this pack. Reset usage or choose another pack.', stats };
     }
 
-    const questionCount = Number(questionCountInput.value);
-    if (!Number.isInteger(questionCount) || questionCount < 1 || questionCount > stats.unused) {
-      return { error: `Choose 1 to ${stats.unused} unused questions.`, stats };
+    const roundCount = Number(roundCountInput.value);
+    if (!Number.isInteger(roundCount) || roundCount < 1 || roundCount > MAX_ROUND_COUNT) {
+      return { error: `Choose 1 to ${MAX_ROUND_COUNT} rounds for this game.`, stats };
     }
 
-    const roundCount = Number(roundCountInput.value);
-    const maxRoundCount = Math.min(MAX_ROUND_COUNT, questionCount);
-    if (!Number.isInteger(roundCount) || roundCount < 1 || roundCount > maxRoundCount) {
-      return { error: `Choose 1 to ${maxRoundCount} rounds for this game.`, stats };
+    const maxQuestionsPerRound = Math.min(MAX_QUESTIONS_PER_ROUND, Math.floor(stats.unused / roundCount));
+    const questionsPerRound = Number(questionCountInput.value);
+    if (maxQuestionsPerRound < 1) {
+      return { error: `Only ${stats.unused} unused questions remain, so ${roundCount} rounds cannot be filled. Lower the round count or reset usage.`, stats };
+    }
+    if (!Number.isInteger(questionsPerRound) || questionsPerRound < 1 || questionsPerRound > maxQuestionsPerRound) {
+      return { error: `Choose 1 to ${maxQuestionsPerRound} questions per round with the remaining unused questions.`, stats };
     }
 
     const roundTypes = configuredRoundTypes(roundCount);
@@ -828,7 +832,8 @@ async function initialiseHostFirebase() {
       return { error: 'Round types are still loading.', stats };
     }
 
-    return { questionCount, roundCount, roundTypes, stats, error: '' };
+    const questionCount = questionsPerRound * roundCount;
+    return { questionCount, questionsPerRound, roundCount, roundTypes, stats, error: '' };
   }
 
   function renderPackUsageStatus() {
@@ -844,8 +849,13 @@ async function initialiseHostFirebase() {
 
     const stats = usageStatsForSelectedPack();
     const selection = questionSelectionConfig();
-    questionCountInput.max = String(Math.max(1, stats.unused));
-    questionUsageStatus.textContent = `${stats.total} questions in pack — ${stats.used} used, ${stats.unused} unused.${selection.error ? ` ${selection.error}` : ''}`;
+    const roundCount = Number(roundCountInput.value);
+    const maxQuestionsPerRound = Number.isInteger(roundCount) && roundCount >= 1
+      ? Math.max(1, Math.min(MAX_QUESTIONS_PER_ROUND, Math.floor(stats.unused / roundCount)))
+      : MAX_QUESTIONS_PER_ROUND;
+    questionCountInput.max = String(maxQuestionsPerRound);
+    const selectedTotal = Number.isInteger(selection.questionCount) ? ` Selecting ${selection.questionCount} total questions.` : '';
+    questionUsageStatus.textContent = `${stats.total} questions in pack — ${stats.used} used, ${stats.unused} unused.${selectedTotal}${selection.error ? ` ${selection.error}` : ''}`;
     resetUsageButton.disabled = Boolean(activeRoomCode) || stats.used === 0;
   }
 
@@ -920,8 +930,8 @@ async function initialiseHostFirebase() {
     packStatus.textContent = specialistCount > 0
       ? `Selected “${selectedPack.title}” — ${selectedPack.questions.length} standard questions plus a ${specialistCount}-step specialist round. Correct answers remain host-only.`
       : `Selected “${selectedPack.title}” — ${selectedPack.questions.length} questions. Correct answers remain host-only.`;
-    questionCountInput.max = String(Math.min(200, selectedPack.questions.length));
-    questionCountInput.value = String(Math.min(6, selectedPack.questions.length));
+    questionCountInput.max = String(Math.min(MAX_QUESTIONS_PER_ROUND, selectedPack.questions.length));
+    questionCountInput.value = String(Math.min(5, selectedPack.questions.length));
     void loadSelectedPackUsage();
   }
 
@@ -1715,6 +1725,7 @@ async function initialiseHostFirebase() {
         name: player.name,
         joinedAt: player.joinedAt || 0,
         total: Number(liveScores?.[uid]?.total) || 0,
+        breakdown: liveScores?.[uid]?.breakdown || null,
       }))
       .sort((a, b) => (b.total - a.total) || (a.joinedAt - b.joinedAt));
   }
@@ -1733,6 +1744,93 @@ async function initialiseHostFirebase() {
       score.textContent = entry.total.toLocaleString();
       row.append(rank, name, score);
       target.append(row);
+    });
+  }
+
+  function breakdownRoundEntries(breakdown) {
+    const roundNumber = (key) => Number(key.startsWith('round-') ? key.slice(6) : key);
+    return Object.keys(breakdown?.rounds || {})
+      .sort((a, b) => {
+        if (a === 'specialist') return -1;
+        if (b === 'specialist') return 1;
+        return roundNumber(a) - roundNumber(b);
+      })
+      .map((key) => {
+        const roundNumber = key.startsWith('round-') ? key.slice(6) : key;
+        const roundType = key === 'specialist' ? 'standard' : roundTypeForRound(Number(roundNumber));
+        const typeCopy = roundType === 'standard' ? '' : ` ${roundTypeLabel(roundType)}`;
+        return {
+          label: key === 'specialist' ? 'Specialist' : `Round ${roundNumber}${typeCopy}`,
+          points: Number(breakdown.rounds[key]) || 0,
+        };
+      });
+  }
+
+  function breakdownQuestionEntries(breakdown) {
+    return Object.keys(breakdown?.questions || {})
+      .sort((a, b) => Number(a) - Number(b))
+      .map((key) => {
+        const questionIndex = Number(key);
+        return {
+          label: isSpecialistQuestionIndex(questionIndex)
+            ? `S${questionIndex + 1}`
+            : `Q${standardQuestionIndexFor(questionIndex) + 1}`,
+          points: Number(breakdown.questions[key]) || 0,
+        };
+      });
+  }
+
+  function appendBreakdownChips(target, entries) {
+    entries.forEach((entry) => {
+      const chip = document.createElement('span');
+      chip.className = 'score-breakdown-chip';
+      chip.textContent = `${entry.label} ${entry.points.toLocaleString()}`;
+      target.append(chip);
+    });
+  }
+
+  function renderFinalLeaderboard() {
+    finishedLeaderboard.innerHTML = '';
+    scoreEntries().forEach((entry, index) => {
+      const row = document.createElement('li');
+      row.className = 'final-result-row';
+
+      const main = document.createElement('div');
+      main.className = 'final-result-main';
+      const rank = document.createElement('span');
+      rank.className = 'rank';
+      rank.textContent = String(index + 1);
+      const name = document.createElement('span');
+      name.className = 'final-result-name';
+      name.textContent = entry.name;
+      const score = document.createElement('span');
+      score.className = 'score';
+      score.textContent = entry.total.toLocaleString();
+      main.append(rank, name, score);
+      row.append(main);
+
+      const roundEntries = breakdownRoundEntries(entry.breakdown);
+      if (roundEntries.length > 0) {
+        const rounds = document.createElement('div');
+        rounds.className = 'score-breakdown score-breakdown--rounds';
+        appendBreakdownChips(rounds, roundEntries);
+        row.append(rounds);
+      }
+
+      const questionEntries = breakdownQuestionEntries(entry.breakdown);
+      if (questionEntries.length > 0) {
+        const details = document.createElement('details');
+        details.className = 'question-score-details';
+        const summary = document.createElement('summary');
+        summary.textContent = 'Question-by-question points';
+        const questions = document.createElement('div');
+        questions.className = 'score-breakdown score-breakdown--questions';
+        appendBreakdownChips(questions, questionEntries);
+        details.append(summary, questions);
+        row.append(details);
+      }
+
+      finishedLeaderboard.append(row);
     });
   }
 
@@ -1827,7 +1925,7 @@ async function initialiseHostFirebase() {
       finishedTitle.textContent = `${winners[0].name} wins Quiz-Time.`;
       finishedCopy.textContent = `${winners[0].name} finished with ${topScore.toLocaleString()} points.`;
     }
-    renderLeaderboard(finishedLeaderboard);
+    renderFinalLeaderboard();
   }
 
   function renderLiveStage() {
@@ -1956,14 +2054,23 @@ async function initialiseHostFirebase() {
     return roundTypeForQuestionIndex(questionIndex, meta) === 'double-points' ? points * 2 : points;
   }
 
+  function scoreRoundKeyForQuestionIndex(questionIndex, meta = liveMeta) {
+    if (isSpecialistQuestionIndex(questionIndex, meta)) {
+      return 'specialist';
+    }
+    return `round-${roundForStandardIndex(standardQuestionIndexFor(questionIndex, meta), meta)}`;
+  }
+
   function scoreUpdatesThrough(pack, players, answers, throughIndex, questionTiming = {}, scoringMode = 'fixed', meta = liveMeta) {
     const updates = {};
 
     Object.entries(players || {}).forEach(([uid, player]) => {
       let total = 0;
+      const questionPoints = {};
+      const roundPoints = {};
       for (let index = 0; index <= throughIndex; index += 1) {
         const question = questionForPlayerAt(pack, index, player, meta);
-        total += pointsForAnswer(
+        const points = pointsForAnswer(
           uid,
           player,
           answers?.[index]?.[uid],
@@ -1975,24 +2082,20 @@ async function initialiseHostFirebase() {
           players,
           meta,
         );
+        total += points;
+        questionPoints[String(index)] = points;
+        const roundKey = scoreRoundKeyForQuestionIndex(index, meta);
+        roundPoints[roundKey] = (roundPoints[roundKey] || 0) + points;
       }
 
-      const throughQuestion = questionForPlayerAt(pack, throughIndex, player, meta);
-      const lastAwarded = pointsForAnswer(
-        uid,
-        player,
-        answers?.[throughIndex]?.[uid],
-        throughQuestion,
-        answers?.[throughIndex],
-        questionTiming?.[throughIndex],
-        scoringMode,
-        throughIndex,
-        players,
-        meta,
-      );
+      const lastAwarded = questionPoints[String(throughIndex)] || 0;
       updates[`sessions/${activeRoomCode}/scores/${uid}`] = {
         total,
         lastAwarded,
+        breakdown: {
+          questions: questionPoints,
+          rounds: roundPoints,
+        },
       };
     });
 
@@ -2501,13 +2604,15 @@ async function initialiseHostFirebase() {
         if (['speed', 'fixed'].includes(liveMeta.scoringMode)) {
           scoringModeSelect.value = liveMeta.scoringMode;
         }
-        if (Number.isInteger(liveMeta.questionCount)) {
-          questionCountInput.value = String(liveMeta.questionCount);
-        }
         if (Number.isInteger(liveMeta.roundCount)) {
           roundCountInput.value = String(liveMeta.roundCount);
         } else if (Number.isInteger(liveMeta.roundSize) && Number.isInteger(liveMeta.questionCount)) {
           roundCountInput.value = String(Math.ceil(liveMeta.questionCount / liveMeta.roundSize));
+        }
+        if (Number.isInteger(liveMeta.roundSize)) {
+          questionCountInput.value = String(liveMeta.roundSize);
+        } else if (Number.isInteger(liveMeta.questionCount) && Number.isInteger(liveMeta.roundCount) && liveMeta.roundCount > 0) {
+          questionCountInput.value = String(Math.max(1, Math.ceil(liveMeta.questionCount / liveMeta.roundCount)));
         }
         renderRoundTypeControls();
         const storedRoundTypes = arrayLikeToArray(liveMeta.roundTypes) || [];

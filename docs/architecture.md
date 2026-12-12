@@ -250,10 +250,15 @@ sessions/
       PLAYER_UID/
         total: number
         lastAwarded: number
+        breakdown/
+          questions/
+            QUESTION_INDEX: number
+          rounds/
+            round-ROUND_NUMBER or specialist: number
         lastResponseMs: number, optional
 ```
 
-Correct answers remain in `questionPacks`, which is readable only by approved host identities. The detailed validation contract is documented in `docs/question-pack-schema.md` and implemented by `js/question-pack.js`. At room creation the host browser shuffles unused standard questions without replacement and stores their stable IDs in `meta.questionOrder`; the selected order is distributed as evenly as possible across `meta.roundCount` rounds. `meta.roundTypes` marks each round as Standard, Lightning, or Double Points. The host copies only the selected question's text, optional image metadata, public answer input metadata (multiple-choice options or closest-number range/precision/unit), dynamic round number, and time limit into `publicQuestion`. When a question or batch of questions closes, the host writes the reviewed question's `correctIndex` or `correctNumber`, text, optional image, options/input metadata, explanation, and either aggregate answer distribution or post-close closest-number answer rows into `reveal`. Closest-number reveal rows use display names and never expose auth UIDs. Host-level usage memory is written to `hostPackUsage` only when a question is publicly shown, never when a lobby is merely created.
+Correct answers remain in `questionPacks`, which is readable only by approved host identities. The detailed validation contract is documented in `docs/question-pack-schema.md` and implemented by `js/question-pack.js`. At room creation the host browser shuffles unused standard questions without replacement and stores their stable IDs in `meta.questionOrder`; the selected order is split equally across `meta.roundCount` rounds using the host-selected questions-per-round count. `meta.roundTypes` marks each round as Standard, Lightning, or Double Points. The host copies only the selected question's text, optional image metadata, public answer input metadata (multiple-choice options or closest-number range/precision/unit), dynamic round number, and time limit into `publicQuestion`. When a question or batch of questions closes, the host writes the reviewed question's `correctIndex` or `correctNumber`, text, optional image, options/input metadata, explanation, and either aggregate answer distribution or post-close closest-number answer rows into `reveal`. Closest-number reveal rows use display names and never expose auth UIDs. Host-level usage memory is written to `hostPackUsage` only when a question is publicly shown, never when a lobby is merely created.
 
 ## Room codes
 
@@ -269,7 +274,7 @@ Because only approved hosts can create sessions, room-code guessing mainly expos
 
 1. Host signs in with email/password or Google.
 2. Host selects a question pack and sees total/used/unused question counts from host-level usage memory.
-3. Host chooses the number of unused questions, number of rounds, each round type, reveal timing mode, question-flow automation mode, scoring mode, specialist-round inclusion, and optional room-level question timer override.
+3. Host chooses the questions per round, number of rounds, each round type, reveal timing mode, question-flow automation mode, scoring mode, specialist-round inclusion, and optional room-level question timer override.
 4. Client cryptographically shuffles eligible unused questions without replacement.
 5. Client generates a random room code.
 6. Client creates `sessions/{roomCode}` only if it does not already exist, storing the selected IDs in `meta.questionOrder`.
@@ -337,7 +342,7 @@ The host chooses the scoring mode per room:
 - `fixed`: a correct answer earns 500 points with no speed bonus.
 - incorrect answer or no answer: 0 points.
 
-Double Points rounds multiply the fixed or speed-bonus award for winning answers by two. Scores are recalculated cumulatively by the host browser from stored answers and `meta/questionTiming`, then written as absolute totals. This keeps scoring deterministic across refreshes and retries. Fully server-authoritative scoring would require Cloud Functions or another trusted backend.
+Double Points rounds multiply the fixed or speed-bonus award for winning answers by two. Scores are recalculated cumulatively by the host browser from stored answers and `meta/questionTiming`, then written as absolute totals with per-question and per-round breakdowns for final results. This keeps scoring deterministic across refreshes and retries. Fully server-authoritative scoring would require Cloud Functions or another trusted backend.
 
 ## Presence and disconnection
 
