@@ -30,6 +30,7 @@ export function createQuizAudio({
   let voiceSource = null;
   let voiceToken = 0;
   let unlockPromise = null;
+  let hasUnlocked = false;
   let muted = localStorage.getItem(storageKey) === 'true';
   const categories = Object.fromEntries(['music', 'effects', 'countdown', 'voice'].map((category) => [
     category,
@@ -131,31 +132,39 @@ export function createQuizAudio({
     if (muted) {
       return false;
     }
+    const audioContext = ensureContext();
+    if (!audioContext) {
+      return false;
+    }
+
+    if (audioContext.state === 'suspended') {
+      try {
+        const resumeAttempt = audioContext.resume();
+        if (resumeAttempt?.catch) {
+          resumeAttempt.catch(() => {});
+        }
+      } catch (error) {
+        // A non-activation event can fail; a later tap retries.
+      }
+    }
+
     if (unlockPromise) {
       return unlockPromise;
     }
 
     unlockPromise = (async () => {
-      const audioContext = ensureContext();
-      if (!audioContext) {
-        return false;
-      }
-      if (audioContext.state === 'suspended') {
-        try {
-          await audioContext.resume();
-        } catch (error) {
-          return false;
-        }
+      const deadline = Date.now() + 850;
+      while (audioContext.state !== 'running' && Date.now() < deadline) {
+        await new Promise((resolve) => window.setTimeout(resolve, 35));
       }
       if (audioContext.state !== 'running') {
         return false;
       }
-      try {
-        await preloadEffects();
-      } catch (error) {
-        return false;
+      if (!hasUnlocked) {
+        hasUnlocked = true;
+        emit('unlocked');
       }
-      emit('unlocked');
+      void preloadEffects().catch(() => {});
       return true;
     })().finally(() => {
       unlockPromise = null;
@@ -187,7 +196,18 @@ export function createQuizAudio({
 
   function play(name) {
     const url = EFFECT_ASSETS[name];
-    if (!canPlay() || !url || !isCategoryEnabled(effectCategory(name))) {
+    if (!url || muted || !isCategoryEnabled(effectCategory(name))) {
+      return false;
+    }
+    if (!canPlay()) {
+      if (unlockPromise) {
+        void unlockPromise.then((unlocked) => {
+          if (unlocked) {
+            play(name);
+          }
+        });
+        return true;
+      }
       return false;
     }
     const cached = buffers.get(url);
@@ -213,10 +233,21 @@ export function createQuizAudio({
   }
 
   async function startMusic() {
-    if (!canPlay() || !isCategoryEnabled('music')) {
+    if (muted || !isCategoryEnabled('music')) {
       return false;
     }
     musicWanted = true;
+    if (!canPlay()) {
+      if (unlockPromise) {
+        void unlockPromise.then((unlocked) => {
+          if (unlocked) {
+            void startMusic();
+          }
+        });
+        return true;
+      }
+      return false;
+    }
     if (musicSource) {
       return true;
     }

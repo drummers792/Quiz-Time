@@ -49,6 +49,29 @@ const moments = {
       'A precision strike from the big brain department.',
     ],
   },
+  mixed: {
+    pose: 'correct',
+    quips: [
+      'Some of you nailed it. Others provided valuable entertainment.',
+      'A mixed result: brilliance in places, interpretive guessing elsewhere.',
+      'Points for some, character development for others.',
+    ],
+  },
+  suspense: {
+    pose: 'listen',
+    quips: [
+      'The answer matrix is thinking. Please enjoy this tension responsibly.',
+      'Moment of truth. Drumroll optional, dignity even more so.',
+      'Buzz is checking the official answer. No appeals before biscuits.',
+    ],
+  },
+  empty: {
+    pose: 'listen',
+    quips: [
+      'Nobody answered. A bold collective experiment in silence.',
+      'No answers received. My circuits respect the minimalism.',
+    ],
+  },
   wrong: {
     pose: 'wrong',
     quips: [
@@ -95,6 +118,7 @@ let hostHasActiveRoom = () => false;
 let hostTimers = [];
 let buzzAnnouncementUntil = 0;
 let activeMoment = 'idle';
+let revealOutcomeProvider = () => 'suspense';
 const quipPositions = {};
 
 function clearHostTimers() {
@@ -188,13 +212,13 @@ function scheduleQuestion() {
 }
 
 function scheduleReveal() {
-  let celebrating = true;
-  setMoment('correct', 0);
+  const showOutcome = () => {
+    const outcome = revealOutcomeProvider();
+    setMoment(outcome, randomQuipIndex(outcome));
+  };
+  showOutcome();
 
-  addHostTimer(() => {
-    celebrating = !celebrating;
-    setMoment(celebrating ? 'correct' : 'wrong', randomQuipIndex(celebrating ? 'correct' : 'wrong'));
-  }, 4300, true);
+  addHostTimer(showOutcome, 4300, true);
 }
 
 function scheduleFinished() {
@@ -352,12 +376,14 @@ if (soundToggle) {
   });
 }
 
-document.addEventListener('pointerdown', (event) => {
-  if (event.target.closest('#sound-toggle')) {
-    return;
-  }
-  void unlockHostSound();
-}, { passive: true });
+['pointerdown', 'touchend', 'click'].forEach((eventName) => {
+  document.addEventListener(eventName, (event) => {
+    if (event.target.closest('#sound-toggle')) {
+      return;
+    }
+    void unlockHostSound();
+  }, { passive: true });
+});
 
 document.querySelectorAll('[data-sound-category]').forEach((input) => {
   input.checked = hostAudio.isCategoryEnabled(input.dataset.soundCategory);
@@ -875,6 +901,57 @@ async function initialiseHostFirebase() {
 
   function answersForCurrentQuestion() {
     return liveAnswers?.[currentQuestionIndex()] || {};
+  }
+
+  function currentRevealQuestionIndex() {
+    return Number.isInteger(liveReveal?.questionIndex)
+      ? liveReveal.questionIndex
+      : Number.isInteger(liveMeta?.revealIndex)
+        ? liveMeta.revealIndex
+        : currentQuestionIndex();
+  }
+
+  function correctIndexForPlayerAt(questionIndex, player) {
+    if (!isSpecialistQuestionIndex(questionIndex)) {
+      const packQuestion = packForActiveRoom()?.questions?.[standardQuestionIndexFor(questionIndex)];
+      return Number.isInteger(liveReveal?.correctIndex) && liveReveal?.questionIndex === questionIndex
+        ? liveReveal.correctIndex
+        : packQuestion?.correctIndex;
+    }
+
+    const packQuestion = questionForPlayerAt(packForActiveRoom(), questionIndex, player);
+    const subjectReveal = liveSpecialistReveal?.[player?.specialistSubject];
+    return Number.isInteger(subjectReveal?.correctIndex) && subjectReveal?.questionIndex === questionIndex
+      ? subjectReveal.correctIndex
+      : packQuestion?.correctIndex;
+  }
+
+  function calculateRevealOutcome() {
+    const questionIndex = currentRevealQuestionIndex();
+    const answers = liveAnswers?.[questionIndex] || {};
+    let submitted = 0;
+    let correct = 0;
+
+    Object.entries(answers).forEach(([uid, answer]) => {
+      if (!Number.isInteger(answer?.choice)) {
+        return;
+      }
+      submitted += 1;
+      if (answer.choice === correctIndexForPlayerAt(questionIndex, livePlayers?.[uid])) {
+        correct += 1;
+      }
+    });
+
+    if (submitted === 0) {
+      return 'empty';
+    }
+    if (correct === submitted) {
+      return 'correct';
+    }
+    if (correct > 0) {
+      return 'mixed';
+    }
+    return 'wrong';
   }
 
   function orderedOptionValues(options) {
@@ -1694,6 +1771,7 @@ async function initialiseHostFirebase() {
     automationActionInFlight = false;
     automationRetryAt = 0;
     automationLastStepKey = '';
+    revealOutcomeProvider = calculateRevealOutcome;
     previewStatesCard.hidden = true;
 
     const playerUrl = joinUrlForRoom(roomCode);
@@ -1883,6 +1961,7 @@ async function initialiseHostFirebase() {
     automationActionInFlight = false;
     automationRetryAt = 0;
     automationLastStepKey = '';
+    revealOutcomeProvider = () => 'suspense';
     previewStatesCard.hidden = false;
     localStorage.removeItem('quiz-time-active-room');
     lobbyRoomCode.textContent = '------';

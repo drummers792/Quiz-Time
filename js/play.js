@@ -80,12 +80,14 @@ if (soundToggle) {
   });
 }
 
-document.addEventListener('pointerdown', (event) => {
-  if (event.target.closest('#sound-toggle')) {
-    return;
-  }
-  void unlockPlayerSound();
-}, { passive: true });
+['pointerdown', 'touchend', 'click'].forEach((eventName) => {
+  document.addEventListener(eventName, (event) => {
+    if (event.target.closest('#sound-toggle')) {
+      return;
+    }
+    void unlockPlayerSound();
+  }, { passive: true });
+});
 
 document.querySelectorAll('[data-sound-category]').forEach((input) => {
   input.checked = playerAudio.isCategoryEnabled(input.dataset.soundCategory);
@@ -124,6 +126,7 @@ function showPlayerState(state) {
 }
 
 function enterLiveRoom(roomCode, nickname) {
+  activeLiveRoomCode = roomCode;
   activeRoomCode.textContent = roomCode;
   activePlayerName.textContent = nickname;
   localStorage.setItem('quiz-time-player-room', roomCode);
@@ -133,8 +136,12 @@ function enterLiveRoom(roomCode, nickname) {
   playerPreviewNote.hidden = true;
   playerPreviewControls.hidden = true;
   leaveRoomButton.hidden = false;
-  playerAudio.startMusic();
-  playerAudio.play('join');
+  void unlockPlayerSound().then((unlocked) => {
+    if (unlocked) {
+      playerAudio.startMusic();
+      playerAudio.play('join');
+    }
+  });
   showPlayerState('waiting');
 }
 
