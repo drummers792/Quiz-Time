@@ -1,6 +1,7 @@
 const MAX_QUESTIONS = 50;
 const MAX_TEXT_LENGTH = 500;
 const MAX_OPTION_LENGTH = 160;
+const MAX_SPECIALIST_SUBJECTS = 8;
 
 function isPlainObject(value) {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -28,23 +29,42 @@ function arrayLikeToArray(value) {
   return numericKeyedObjectToArray(value);
 }
 
+function normalizeQuestion(question) {
+  if (!isPlainObject(question)) {
+    return question;
+  }
+  return {
+    ...question,
+    options: arrayLikeToArray(question.options) ?? question.options,
+  };
+}
+
 export function normalizeQuestionPack(rawPack) {
   if (!isPlainObject(rawPack)) {
     return rawPack;
   }
 
   const questions = arrayLikeToArray(rawPack.questions);
+  const specialistSubjects = isPlainObject(rawPack.specialistRound?.subjects)
+    ? Object.fromEntries(Object.entries(rawPack.specialistRound.subjects).map(([subjectId, subject]) => [
+      subjectId,
+      isPlainObject(subject)
+        ? {
+          ...subject,
+          questions: arrayLikeToArray(subject.questions)?.map(normalizeQuestion) ?? subject.questions,
+        }
+        : subject,
+    ]))
+    : rawPack.specialistRound?.subjects;
+
   return {
     ...rawPack,
-    questions: questions?.map((question) => {
-      if (!isPlainObject(question)) {
-        return question;
-      }
-      return {
-        ...question,
-        options: arrayLikeToArray(question.options) ?? question.options,
-      };
-    }) ?? rawPack.questions,
+    questions: questions?.map(normalizeQuestion) ?? rawPack.questions,
+    ...(rawPack.specialistRound === undefined ? {} : {
+      specialistRound: isPlainObject(rawPack.specialistRound)
+        ? { ...rawPack.specialistRound, subjects: specialistSubjects }
+        : rawPack.specialistRound,
+    }),
   };
 }
 
@@ -59,6 +79,122 @@ function validateString(value, field, errors, { maxLength, optional = false }) {
   if (value.length > maxLength) {
     errors.push(`${field} must be at most ${maxLength} characters.`);
   }
+}
+
+function validateQuestion(question, prefix, errors) {
+  if (!isPlainObject(question)) {
+    errors.push(`${prefix} must be an object.`);
+    return;
+  }
+
+  validateString(question.text, `${prefix}.text`, errors, { maxLength: MAX_TEXT_LENGTH });
+  validateString(question.explanation, `${prefix}.explanation`, errors, { maxLength: MAX_TEXT_LENGTH, optional: true });
+
+  if (!Array.isArray(question.options) || question.options.length !== 4) {
+    errors.push(`${prefix}.options must contain exactly four answers.`);
+  } else {
+    question.options.forEach((option, optionIndex) => {
+      validateString(option, `${prefix}.options[${optionIndex}]`, errors, { maxLength: MAX_OPTION_LENGTH });
+    });
+  }
+
+  if (!Number.isInteger(question.correctIndex) || question.correctIndex < 0 || question.correctIndex > 3) {
+    errors.push(`${prefix}.correctIndex must be an integer from 0 to 3.`);
+  }
+
+  if (!Number.isInteger(question.timeLimitSeconds) || question.timeLimitSeconds < 5 || question.timeLimitSeconds > 120) {
+    errors.push(`${prefix}.timeLimitSeconds must be an integer from 5 to 120.`);
+  }
+
+  if (question.round !== undefined && (!Number.isInteger(question.round) || question.round < 1 || question.round > 20)) {
+    errors.push(`${prefix}.round must be an integer from 1 to 20 when present.`);
+  }
+}
+
+function validateStandardQuestions(pack, errors) {
+  if (!Array.isArray(pack.questions)) {
+    errors.push('questions must be an array or contiguous numeric-keyed object.');
+    return;
+  }
+  if (pack.questions.length === 0) {
+    errors.push('questions must contain at least one question.');
+    return;
+  }
+  if (pack.questions.length > MAX_QUESTIONS) {
+    errors.push(`questions must contain at most ${MAX_QUESTIONS} questions.`);
+    return;
+  }
+
+  pack.questions.forEach((question, questionIndex) => {
+    validateQuestion(question, `questions[${questionIndex}]`, errors);
+  });
+
+  const rounds = pack.questions.map((question) => (Number.isInteger(question?.round) ? question.round : 1));
+  rounds.forEach((round, index) => {
+    const previous = index === 0 ? 1 : rounds[index - 1];
+    if ((index === 0 && round !== 1) || round < previous || round > previous + 1) {
+      errors.push('question rounds must be contiguous, non-decreasing, and start at round 1.');
+    }
+  });
+}
+
+function validateSpecialistRound(pack, errors) {
+  if (pack.specialistRound === undefined) {
+    return;
+  }
+  if (!isPlainObject(pack.specialistRound)) {
+    errors.push('specialistRound must be an object when present.');
+    return;
+  }
+
+  validateString(pack.specialistRound.title, 'specialistRound.title', errors, { maxLength: 120 });
+  const subjects = pack.specialistRound.subjects;
+  if (!isPlainObject(subjects)) {
+    errors.push('specialistRound.subjects must be an object.');
+    return;
+  }
+
+  const entries = Object.entries(subjects);
+  if (entries.length < 2 || entries.length > MAX_SPECIALIST_SUBJECTS) {
+    errors.push('specialistRound.subjects must contain between 2 and 8 subjects.');
+  }
+
+  let expectedQuestionCount = null;
+  const stepTimeLimits = new Map();
+  entries.forEach(([subjectId, subject]) => {
+    const prefix = `specialistRound.subjects.${subjectId}`;
+    if (!/^[A-Za-z0-9][A-Za-z0-9-]{0,39}$/.test(subjectId)) {
+      errors.push(`${prefix} key must use only letters, numbers, and hyphens.`);
+    }
+    if (!isPlainObject(subject)) {
+      errors.push(`${prefix} must be an object.`);
+      return;
+    }
+
+    validateString(subject.title, `${prefix}.title`, errors, { maxLength: 80 });
+    if (!Array.isArray(subject.questions) || subject.questions.length === 0) {
+      errors.push(`${prefix}.questions must be a non-empty array or contiguous numeric-keyed object.`);
+      return;
+    }
+    if (subject.questions.length > MAX_QUESTIONS) {
+      errors.push(`${prefix}.questions must contain at most ${MAX_QUESTIONS} questions.`);
+    }
+
+    if (expectedQuestionCount === null) {
+      expectedQuestionCount = subject.questions.length;
+    } else if (subject.questions.length !== expectedQuestionCount) {
+      errors.push('every specialist subject must contain the same number of questions.');
+    }
+
+    subject.questions.forEach((question, questionIndex) => {
+      validateQuestion(question, `${prefix}.questions[${questionIndex}]`, errors);
+      if (!stepTimeLimits.has(questionIndex)) {
+        stepTimeLimits.set(questionIndex, question?.timeLimitSeconds);
+      } else if (stepTimeLimits.get(questionIndex) !== question?.timeLimitSeconds) {
+        errors.push(`specialist question step ${questionIndex + 1} must use the same timeLimitSeconds in every subject.`);
+      }
+    });
+  });
 }
 
 export function validateQuestionPack(rawPack) {
@@ -80,40 +216,8 @@ export function validateQuestionPack(rawPack) {
     errors.push('version must be a positive integer when present.');
   }
 
-  if (!Array.isArray(pack.questions)) {
-    errors.push('questions must be an array or contiguous numeric-keyed object.');
-  } else if (pack.questions.length === 0) {
-    errors.push('questions must contain at least one question.');
-  } else if (pack.questions.length > MAX_QUESTIONS) {
-    errors.push(`questions must contain at most ${MAX_QUESTIONS} questions.`);
-  } else {
-    pack.questions.forEach((question, questionIndex) => {
-      const prefix = `questions[${questionIndex}]`;
-      if (!isPlainObject(question)) {
-        errors.push(`${prefix} must be an object.`);
-        return;
-      }
-
-      validateString(question.text, `${prefix}.text`, errors, { maxLength: MAX_TEXT_LENGTH });
-      validateString(question.explanation, `${prefix}.explanation`, errors, { maxLength: MAX_TEXT_LENGTH, optional: true });
-
-      if (!Array.isArray(question.options) || question.options.length !== 4) {
-        errors.push(`${prefix}.options must contain exactly four answers.`);
-      } else {
-        question.options.forEach((option, optionIndex) => {
-          validateString(option, `${prefix}.options[${optionIndex}]`, errors, { maxLength: MAX_OPTION_LENGTH });
-        });
-      }
-
-      if (!Number.isInteger(question.correctIndex) || question.correctIndex < 0 || question.correctIndex > 3) {
-        errors.push(`${prefix}.correctIndex must be an integer from 0 to 3.`);
-      }
-
-      if (!Number.isInteger(question.timeLimitSeconds) || question.timeLimitSeconds < 5 || question.timeLimitSeconds > 120) {
-        errors.push(`${prefix}.timeLimitSeconds must be an integer from 5 to 120.`);
-      }
-    });
-  }
+  validateStandardQuestions(pack, errors);
+  validateSpecialistRound(pack, errors);
 
   return { valid: errors.length === 0, errors, pack };
 }
@@ -129,5 +233,21 @@ export function publicQuestionFor(pack, questionIndex) {
     text: question.text,
     options: [...question.options],
     timeLimitSeconds: question.timeLimitSeconds,
+    round: Number.isInteger(question.round) ? question.round : 1,
   };
+}
+
+export function specialistSubjectEntries(pack) {
+  const subjects = normalizeQuestionPack(pack).specialistRound?.subjects;
+  if (!isPlainObject(subjects)) {
+    return [];
+  }
+
+  return Object.entries(subjects)
+    .filter(([, subject]) => isPlainObject(subject) && Array.isArray(subject.questions))
+    .sort(([aId, a], [bId, b]) => (a.title || aId).localeCompare(b.title || bId) || aId.localeCompare(bId));
+}
+
+export function specialistQuestionCount(pack) {
+  return specialistSubjectEntries(pack)[0]?.[1]?.questions?.length || 0;
 }

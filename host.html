@@ -14,6 +14,7 @@
       <span>Quiz-Time Host</span>
     </a>
     <div class="header-actions">
+      <button class="button button--ghost button--small sound-toggle" type="button" id="sound-toggle" aria-pressed="false">Enable sound</button>
       <span class="status-pill">Static shell preview</span>
       <a class="button button--ghost button--small" href="index.html">Back home</a>
     </div>
@@ -56,58 +57,59 @@
           </div>
         </div>
 
+        <div class="stage-state" data-state-panel="specialist-select" hidden>
+          <p class="stage-kicker">Specialist round</p>
+          <h1 class="stage-title">Choose your subjects.</h1>
+          <p class="stage-copy">Players are picking their specialist subjects on their phones. Duplicate choices are allowed.</p>
+          <div class="specialist-board" id="specialist-select-board" aria-label="Specialist subject selections"></div>
+        </div>
+
         <div class="stage-state" data-state-panel="question" hidden>
           <div class="question-header">
             <div>
-              <p class="stage-kicker">Question 1 of 10</p>
+              <p class="stage-kicker" id="question-progress-label">Question 1 of 10</p>
               <h1 class="stage-title">Answer now.</h1>
             </div>
-            <div class="timer-disc" aria-label="20 seconds remaining">20</div>
+            <div class="timer-disc" id="host-timer" aria-label="20 seconds remaining">20</div>
           </div>
 
-          <p class="question-text">Which planet is known as the Red Planet?</p>
+          <p class="question-text" id="host-question-text">Which planet is known as the Red Planet?</p>
 
           <div class="answer-grid" aria-label="Answer options">
-            <div class="answer-tile answer-a"><span class="answer-letter">A</span><span>Venus</span></div>
-            <div class="answer-tile answer-b"><span class="answer-letter">B</span><span>Mars</span></div>
-            <div class="answer-tile answer-c"><span class="answer-letter">C</span><span>Jupiter</span></div>
-            <div class="answer-tile answer-d"><span class="answer-letter">D</span><span>Mercury</span></div>
+            <div class="answer-tile answer-a"><span class="answer-letter">A</span><span data-host-option="0">Venus</span></div>
+            <div class="answer-tile answer-b"><span class="answer-letter">B</span><span data-host-option="1">Mars</span></div>
+            <div class="answer-tile answer-c"><span class="answer-letter">C</span><span data-host-option="2">Jupiter</span></div>
+            <div class="answer-tile answer-d"><span class="answer-letter">D</span><span data-host-option="3">Mercury</span></div>
           </div>
 
+          <div class="specialist-board" id="specialist-question-board" hidden aria-label="Specialist player progress"></div>
+
           <div class="answer-progress">
-            <strong>4 of 7</strong> answers submitted
-            <div class="progress-track" aria-hidden="true"><div class="progress-fill"></div></div>
+            <strong id="host-answer-count">0 of 0</strong> answers submitted
+            <div class="progress-track" aria-hidden="true"><div class="progress-fill" id="host-answer-progress"></div></div>
           </div>
         </div>
 
         <div class="stage-state" data-state-panel="reveal" hidden>
-          <p class="stage-kicker">Answer reveal</p>
+          <p class="stage-kicker" id="reveal-progress-label">Answer reveal</p>
           <h1 class="stage-title">The correct answer is…</h1>
+          <p class="stage-copy" id="reveal-question-text">The question will appear here.</p>
           <div class="reveal-answer">
             <p>Correct answer</p>
-            <strong>B — Mars</strong>
+            <strong id="reveal-correct-answer">Waiting for reveal…</strong>
           </div>
-          <p class="stage-copy">Mars appears red because iron oxide dust covers much of its surface.</p>
+          <p class="stage-copy" id="reveal-explanation">The correct answer will appear here.</p>
+          <div class="specialist-board" id="specialist-reveal-board" hidden aria-label="Specialist correct answers"></div>
 
-          <ol class="leaderboard" aria-label="Leaderboard after question one">
-            <li><span class="rank">1</span><span>Chris</span><span class="score">500</span></li>
-            <li><span class="rank">2</span><span>Bea</span><span class="score">500</span></li>
-            <li><span class="rank">3</span><span>Alex</span><span class="score">0</span></li>
-            <li><span class="rank">4</span><span>Dana</span><span class="score">0</span></li>
-          </ol>
+          <ol class="leaderboard" id="reveal-leaderboard" aria-label="Leaderboard after this question"></ol>
         </div>
 
         <div class="stage-state" data-state-panel="finished" hidden>
           <p class="stage-kicker">Final results</p>
-          <h1 class="stage-title">Chris wins Quiz-Time.</h1>
-          <p class="stage-copy">The completed game will lock answers, show the final podium, and let the host close or reuse the room.</p>
+          <h1 class="stage-title" id="finished-title">Quiz-Time finished.</h1>
+          <p class="stage-copy" id="finished-copy">Final scores are calculated from correct answers in this room.</p>
 
-          <ol class="leaderboard" aria-label="Final leaderboard">
-            <li><span class="rank">1</span><span>Chris</span><span class="score">4,300</span></li>
-            <li><span class="rank">2</span><span>Bea</span><span class="score">3,900</span></li>
-            <li><span class="rank">3</span><span>Dana</span><span class="score">3,100</span></li>
-            <li><span class="rank">4</span><span>Alex</span><span class="score">2,700</span></li>
-          </ol>
+          <ol class="leaderboard" id="finished-leaderboard" aria-label="Final leaderboard"></ol>
         </div>
 
         <div class="host-presenter" data-pose="idle" aria-label="Buzz, the virtual quiz host">
@@ -126,7 +128,7 @@
       </section>
 
       <aside class="host-sidebar" aria-label="Host controls">
-        <section class="control-card">
+        <section class="control-card" id="preview-states-card">
           <h2>Preview states</h2>
           <p>Switch the TV display through the planned game states.</p>
           <div class="preview-tabs" role="group" aria-label="Preview host screen state">
@@ -184,12 +186,46 @@
 
         <section class="control-card">
           <h2>Room controls</h2>
-          <p>Select a valid question pack, then create a live lobby room.</p>
+          <p>Select a valid question pack, choose when answers are revealed, then create a live lobby room.</p>
+          <label class="pack-label" for="reveal-mode-select">Reveal answers</label>
+          <select class="pack-select" id="reveal-mode-select">
+            <option value="question">After each question</option>
+            <option value="round">After each round</option>
+            <option value="game">At the end of the game</option>
+          </select>
+          <label class="pack-label" for="automation-mode-select">Question flow</label>
+          <select class="pack-select" id="automation-mode-select">
+            <option value="manual">Host controls every step</option>
+            <option value="questions">Auto-start questions; host controls reveals</option>
+            <option value="full">Fully auto-run questions and reveals</option>
+          </select>
+          <label class="pack-label" for="question-time-limit-input">Question timer seconds</label>
+          <input class="pack-select" id="question-time-limit-input" type="number" min="5" max="120" step="5" placeholder="Use pack timing">
+          <label class="pack-label" for="scoring-mode-select">Scoring</label>
+          <select class="pack-select" id="scoring-mode-select">
+            <option value="speed">Speed bonus — 500 to 1,000 points</option>
+            <option value="fixed">Fixed — 500 points per correct answer</option>
+          </select>
+          <label class="pack-check" for="specialist-round-checkbox">
+            <input id="specialist-round-checkbox" type="checkbox" checked>
+            Include specialist subject round
+          </label>
+          <details class="sound-settings">
+            <summary>Sound options</summary>
+            <label class="pack-check"><input type="checkbox" data-sound-category="music" checked> Background music</label>
+            <label class="pack-check"><input type="checkbox" data-sound-category="effects" checked> Game effects</label>
+            <label class="pack-check"><input type="checkbox" data-sound-category="countdown" checked> Countdown ticks</label>
+            <label class="pack-check"><input type="checkbox" data-sound-category="voice" checked> Buzz voice</label>
+            <p class="sound-credit">Music: “Brightly Fancy” by Kevin MacLeod, incompetech.com, licensed CC BY 4.0.</p>
+          </details>
           <div class="control-stack">
             <button class="button button--secondary" type="button" id="create-room-button" disabled>Create room</button>
-            <button class="button button--ghost" type="button" disabled>Start game</button>
-            <button class="button button--ghost" type="button" disabled>Reveal answer</button>
-            <button class="button button--ghost" type="button" disabled>End session</button>
+            <button class="button button--primary" type="button" id="start-game-button" disabled>Start game</button>
+            <button class="button button--secondary" type="button" id="next-question-button" disabled>Next question</button>
+            <button class="button button--ghost" type="button" id="reveal-answer-button" disabled>Reveal answer</button>
+            <button class="button button--ghost" type="button" id="automation-pause-button" disabled>Pause auto-flow</button>
+            <button class="button button--ghost" type="button" id="end-session-button" disabled>End session — keep data</button>
+            <button class="button button--ghost" type="button" id="delete-session-button" disabled>Delete room data</button>
           </div>
           <p class="pack-status" id="room-status">No live room.</p>
           <p class="form-error" id="room-error" role="alert" hidden></p>

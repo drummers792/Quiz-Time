@@ -117,7 +117,23 @@ sessions/
       state: lobby | specialist-select | question | reveal | finished
       questionMode: standard | specialist, optional
       questionIndex: number
+      questionKey: string, optional
       questionEndsAt: timestamp, optional
+      revealMode: question | round | game
+      automationMode: manual | questions | full
+      automationPaused: boolean
+      questionTimeLimitSeconds: number, optional
+      scoringMode: speed | fixed
+      specialistEnabled: boolean
+      specialistQuestionCount: number
+      questionTiming/
+        QUESTION_INDEX/
+          startedAt: timestamp
+          endsAt: timestamp
+          timeLimitSeconds: number
+      revealIndex: number, optional
+      revealThrough: number, optional
+      nextRevealIndex: number
       maxPlayers: number
       createdAt: timestamp
       updatedAt: timestamp
@@ -125,16 +141,23 @@ sessions/
     publicQuestion/
       index: number
       text: string
+      round: number
       options/
         0: string
         1: string
         2: string
         3: string
 
+    specialistSubjects/
+      SUBJECT_ID/
+        title: string
+
     specialistPublicQuestions/
       SUBJECT_ID/
         index: number
+        title: string
         text: string
+        timeLimitSeconds: number
         options/
           0: string
           1: string
@@ -142,12 +165,28 @@ sessions/
           3: string
 
     reveal/
+      questionIndex: number
       correctIndex: number
+      text: string
+      options/
+        0: string
+        1: string
+        2: string
+        3: string
+      round: number
       explanation: string, optional
 
     specialistReveal/
       SUBJECT_ID/
+        questionIndex: number
+        title: string
         correctIndex: number
+        text: string
+        options/
+          0: string
+          1: string
+          2: string
+          3: string
         explanation: string, optional
 
     players/
@@ -170,7 +209,7 @@ sessions/
         lastResponseMs: number, optional
 ```
 
-Correct answers remain in `questionPacks`, which is readable only by approved host identities. The detailed validation contract is documented in `docs/question-pack-schema.md` and implemented by `js/question-pack.js`. The host copies only the question text and options into `publicQuestion`. When the question closes, the host writes `correctIndex` into `reveal`.
+Correct answers remain in `questionPacks`, which is readable only by approved host identities. The detailed validation contract is documented in `docs/question-pack-schema.md` and implemented by `js/question-pack.js`. The host copies only the question text, options, and round number into `publicQuestion`. When a question or batch of questions closes, the host writes the reviewed question's `correctIndex`, text, options, and explanation into `reveal`.
 
 ## Room codes
 
@@ -185,7 +224,7 @@ Because only approved hosts can create sessions, room-code guessing mainly expos
 ### Creating a session
 
 1. Host signs in with email/password or Google.
-2. Host selects a question pack.
+2. Host selects a question pack, reveal timing mode, question-flow automation mode, scoring mode, specialist-round inclusion, and optional room-level question timer override.
 3. Client generates a random room code.
 4. Client creates `sessions/{roomCode}` only if it does not already exist.
 5. Security rules verify that the authenticated user is in `config/hostUids`.
@@ -201,59 +240,58 @@ Because only approved hosts can create sessions, room-code guessing mainly expos
 
 1. Host reads the question and hidden correct answer from the host-only question pack.
 2. Host writes the question text/options to `publicQuestion`.
-3. Host updates `meta/state` to `question` and writes `questionEndsAt`.
+3. Host updates `meta/state` to `question` and writes `questionIndex`, string `questionKey`, and `questionEndsAt`. `questionEndsAt` uses the room-level `questionTimeLimitSeconds` override when present, otherwise the question's pack-defined `timeLimitSeconds`.
 4. Player clients subscribe to these public nodes and render answer buttons.
 
 ### Running a specialist-subject round
 
-1. If the selected pack contains `specialistRound` and the host enables it, the host moves the session into `specialist-select`.
+1. If the selected pack contains `specialistRound` and the host enables it, starting the game first moves the session into `specialist-select` and publishes only subject IDs/titles in `specialistSubjects`.
 2. Each player chooses one subject on their phone. Duplicate subject choices are allowed, so no reservation transaction is needed.
-3. The player client writes `players/{uid}/specialistSubject`; future rules should validate that value as a short subject key while still preventing writes to other players' entries.
-4. For each synchronized step, the host copies only the public text/options for every chosen subject into `specialistPublicQuestions/{subjectId}` and advances the shared `questionIndex`.
-5. Player clients read their own subject choice and subscribe to the matching public question. Correct answers remain in the host-only pack.
-6. Answers still use `answers/{questionIndex}/{uid}` because all players answer one concurrent question per synchronized step.
-7. On reveal, the host writes `specialistReveal/{subjectId}` and scores each player against the correct answer for that player's chosen subject.
-8. The TV shows a compact player-by-subject progress board rather than every full question, keeping seven-player games readable.
+3. The player client writes `players/{uid}/specialistSubject`; rules validate that it names a published subject while still preventing writes to other players' entries.
+4. The specialist round runs before the standard linear questions. `questionIndex` is global across the whole session: indexes `0` through `specialistQuestionCount - 1` are synchronized specialist steps, and standard question `N` uses index `specialistQuestionCount + N`.
+5. For each synchronized step, the host copies only the public text/options for every subject into `specialistPublicQuestions/{subjectId}` and advances the shared `questionIndex`.
+6. Player clients read their own subject choice and subscribe to the matching public question. Correct answers remain in the host-only pack.
+7. Answers still use `answers/{questionIndex}/{uid}` because all players answer one concurrent question per synchronized step.
+8. On reveal, the host writes `specialistReveal/{subjectId}` and scores each player against the correct answer for that player's chosen subject. The specialist round counts as its own round boundary for per-round reveals.
+9. The TV shows a compact player-by-subject progress board rather than every full question, keeping seven-player games readable.
 
 ### Submitting answers
 
-1. Player writes `answers/{questionIndex}/{uid}` exactly once.
-2. Rules reject answers as another player, duplicate answers, malformed choices, and answers outside the question state.
-3. Host subscribes to the answer count and individual responses.
+1. Player writes `answers/{questionIndex}/{uid}`.
+2. While the same question remains open, the player may overwrite that answer to change their choice.
+3. Rules reject answers as another player, malformed choices, answers outside the question state, answers after the shared end time, answers for a previous or future question index, timestamps outside the active question window, backdated timestamps, and overwrite attempts that move `submittedAt` backwards.
+4. Host subscribes to the answer count and individual responses.
 
 ### Revealing and scoring
 
-1. Host closes the question.
-2. Host calculates points for each player.
-3. Host writes score updates.
-4. Host writes `reveal/correctIndex` and changes state to `reveal`.
-5. Players and TV update automatically.
+1. The host chooses `revealMode` when creating the room: after each question, after each pack-defined round, or at the end of the game.
+2. In deferred modes, the host advances directly through questions until the selected boundary, then steps through the withheld answers one at a time.
+3. `meta/nextRevealIndex` tracks the first unrevealed question; `meta/revealIndex` and `meta/revealThrough` track the active review batch.
+4. For each revealed question, the host recalculates cumulative scores from all answers and stored per-question timing through that question, then writes absolute score totals, making refresh/retry scoring idempotent.
+5. Host writes the current review item to `reveal` and changes state to `reveal`; players and TV update automatically.
+6. `automationMode` is fixed per room. `manual` leaves every transition to the host; `questions` automatically starts the next question after expired non-reveal questions and after a completed reveal batch while the host still starts/steps reveals; `full` also starts reveal batches and steps through review items automatically. Automated question transitions begin two seconds after the question timer expires, and automated review transitions use a four-second pause. `automationPaused` lets the host suspend and resume this flow without ending the room.
 
 ## Timing model
 
 Client clocks cannot be trusted completely. For the MVP:
 
-- the host is authoritative for starting and ending questions;
+- the host browser is authoritative for starting and ending questions, including optional automatic transitions;
+- automation runs only while a host browser has the room open;
 - `questionEndsAt` is informational and used for validation/display;
 - player devices show countdowns based on the shared end time;
 - host-side scoring uses the answer timestamps recorded by Firebase.
 
 For a casual seven-player game this is acceptable. If the game becomes competitive, scoring should move to a server-authoritative component such as Cloud Functions.
 
-## Scoring proposal
+## Scoring modes
 
-A simple initial formula:
+The host chooses the scoring mode per room:
 
-- correct answer: 500 base points;
-- speed bonus: up to 500 additional points, decreasing linearly over the question duration;
+- `speed`: a correct answer earns 500 base points plus up to 500 additional points, decreasing linearly from question start to deadline. Because answer changes update `submittedAt`, the final recorded answer determines the speed bonus.
+- `fixed`: a correct answer earns 500 points with no speed bonus.
 - incorrect answer or no answer: 0 points.
 
-Alternative simpler MVP formula:
-
-- correct answer: 100 points;
-- no speed bonus.
-
-The exact scoring rule is an open product decision and does not affect the database architecture.
+Scores are recalculated cumulatively by the host browser from stored answers and `meta/questionTiming`, then written as absolute totals. This keeps scoring deterministic across refreshes and retries. Fully server-authoritative scoring would require Cloud Functions or another trusted backend.
 
 ## Presence and disconnection
 
@@ -290,7 +328,6 @@ The design leaves room for:
 
 - multiple question packs;
 - image-based questions;
-- custom question duration;
 - team play;
 - multiple simultaneous rooms;
 - server-authoritative scoring;
