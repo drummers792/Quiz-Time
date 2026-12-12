@@ -678,6 +678,55 @@ a {
   background: rgba(255, 255, 255, 0.08);
 }
 
+.number-question-hint {
+  margin: 1rem 0;
+  padding: clamp(1rem, 2vw, 1.5rem);
+  border-radius: var(--radius-md);
+  color: #07101f;
+  background: var(--cyan);
+  font-size: clamp(1.35rem, 2.4vw, 2.2rem);
+  font-weight: 1000;
+  text-align: center;
+  box-shadow: 0 10px 0 rgba(0, 0, 0, 0.2);
+}
+
+.numeric-reveal-list {
+  display: grid;
+  gap: 0.65rem;
+  margin: 1rem 0;
+  padding: 1rem;
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.numeric-reveal-list h2,
+.numeric-reveal-list h3 {
+  margin: 0;
+  color: var(--yellow);
+  font-size: 1.15rem;
+}
+
+.numeric-reveal-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 0.8rem;
+  align-items: center;
+  padding: 0.55rem 0.7rem;
+  border-radius: calc(var(--radius-md) * 0.7);
+  background: rgba(255, 255, 255, 0.08);
+  font-weight: 900;
+}
+
+.numeric-reveal-row.is-winner {
+  color: #07101f;
+  background: var(--green);
+}
+
+.numeric-reveal-row span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .answer-distribution h2,
 .answer-distribution h3 {
   margin: 0;
@@ -1111,6 +1160,70 @@ a {
 .answer-distribution--phone .distribution-row {
   grid-template-columns: 1.6rem minmax(0, 1fr) 3.8rem;
   gap: 0.5rem;
+}
+
+.number-answer-panel {
+  display: grid;
+  gap: 0.8rem;
+  margin-top: 0.9rem;
+}
+
+.number-answer-label {
+  font-weight: 1000;
+}
+
+.number-input-row {
+  display: grid;
+  grid-template-columns: 3.8rem minmax(0, 1fr) 3.8rem;
+  gap: 0.55rem;
+}
+
+.number-input-row input {
+  width: 100%;
+  min-height: 4.2rem;
+  border: 0.25rem solid rgba(255, 255, 255, 0.72);
+  border-radius: var(--radius-md);
+  color: #07101f;
+  background: rgba(255, 255, 255, 0.94);
+  font-size: 1.7rem;
+  font-weight: 1000;
+  text-align: center;
+}
+
+.number-step-button {
+  border: 0;
+  border-radius: var(--radius-md);
+  color: #07101f;
+  background: var(--yellow);
+  font-size: 2rem;
+  font-weight: 1000;
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.22);
+}
+
+.number-range-copy {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+  font-weight: 800;
+}
+
+.number-submit-button {
+  width: 100%;
+}
+
+.numeric-reveal-list--phone {
+  margin: 0.9rem 0;
+  padding: 0.85rem;
+  font-size: 0.92rem;
+}
+
+.numeric-reveal-list--phone .numeric-reveal-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.numeric-reveal-list--phone .numeric-reveal-difference {
+  grid-column: 2;
+  font-size: 0.82rem;
 }
 
 .phone-answer [data-player-option],

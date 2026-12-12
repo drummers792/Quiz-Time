@@ -1,5 +1,6 @@
 import {
   arrayLikeToArray,
+  isClosestNumberQuestion,
   optionImage,
   optionText,
   publicOptionFor,
@@ -324,6 +325,7 @@ const hostQuestionImage = document.querySelector('#host-question-image');
 const hostQuestionImageCredit = document.querySelector('#host-question-image-credit');
 const hostOptionLabels = document.querySelectorAll('[data-host-option]');
 const hostOptionImages = document.querySelectorAll('[data-host-option-image]');
+const hostNumberQuestionHint = document.querySelector('#host-number-question-hint');
 const hostAnswerCount = document.querySelector('#host-answer-count');
 const hostAnswerProgress = document.querySelector('#host-answer-progress');
 const startGameButton = document.querySelector('#start-game-button');
@@ -336,6 +338,7 @@ const specialistSelectBoard = document.querySelector('#specialist-select-board')
 const specialistQuestionBoard = document.querySelector('#specialist-question-board');
 const specialistRevealBoard = document.querySelector('#specialist-reveal-board');
 const hostAnswerDistribution = document.querySelector('#host-answer-distribution');
+const hostNumericRevealList = document.querySelector('#host-numeric-reveal-list');
 const answerGrid = document.querySelector('.answer-grid');
 const revealAnswerBox = document.querySelector('.reveal-answer');
 const revealQuestionText = document.querySelector('#reveal-question-text');
@@ -1108,6 +1111,33 @@ async function initialiseHostFirebase() {
       : packQuestion?.correctIndex;
   }
 
+  function closestNumberScopeUids(questionIndex, player, players, meta = liveMeta) {
+    if (!isSpecialistQuestionIndex(questionIndex, meta)) {
+      return null;
+    }
+    return Object.entries(players || {})
+      .filter(([, otherPlayer]) => otherPlayer?.specialistSubject === player?.specialistSubject)
+      .map(([uid]) => uid);
+  }
+
+  function answerIsWinning(uid, player, answer, question, questionAnswers, players, questionIndex, meta = liveMeta) {
+    if (!answer || !question) {
+      return false;
+    }
+    if (isClosestNumberQuestion(question)) {
+      if (!Number.isFinite(Number(question.correctNumber)) || !Number.isFinite(Number(answer.value))) {
+        return false;
+      }
+      const results = closestNumberResults(
+        questionAnswers,
+        question,
+        closestNumberScopeUids(questionIndex, player, players, meta),
+      );
+      return results.winnerUids.has(uid);
+    }
+    return Number.isInteger(answer.choice) && answer.choice === question.correctIndex;
+  }
+
   function calculateRevealOutcome() {
     const questionIndex = currentRevealQuestionIndex();
     const answers = liveAnswers?.[questionIndex] || {};
@@ -1115,11 +1145,16 @@ async function initialiseHostFirebase() {
     let correct = 0;
 
     Object.entries(answers).forEach(([uid, answer]) => {
-      if (!Number.isInteger(answer?.choice)) {
+      const player = livePlayers?.[uid];
+      const question = questionForPlayerAt(packForActiveRoom(), questionIndex, player);
+      const hasAnswer = isClosestNumberQuestion(question)
+        ? Number.isFinite(Number(answer?.value))
+        : Number.isInteger(answer?.choice);
+      if (!hasAnswer) {
         return;
       }
       submitted += 1;
-      if (answer.choice === correctIndexForPlayerAt(questionIndex, livePlayers?.[uid])) {
+      if (answerIsWinning(uid, player, answer, question, answers, livePlayers, questionIndex)) {
         correct += 1;
       }
     });
@@ -1144,6 +1179,128 @@ async function initialiseHostFirebase() {
       return [];
     }
     return Object.keys(options).sort((a, b) => Number(a) - Number(b)).map((key) => options[key]);
+  }
+
+  function formatNumberValue(value, source = {}) {
+    const decimalPlaces = Number.isInteger(source.decimalPlaces)
+      ? source.decimalPlaces
+      : Number.isInteger(Number(value)) ? 0 : 2;
+    return Number(value).toLocaleString(undefined, {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: decimalPlaces,
+    });
+  }
+
+  function formatNumberWithUnit(value, source = {}) {
+    const formatted = formatNumberValue(value, source);
+    return source.unit ? `${formatted} ${source.unit}` : formatted;
+  }
+
+  function closestNumberResults(answerMap = {}, question = {}, uids = null) {
+    const allowedUids = uids ? new Set(uids) : null;
+    const correctNumber = Number(question?.correctNumber);
+    const entries = Object.entries(answerMap || {})
+      .filter(([uid, answer]) => (!allowedUids || allowedUids.has(uid)) && Number.isFinite(Number(answer?.value)))
+      .map(([uid, answer]) => ({
+        uid,
+        value: Number(answer.value),
+        submittedAt: Number(answer.submittedAt) || 0,
+        difference: Math.abs(Number(answer.value) - correctNumber),
+      }))
+      .sort((a, b) => (a.difference - b.difference) || (a.submittedAt - b.submittedAt));
+    const bestDifference = entries.length > 0 ? entries[0].difference : null;
+    const winnerUids = new Set(entries
+      .filter((entry) => Number.isFinite(bestDifference) && Math.abs(entry.difference - bestDifference) < 1e-9)
+      .map((entry) => entry.uid));
+    return { entries, bestDifference, winnerUids };
+  }
+
+  function numericRevealEntries(answerMap, players, question, uids = null) {
+    const results = closestNumberResults(answerMap, question, uids);
+    return results.entries.map((entry) => ({
+      name: players?.[entry.uid]?.name || 'Player',
+      value: entry.value,
+      difference: entry.difference,
+      winner: results.winnerUids.has(entry.uid),
+    }));
+  }
+
+  function closestNumberFields(question, { includeCorrect = false } = {}) {
+    return {
+      type: 'closest-number',
+      ...(includeCorrect ? { correctNumber: question.correctNumber } : {}),
+      ...(Number.isFinite(question.minValue) ? { minValue: question.minValue } : {}),
+      ...(Number.isFinite(question.maxValue) ? { maxValue: question.maxValue } : {}),
+      ...(Number.isInteger(question.decimalPlaces) ? { decimalPlaces: question.decimalPlaces } : {}),
+      ...(question.unit ? { unit: question.unit } : {}),
+    };
+  }
+
+  function revealPayloadForQuestion(question, answersForQuestion, players, uids, extraFields = {}) {
+    if (!question) {
+      throw new Error('The correct answer for this question could not be loaded from the host-only pack.');
+    }
+
+    const numericQuestion = isClosestNumberQuestion(question);
+    if (numericQuestion && !Number.isFinite(Number(question.correctNumber))) {
+      throw new Error('The correct number for this question could not be loaded from the host-only pack.');
+    }
+    if (!numericQuestion && !Number.isInteger(question.correctIndex)) {
+      throw new Error('The correct answer for this question could not be loaded from the host-only pack.');
+    }
+
+    const payload = {
+      type: numericQuestion ? 'closest-number' : 'multiple-choice',
+      explanation: question.explanation || '',
+      text: question.text,
+      ...(question.image ? { image: { ...question.image } } : {}),
+      ...extraFields,
+    };
+
+    if (numericQuestion) {
+      const results = closestNumberResults(answersForQuestion, question, uids);
+      Object.assign(payload, closestNumberFields(question, { includeCorrect: true }), {
+        numericAnswers: numericRevealEntries(answersForQuestion, players, question, uids),
+      });
+      if (results.bestDifference !== null) {
+        payload.winningDifference = results.bestDifference;
+      }
+    } else {
+      Object.assign(payload, {
+        correctIndex: question.correctIndex,
+        options: question.options.map(publicOptionFor),
+        distribution: distributionCounts(answersForQuestion, uids),
+      });
+    }
+
+    return payload;
+  }
+
+  function renderNumericRevealList(target, numericAnswers, source, title = 'Closest-number answers') {
+    target.innerHTML = '';
+    const entries = arrayLikeToArray(numericAnswers) || [];
+    if (entries.length === 0) {
+      target.hidden = true;
+      return;
+    }
+    const heading = document.createElement('h2');
+    heading.textContent = title;
+    target.append(heading);
+    entries.forEach((entry) => {
+      const row = document.createElement('div');
+      row.className = 'numeric-reveal-row';
+      row.classList.toggle('is-winner', entry?.winner === true);
+      const name = document.createElement('span');
+      name.textContent = entry?.name || 'Player';
+      const value = document.createElement('strong');
+      value.textContent = formatNumberWithUnit(entry?.value, source);
+      const difference = document.createElement('span');
+      difference.className = 'numeric-reveal-difference';
+      difference.textContent = `${formatNumberWithUnit(entry?.difference, source)} off`;
+      row.append(name, value, difference);
+      target.append(row);
+    });
+    target.hidden = false;
   }
 
   function renderImageFrame(frame, imageElement, creditElement, image) {
@@ -1244,6 +1401,22 @@ async function initialiseHostFirebase() {
       subjectHeading.textContent = subject.title;
       target.append(subjectHeading);
       appendDistributionRows(target, reveal.distribution, reveal.correctIndex);
+    });
+    target.hidden = !rendered;
+  }
+
+  function renderSpecialistNumericRevealLists(target) {
+    target.innerHTML = '';
+    let rendered = false;
+    specialistSubjectEntries(packForActiveRoom()).forEach(([subjectId, subject]) => {
+      const reveal = liveSpecialistReveal?.[subjectId];
+      if (!reveal?.numericAnswers) {
+        return;
+      }
+      const section = document.createElement('div');
+      target.append(section);
+      renderNumericRevealList(section, reveal.numericAnswers, reveal, subject.title);
+      rendered = rendered || !section.hidden;
     });
     target.hidden = !rendered;
   }
@@ -1369,6 +1542,7 @@ async function initialiseHostFirebase() {
       questionProgressLabel.textContent = `Specialist round · Question ${questionIndex + 1} of ${specialistStepCount()}`;
       hostQuestionText.textContent = 'Players are answering their chosen specialist subjects.';
       answerGrid.hidden = true;
+      hostNumberQuestionHint.hidden = true;
       specialistQuestionBoard.hidden = false;
       renderImageFrame(hostQuestionImageFrame, hostQuestionImage, hostQuestionImageCredit, null);
       hostOptionLabels.forEach((label) => {
@@ -1387,11 +1561,19 @@ async function initialiseHostFirebase() {
         : `Round ${round} · Question ${questionIndex + 1}`;
       hostQuestionText.textContent = livePublicQuestion?.text || 'Waiting for the question to load…';
       renderImageFrame(hostQuestionImageFrame, hostQuestionImage, hostQuestionImageCredit, livePublicQuestion?.image);
-      answerGrid.hidden = false;
+      const numericQuestion = isClosestNumberQuestion(livePublicQuestion);
+      answerGrid.hidden = numericQuestion;
+      hostNumberQuestionHint.hidden = !numericQuestion;
+      if (numericQuestion) {
+        const rangeCopy = Number.isFinite(livePublicQuestion?.minValue) && Number.isFinite(livePublicQuestion?.maxValue)
+          ? ` between ${formatNumberWithUnit(livePublicQuestion.minValue, livePublicQuestion)} and ${formatNumberWithUnit(livePublicQuestion.maxValue, livePublicQuestion)}`
+          : '';
+        hostNumberQuestionHint.textContent = `Players enter a number${rangeCopy} on their phones.`;
+      }
       specialistQuestionBoard.hidden = true;
       hostOptionLabels.forEach((label) => {
         const optionIndex = Number(label.dataset.hostOption);
-        renderOptionWithImage(label, hostOptionImages[optionIndex], options[optionIndex]);
+        renderOptionWithImage(label, hostOptionImages[optionIndex], numericQuestion ? null : options[optionIndex]);
       });
     }
 
@@ -1442,14 +1624,20 @@ async function initialiseHostFirebase() {
     if (isSpecialistQuestionIndex(questionIndex)) {
       const rows = specialistSubjectEntries(packForActiveRoom()).map(([subjectId, subject]) => {
         const subjectReveal = liveSpecialistReveal?.[subjectId];
+        const numericReveal = isClosestNumberQuestion(subjectReveal);
         const correctIndex = Number.isInteger(subjectReveal?.correctIndex) ? subjectReveal.correctIndex : null;
+        const correctNumber = Number.isFinite(Number(subjectReveal?.correctNumber)) ? Number(subjectReveal.correctNumber) : null;
         const options = orderedOptionValues(subjectReveal?.options);
         return {
           label: subject.title,
-          value: Number.isInteger(correctIndex)
-            ? `${answerLetter(correctIndex)} — ${options[correctIndex] ? optionText(options[correctIndex]) : 'Correct answer'}`
-            : 'Revealing…',
-          complete: Number.isInteger(correctIndex),
+          value: numericReveal
+            ? correctNumber !== null
+              ? formatNumberWithUnit(correctNumber, subjectReveal)
+              : 'Revealing…'
+            : Number.isInteger(correctIndex)
+              ? `${answerLetter(correctIndex)} — ${options[correctIndex] ? optionText(options[correctIndex]) : 'Correct answer'}`
+              : 'Revealing…',
+          complete: numericReveal ? correctNumber !== null : Number.isInteger(correctIndex),
         };
       });
       revealProgressLabel.textContent = `Specialist answer reveal — question ${questionIndex + 1}`;
@@ -1460,15 +1648,22 @@ async function initialiseHostFirebase() {
       revealExplanation.textContent = 'Correct answers for each specialist subject are shown below.';
       renderSpecialistRows(specialistRevealBoard, rows);
       renderSpecialistDistributions(hostAnswerDistribution);
+      renderSpecialistNumericRevealLists(hostNumericRevealList);
       renderLeaderboard(revealLeaderboard);
       return;
     }
 
     const standardIndex = standardQuestionIndexFor(questionIndex);
     const packQuestion = selectedQuestionEntryAt(packForActiveRoom(), standardIndex)?.question;
+    const numericQuestion = (liveReveal?.type || packQuestion?.type) === 'closest-number';
     const correctIndex = Number.isInteger(liveReveal?.correctIndex)
       ? liveReveal.correctIndex
       : packQuestion?.correctIndex;
+    const correctNumber = Number.isFinite(Number(liveReveal?.correctNumber))
+      ? Number(liveReveal.correctNumber)
+      : Number.isFinite(Number(packQuestion?.correctNumber))
+        ? Number(packQuestion.correctNumber)
+        : null;
     const options = orderedOptionValues(liveReveal?.options || packQuestion?.options);
 
     revealProgressLabel.textContent = `Answer reveal — question ${questionIndex + 1}`;
@@ -1476,14 +1671,23 @@ async function initialiseHostFirebase() {
     renderImageFrame(hostRevealImageFrame, hostRevealImage, hostRevealImageCredit, liveReveal?.image || packQuestion?.image);
     revealAnswerBox.hidden = false;
     specialistRevealBoard.hidden = true;
-    if (Number.isInteger(correctIndex)) {
-      revealCorrectAnswer.textContent = `${answerLetter(correctIndex)} — ${options[correctIndex] ? optionText(options[correctIndex]) : 'Correct answer'}`;
+    if (numericQuestion) {
+      revealCorrectAnswer.textContent = correctNumber !== null
+        ? formatNumberWithUnit(correctNumber, liveReveal || packQuestion)
+        : 'Correct answer unavailable';
+      renderAnswerDistribution(hostAnswerDistribution, null, null);
+      renderNumericRevealList(hostNumericRevealList, liveReveal?.numericAnswers, liveReveal || packQuestion);
     } else {
-      revealCorrectAnswer.textContent = 'Correct answer unavailable';
+      if (Number.isInteger(correctIndex)) {
+        revealCorrectAnswer.textContent = `${answerLetter(correctIndex)} — ${options[correctIndex] ? optionText(options[correctIndex]) : 'Correct answer'}`;
+      } else {
+        revealCorrectAnswer.textContent = 'Correct answer unavailable';
+      }
+      const distribution = liveReveal?.distribution || distributionCounts(liveAnswers?.[questionIndex]);
+      renderAnswerDistribution(hostAnswerDistribution, distribution, correctIndex);
+      renderNumericRevealList(hostNumericRevealList, null, liveReveal || packQuestion);
     }
     revealExplanation.textContent = liveReveal?.explanation || packQuestion?.explanation || 'No explanation is available for this question.';
-    const distribution = liveReveal?.distribution || distributionCounts(liveAnswers?.[questionIndex]);
-    renderAnswerDistribution(hostAnswerDistribution, distribution, correctIndex);
     renderLeaderboard(revealLeaderboard);
   }
 
@@ -1605,15 +1809,12 @@ async function initialiseHostFirebase() {
     });
   }
 
-  function pointsForAnswer(answer, question, timing, scoringMode) {
-    if (!answer || answer.choice !== question?.correctIndex) {
-      return 0;
-    }
+  function pointsForWinningAnswer(answer, timing, scoringMode) {
     if (scoringMode !== 'speed') {
       return 500;
     }
 
-    const submittedAt = Number(answer.submittedAt);
+    const submittedAt = Number(answer?.submittedAt);
     const startedAt = Number(timing?.startedAt);
     const endsAt = Number(timing?.endsAt);
     if (!Number.isFinite(submittedAt) || !Number.isFinite(startedAt) || !Number.isFinite(endsAt) || endsAt <= startedAt) {
@@ -1625,6 +1826,13 @@ async function initialiseHostFirebase() {
     return 500 + Math.round(500 * remainingRatio);
   }
 
+  function pointsForAnswer(uid, player, answer, question, questionAnswers, timing, scoringMode, questionIndex, players, meta = liveMeta) {
+    if (!answerIsWinning(uid, player, answer, question, questionAnswers, players, questionIndex, meta)) {
+      return 0;
+    }
+    return pointsForWinningAnswer(answer, timing, scoringMode);
+  }
+
   function scoreUpdatesThrough(pack, players, answers, throughIndex, questionTiming = {}, scoringMode = 'fixed', meta = liveMeta) {
     const updates = {};
 
@@ -1632,11 +1840,33 @@ async function initialiseHostFirebase() {
       let total = 0;
       for (let index = 0; index <= throughIndex; index += 1) {
         const question = questionForPlayerAt(pack, index, player, meta);
-        total += pointsForAnswer(answers?.[index]?.[uid], question, questionTiming?.[index], scoringMode);
+        total += pointsForAnswer(
+          uid,
+          player,
+          answers?.[index]?.[uid],
+          question,
+          answers?.[index],
+          questionTiming?.[index],
+          scoringMode,
+          index,
+          players,
+          meta,
+        );
       }
 
       const throughQuestion = questionForPlayerAt(pack, throughIndex, player, meta);
-      const lastAwarded = pointsForAnswer(answers?.[throughIndex]?.[uid], throughQuestion, questionTiming?.[throughIndex], scoringMode);
+      const lastAwarded = pointsForAnswer(
+        uid,
+        player,
+        answers?.[throughIndex]?.[uid],
+        throughQuestion,
+        answers?.[throughIndex],
+        questionTiming?.[throughIndex],
+        scoringMode,
+        throughIndex,
+        players,
+        meta,
+      );
       updates[`sessions/${activeRoomCode}/scores/${uid}`] = {
         total,
         lastAwarded,
@@ -1676,41 +1906,29 @@ async function initialiseHostFirebase() {
       const specialistReveals = {};
       specialistSubjectEntries(pack).forEach(([subjectId, subject]) => {
         const question = subject.questions?.[questionIndex];
-        if (!question || !Number.isInteger(question.correctIndex)) {
-          throw new Error(`The correct answer for specialist subject “${subject.title}” could not be loaded from the host-only pack.`);
-        }
         const subjectUids = Object.entries(players)
           .filter(([, player]) => player?.specialistSubject === subjectId)
           .map(([uid]) => uid);
-        specialistReveals[subjectId] = {
-          questionIndex,
-          correctIndex: question.correctIndex,
-          explanation: question.explanation || '',
-          text: question.text,
-          options: question.options.map(publicOptionFor),
-          ...(question.image ? { image: { ...question.image } } : {}),
-          distribution: distributionCounts(answers?.[questionIndex], subjectUids),
-          title: subject.title,
-        };
+        specialistReveals[subjectId] = revealPayloadForQuestion(
+          question,
+          answers?.[questionIndex],
+          players,
+          subjectUids,
+          { questionIndex, title: subject.title },
+        );
       });
       updates[`sessions/${activeRoomCode}/specialistReveal`] = specialistReveals;
       updates[`sessions/${activeRoomCode}/reveal`] = null;
     } else {
       const standardIndex = standardQuestionIndexFor(questionIndex, sessionMeta);
       const question = selectedQuestionEntryAt(pack, standardIndex, sessionMeta)?.question;
-      if (!question || !Number.isInteger(question.correctIndex)) {
-        throw new Error('The correct answer for this question could not be loaded from the host-only pack.');
-      }
-      updates[`sessions/${activeRoomCode}/reveal`] = {
-        questionIndex,
-        correctIndex: question.correctIndex,
-        explanation: question.explanation || '',
-        text: question.text,
-        options: question.options.map(publicOptionFor),
-        ...(question.image ? { image: { ...question.image } } : {}),
-        distribution: distributionCounts(answers?.[questionIndex]),
-        round: roundForStandardIndex(standardIndex, sessionMeta),
-      };
+      updates[`sessions/${activeRoomCode}/reveal`] = revealPayloadForQuestion(
+        question,
+        answers?.[questionIndex],
+        players,
+        null,
+        { questionIndex, round: roundForStandardIndex(standardIndex, sessionMeta) },
+      );
       updates[`sessions/${activeRoomCode}/specialistReveal`] = null;
     }
 
@@ -1797,8 +2015,11 @@ async function initialiseHostFirebase() {
         specialistPublicQuestions[subjectId] = {
           index: questionIndex,
           title: subject.title,
+          type: isClosestNumberQuestion(question) ? 'closest-number' : 'multiple-choice',
           text: question.text,
-          options: question.options.map(publicOptionFor),
+          ...(isClosestNumberQuestion(question)
+            ? closestNumberFields(question)
+            : { options: question.options.map(publicOptionFor) }),
           ...(question.image ? { image: { ...question.image } } : {}),
           timeLimitSeconds: question.timeLimitSeconds,
         };

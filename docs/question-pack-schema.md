@@ -1,6 +1,6 @@
 # Question-pack schema
 
-A question pack is the host-only source material for a quiz. It is stored in the Realtime Database under `questionPacks/{packId}` and must never be copied wholesale into public session state. Only the current public question text, options, index, and time limit are copied into `sessions/{roomCode}/publicQuestion`; `correctIndex` and `explanation` remain host-only until reveal.
+A question pack is the host-only source material for a quiz. It is stored in the Realtime Database under `questionPacks/{packId}` and must never be copied wholesale into public session state. Only the current public question text, answer input metadata, index, and time limit are copied into `sessions/{roomCode}/publicQuestion`; `correctIndex`, `correctNumber`, and `explanation` remain host-only until reveal.
 
 ## Top-level object
 
@@ -8,7 +8,7 @@ A question pack is the host-only source material for a quiz. It is stored in the
 {
   "id": "sample-brain-burst",
   "title": "Sample Brain Burst",
-  "description": "A fourteen-question mixed sample pack for development and emulator testing.",
+  "description": "A fifteen-question mixed sample pack for development and emulator testing.",
   "version": 1,
   "questions": [],
   "specialistRound": {
@@ -34,6 +34,7 @@ Firebase may represent contiguous numeric arrays as objects internally. The vali
 ```json
 {
   "id": "science-red-planet",
+  "type": "multiple-choice",
   "text": "Which planet is known as the Red Planet?",
   "image": {
     "url": "https://example.com/mars.jpg",
@@ -50,13 +51,42 @@ Firebase may represent contiguous numeric arrays as objects internally. The vali
 | Field | Required | Type | Rules |
 | --- | --- | --- | --- |
 | `id` | recommended | string | unique within the pack; letters, numbers, and hyphens; maximum 64 characters |
+| `type` | no | string | `multiple-choice` by default, or `closest-number` |
 | `text` | yes | non-empty string | maximum 500 characters |
 | `image` | no | object | optional picture clue; see image object rules below |
-| `options` | yes | array | exactly four options; each is either a non-empty string maximum 160 characters or an object containing `text`, `image`, or both |
-| `correctIndex` | yes | integer | `0`–`3`; host-only until reveal |
+| `options` | multiple-choice only | array | exactly four options; each is either a non-empty string maximum 160 characters or an object containing `text`, `image`, or both |
+| `correctIndex` | multiple-choice only | integer | `0`–`3`; host-only until reveal |
 | `timeLimitSeconds` | yes | integer | `5`–`120` |
 | `explanation` | no | string | maximum 500 characters; host-only until reveal |
 | `round` | no | integer | legacy fallback only; ignored when a room selects randomized questions |
+
+### Closest-number question object
+
+A closest-number question asks every player for a numeric guess. The nearest final answer wins; tied differences all score.
+
+```json
+{
+  "type": "closest-number",
+  "text": "How many keys does a standard piano have?",
+  "correctNumber": 88,
+  "minValue": 0,
+  "maxValue": 200,
+  "decimalPlaces": 0,
+  "unit": "keys",
+  "timeLimitSeconds": 20,
+  "explanation": "A standard modern piano has 88 keys."
+}
+```
+
+| Field | Required | Type | Rules |
+| --- | --- | --- | --- |
+| `correctNumber` | yes | finite number | ±1,000,000,000,000; host-only until reveal |
+| `minValue` | no | finite number | public input hint; must be below `maxValue` when both are present |
+| `maxValue` | no | finite number | public input hint; `correctNumber` must remain within any supplied range |
+| `decimalPlaces` | no | integer | `0`–`3`; controls phone input stepping/display precision |
+| `unit` | no | string | maximum 40 characters; public display unit |
+
+Closest-number questions must not include `options` or `correctIndex`. They are currently supported for standard randomized questions only; specialist subject questions must remain multiple-choice in this version.
 
 Stable question IDs support host-level usage memory. New packs should define them explicitly. Packs without IDs remain usable: the app derives deterministic IDs from question text and options, but editing a legacy question effectively creates a new usage-history identity.
 
@@ -126,7 +156,7 @@ A pack may include one optional specialist round. It is additional host-only sou
 | subject `title` | yes | non-empty string | maximum 80 characters |
 | subject `questions` | yes | array | 1–50 question objects using the normal question schema |
 
-Every subject must contain the same number of questions. For each synchronized step, the `timeLimitSeconds` values must match across subjects so all players advance together. Correct answers and explanations remain host-only and use the same reveal rules as standard questions.
+Every subject must contain the same number of questions. For each synchronized step, the `timeLimitSeconds` values must match across subjects so all players advance together. Correct answers and explanations remain host-only and use the same reveal rules as standard questions. Closest-number questions are rejected inside specialist subjects in this version.
 
 Players may choose duplicate subjects. A subject is therefore a question stream, not a one-player-only resource.
 
@@ -137,6 +167,7 @@ Public question state may contain only:
 ```json
 {
   "index": 0,
+  "type": "multiple-choice",
   "text": "Which planet is known as the Red Planet?",
   "options": ["Venus", "Mars", "Jupiter", "Mercury"],
   "timeLimitSeconds": 20,
@@ -144,8 +175,8 @@ Public question state may contain only:
 }
 ```
 
-Reveal state may add `correctIndex`, `explanation`, the question text, image, answer options, and aggregate `distribution` counts only after the host closes the question or questions being reviewed. Including the text/options in reveal state lets players review earlier questions when the host chooses per-round or end-of-game reveals. Distribution is aggregate-only and does not expose which player chose which answer.
+Reveal state may add `correctIndex` or `correctNumber`, `explanation`, the question text, image, answer input metadata, aggregate multiple-choice `distribution` counts, or post-close closest-number guesses only after the host closes the question or questions being reviewed. Including the text/options in reveal state lets players review earlier questions when the host chooses per-round or end-of-game reveals. Distribution is aggregate-only and does not expose which player chose which multiple-choice answer. Closest-number reveal rows are published only after answers close and use display names, never auth UIDs.
 
 ## Development sample
 
-`question-packs/sample-brain-burst.json` is deliberately public because it is only development sample content. It contains fourteen explicitly IDed standard questions, including one picture-clue question and one picture-option question using Quiz-Time's generated Buzz art, plus a two-step, three-subject specialist round so randomized selection, usage memory, picture rendering, concurrent specialist play, and host reveal-timing modes can be tested. Real quiz packs should be added directly to the host-only `questionPacks` database location and should not be committed as public static files.
+`question-packs/sample-brain-burst.json` is deliberately public because it is only development sample content. It contains fifteen explicitly IDed standard questions, including one picture-clue question, one picture-option question using Quiz-Time's generated Buzz art, and one closest-number question, plus a two-step, three-subject specialist round so randomized selection, usage memory, picture rendering, numeric answering, concurrent specialist play, and host reveal-timing modes can be tested. Real quiz packs should be added directly to the host-only `questionPacks` database location and should not be committed as public static files.

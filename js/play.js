@@ -1,5 +1,5 @@
 import { createQuizAudio } from './quiz-audio.js';
-import { arrayLikeToArray, optionImage, optionText } from './question-pack.js';
+import { arrayLikeToArray, isClosestNumberQuestion, optionImage, optionText } from './question-pack.js';
 
 const joinCard = document.querySelector('#join-card');
 const gameCard = document.querySelector('#game-card');
@@ -27,6 +27,13 @@ const playerQuestionImageCredit = document.querySelector('#player-question-image
 const playerTimer = document.querySelector('#player-timer');
 const playerOptionLabels = document.querySelectorAll('[data-player-option]');
 const playerOptionImages = document.querySelectorAll('[data-player-option-image]');
+const phoneAnswerButtons = document.querySelector('#phone-answer-buttons');
+const numberAnswerPanel = document.querySelector('#number-answer-panel');
+const numberAnswerInput = document.querySelector('#number-answer-input');
+const numberDecrementButton = document.querySelector('#number-decrement-button');
+const numberIncrementButton = document.querySelector('#number-increment-button');
+const numberRangeCopy = document.querySelector('#number-range-copy');
+const numberSubmitButton = document.querySelector('#number-submit-button');
 const answerError = document.querySelector('#answer-error');
 const answerChangeNote = document.querySelector('#answer-change-note');
 const submittedScore = document.querySelector('#submitted-score');
@@ -38,6 +45,7 @@ const playerRevealImageFrame = document.querySelector('#player-reveal-image-fram
 const playerRevealImage = document.querySelector('#player-reveal-image');
 const playerRevealImageCredit = document.querySelector('#player-reveal-image-credit');
 const playerAnswerDistribution = document.querySelector('#player-answer-distribution');
+const playerNumericRevealList = document.querySelector('#player-numeric-reveal-list');
 const playerRevealScore = document.querySelector('#player-reveal-score');
 const playerRevealPosition = document.querySelector('#player-reveal-position');
 const playerFinishedCopy = document.querySelector('#player-finished-copy');
@@ -237,6 +245,22 @@ answerButtons.forEach((button) => {
   });
 });
 
+numberSubmitButton.addEventListener('click', () => {
+  void unlockPlayerSound();
+  void submitLiveNumberAnswer();
+});
+
+numberAnswerInput.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    void unlockPlayerSound();
+    void submitLiveNumberAnswer();
+  }
+});
+
+numberDecrementButton.addEventListener('click', () => stepNumberAnswer(-1));
+numberIncrementButton.addEventListener('click', () => stepNumberAnswer(1));
+
 const playerAuthDiagnostic = document.querySelector('#player-auth-diagnostic');
 const playerNetworkDiagnostic = document.querySelector('#player-network-diagnostic');
 const playerDatabaseDiagnostic = document.querySelector('#player-database-diagnostic');
@@ -299,6 +323,7 @@ let autoRejoinAttempted = false;
 let answerRestoreKey = '';
 let answerRestoreToken = 0;
 let answerWriteInProgress = false;
+let numberInputQuestionIndex = null;
 let specialistSelectionInProgress = false;
 let playerQuestionSoundKey = '';
 let playerSelectionSoundKey = '';
@@ -412,6 +437,77 @@ function renderAnswerDistribution(distribution, correctIndex) {
   playerAnswerDistribution.hidden = false;
 }
 
+function formatNumberValue(value, source = {}) {
+  const decimalPlaces = Number.isInteger(source.decimalPlaces)
+    ? source.decimalPlaces
+    : Number.isInteger(Number(value)) ? 0 : 2;
+  return Number(value).toLocaleString(undefined, {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: decimalPlaces,
+  });
+}
+
+function formatNumberWithUnit(value, source = {}) {
+  const formatted = formatNumberValue(value, source);
+  return source.unit ? `${formatted} ${source.unit}` : formatted;
+}
+
+function numericRangeCopy(source = {}) {
+  if (Number.isFinite(source.minValue) && Number.isFinite(source.maxValue)) {
+    return `Choose a number from ${formatNumberWithUnit(source.minValue, source)} to ${formatNumberWithUnit(source.maxValue, source)}.`;
+  }
+  if (Number.isFinite(source.minValue)) {
+    return `Choose a number of at least ${formatNumberWithUnit(source.minValue, source)}.`;
+  }
+  if (Number.isFinite(source.maxValue)) {
+    return `Choose a number of at most ${formatNumberWithUnit(source.maxValue, source)}.`;
+  }
+  return 'Choose a number.';
+}
+
+function numericInputStep(source = {}) {
+  const decimalPlaces = Number.isInteger(source.decimalPlaces) ? source.decimalPlaces : 0;
+  return 1 / (10 ** decimalPlaces);
+}
+
+function clampNumberValue(value, source = {}) {
+  let clamped = value;
+  if (Number.isFinite(source.minValue)) {
+    clamped = Math.max(source.minValue, clamped);
+  }
+  if (Number.isFinite(source.maxValue)) {
+    clamped = Math.min(source.maxValue, clamped);
+  }
+  return clamped;
+}
+
+function renderNumericRevealList(numericAnswers, source) {
+  playerNumericRevealList.innerHTML = '';
+  const entries = arrayLikeToArray(numericAnswers) || [];
+  if (entries.length === 0) {
+    playerNumericRevealList.hidden = true;
+    return;
+  }
+  const heading = document.createElement('h3');
+  heading.textContent = 'Closest-number answers';
+  playerNumericRevealList.append(heading);
+  entries.forEach((entry) => {
+    const row = document.createElement('div');
+    row.className = 'numeric-reveal-row';
+    row.classList.toggle('is-winner', entry?.winner === true);
+    const name = document.createElement('span');
+    name.textContent = entry?.name || 'Player';
+    const value = document.createElement('strong');
+    value.textContent = formatNumberWithUnit(entry?.value, source);
+    const difference = document.createElement('span');
+    difference.className = 'numeric-reveal-difference';
+    difference.textContent = `${formatNumberWithUnit(entry?.difference, source)} off`;
+    row.append(name, value, difference);
+    playerNumericRevealList.append(row);
+  });
+  playerNumericRevealList.hidden = false;
+}
+
 function currentQuestionIndex() {
   return Number.isInteger(liveMeta?.questionIndex) ? liveMeta.questionIndex : 0;
 }
@@ -514,18 +610,46 @@ function answerStorageKey(roomCode, questionIndex) {
   return `quiz-time-answer-${roomCode}-${questionIndex}`;
 }
 
-function storedAnswerChoice(roomCode, questionIndex) {
+function storedAnswer(roomCode, questionIndex) {
   const raw = localStorage.getItem(answerStorageKey(roomCode, questionIndex));
+  if (raw === null) {
+    return null;
+  }
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object') {
+      if (Number.isInteger(parsed.choice)) {
+        return { choice: parsed.choice };
+      }
+      if (Number.isFinite(Number(parsed.value))) {
+        return { value: Number(parsed.value) };
+      }
+    }
+  } catch {
+    // Legacy multiple-choice answers were stored as plain numbers.
+  }
   const choice = Number(raw);
-  return raw !== null && Number.isInteger(choice) ? choice : null;
+  return Number.isInteger(choice) ? { choice } : null;
+}
+
+function rememberAnswer(roomCode, questionIndex, answer) {
+  localStorage.setItem(answerStorageKey(roomCode, questionIndex), JSON.stringify(answer));
+}
+
+function storedAnswerChoice(roomCode, questionIndex) {
+  return storedAnswer(roomCode, questionIndex)?.choice ?? null;
 }
 
 function rememberAnswerChoice(roomCode, questionIndex, choice) {
-  localStorage.setItem(answerStorageKey(roomCode, questionIndex), String(choice));
+  rememberAnswer(roomCode, questionIndex, { choice });
+}
+
+function currentSubmittedAnswer(questionIndex = currentQuestionIndex()) {
+  return storedAnswer(activeLiveRoomCode, questionIndex);
 }
 
 function currentSubmittedChoice(questionIndex = currentQuestionIndex()) {
-  return storedAnswerChoice(activeLiveRoomCode, questionIndex);
+  return currentSubmittedAnswer(questionIndex)?.choice ?? null;
 }
 
 function answerLetter(index) {
@@ -560,7 +684,7 @@ function restoreSubmittedAnswer(questionIndex) {
   if (!playerFirebase || !currentPlayerUser || !activeLiveRoomCode) {
     return;
   }
-  if (submittedQuestionIndex === questionIndex || storedAnswerChoice(activeLiveRoomCode, questionIndex) !== null) {
+  if (submittedQuestionIndex === questionIndex || storedAnswer(activeLiveRoomCode, questionIndex) !== null) {
     return;
   }
 
@@ -577,12 +701,16 @@ function restoreSubmittedAnswer(questionIndex) {
       if (token !== answerRestoreToken || answerRestoreKey !== restoreKey || !snapshot.exists()) {
         return;
       }
-      const choice = snapshot.val()?.choice;
-      if (!Number.isInteger(choice)) {
+      const answer = snapshot.val();
+      if (Number.isInteger(answer?.choice)) {
+        rememberAnswer(activeLiveRoomCode, questionIndex, { choice: answer.choice });
+      } else if (Number.isFinite(Number(answer?.value))) {
+        rememberAnswer(activeLiveRoomCode, questionIndex, { value: Number(answer.value) });
+      } else {
         return;
       }
-      rememberAnswerChoice(activeLiveRoomCode, questionIndex, choice);
       submittedQuestionIndex = questionIndex;
+      numberInputQuestionIndex = null;
       renderLivePlayerState();
     })
     .catch(() => {
@@ -615,6 +743,10 @@ function renderPlayerCountdown() {
   answerButtons.forEach((answer) => {
     answer.disabled = remaining <= 0 || answerWriteInProgress;
   });
+  numberAnswerInput.disabled = remaining <= 0 || answerWriteInProgress;
+  numberSubmitButton.disabled = remaining <= 0 || answerWriteInProgress;
+  numberDecrementButton.disabled = remaining <= 0 || answerWriteInProgress;
+  numberIncrementButton.disabled = remaining <= 0 || answerWriteInProgress;
 
   if (playerCountdownSecond !== remaining) {
     if (remaining > 0 && remaining <= 5) {
@@ -629,24 +761,55 @@ function renderPlayerCountdown() {
 function renderPlayerQuestion() {
   const questionIndex = currentQuestionIndex();
   const question = currentQuestionSource();
+  const numericQuestion = isClosestNumberQuestion(question);
   const options = orderedOptionValues(question?.options);
-  const choice = currentSubmittedChoice(questionIndex);
+  const submittedAnswer = currentSubmittedAnswer(questionIndex);
+  const choice = submittedAnswer?.choice ?? null;
   const round = Number.isInteger(question?.round) ? question.round : 1;
   playerQuestionLabel.textContent = specialistQuestionMode()
     ? `Specialist round · Question ${questionIndex + 1}`
     : `Round ${round} · Question ${questionIndex + 1}`;
   playerQuestionText.textContent = question?.text || 'Waiting for the question to load…';
   renderImageFrame(playerQuestionImageFrame, playerQuestionImage, playerQuestionImageCredit, question?.image);
+
+  phoneAnswerButtons.hidden = numericQuestion;
+  numberAnswerPanel.hidden = !numericQuestion;
   playerOptionLabels.forEach((label) => {
     const optionIndex = Number(label.dataset.playerOption);
-    renderOptionWithImage(label, playerOptionImages[optionIndex], options[optionIndex]);
+    renderOptionWithImage(label, playerOptionImages[optionIndex], numericQuestion ? null : options[optionIndex]);
   });
   answerButtons.forEach((button) => {
-    button.classList.toggle('is-selected', Number(button.dataset.choice) === choice);
+    button.classList.toggle('is-selected', !numericQuestion && Number(button.dataset.choice) === choice);
   });
-  answerChangeNote.textContent = Number.isInteger(choice)
-    ? `Answer recorded: ${choiceText(choice)}. Tap another answer to change it before time runs out.`
-    : 'Tap an answer. You can change it until the timer runs out.';
+
+  if (numericQuestion) {
+    if (numberInputQuestionIndex !== questionIndex) {
+      numberAnswerInput.step = String(numericInputStep(question));
+      if (Number.isFinite(question?.minValue)) {
+        numberAnswerInput.min = String(question.minValue);
+      } else {
+        numberAnswerInput.removeAttribute('min');
+      }
+      if (Number.isFinite(question?.maxValue)) {
+        numberAnswerInput.max = String(question.maxValue);
+      } else {
+        numberAnswerInput.removeAttribute('max');
+      }
+      numberAnswerInput.value = Number.isFinite(Number(submittedAnswer?.value)) ? String(submittedAnswer.value) : '';
+      numberInputQuestionIndex = questionIndex;
+    }
+
+    numberRangeCopy.textContent = numericRangeCopy(question);
+    numberSubmitButton.textContent = Number.isFinite(Number(submittedAnswer?.value)) ? 'Update answer' : 'Submit answer';
+    answerChangeNote.textContent = Number.isFinite(Number(submittedAnswer?.value))
+      ? `Answer recorded: ${formatNumberWithUnit(submittedAnswer.value, question)}. You can change it until the timer runs out.`
+      : 'Enter a number. You can change it until the timer runs out.';
+  } else {
+    numberInputQuestionIndex = null;
+    answerChangeNote.textContent = Number.isInteger(choice)
+      ? `Answer recorded: ${choiceText(choice)}. Tap another answer to change it before time runs out.`
+      : 'Tap an answer. You can change it until the timer runs out.';
+  }
   renderPlayerCountdown();
 }
 
@@ -667,41 +830,79 @@ function renderPlayerReveal() {
   const revealQuestionIndex = Number.isInteger(reveal?.questionIndex)
     ? reveal.questionIndex
     : currentQuestionIndex();
+  const numericQuestion = isClosestNumberQuestion(reveal);
   const correctIndex = Number.isInteger(reveal?.correctIndex) ? reveal.correctIndex : null;
-  const choice = currentSubmittedChoice(revealQuestionIndex);
-  const correctText = Number.isInteger(correctIndex) ? choiceText(correctIndex, reveal) : 'the correct answer';
-  const correctLabel = Number.isInteger(correctIndex) ? `${answerLetter(correctIndex)} — ${correctText}` : correctText;
+  const submittedAnswer = currentSubmittedAnswer(revealQuestionIndex);
+  const choice = submittedAnswer?.choice ?? null;
   const lastAwarded = Number(liveScores?.[currentPlayerUser?.uid]?.lastAwarded) || 0;
   playerRevealQuestion.textContent = reveal?.text || 'Question text unavailable';
   renderImageFrame(playerRevealImageFrame, playerRevealImage, playerRevealImageCredit, reveal?.image);
-  renderAnswerDistribution(reveal?.distribution, correctIndex);
 
-  if (!Number.isInteger(correctIndex)) {
-    playerRevealTitle.textContent = 'Revealing the answer…';
-    playerRevealCopy.textContent = 'The correct answer is loading.';
-  } else if (!Number.isInteger(choice)) {
-    playerRevealTitle.textContent = 'No answer submitted.';
-    playerRevealCopy.textContent = `${correctLabel} was the correct answer.`;
-  } else if (choice === correctIndex) {
-    playerRevealTitle.textContent = 'Correct. Well played.';
-    playerRevealCopy.textContent = `${correctLabel} was the correct answer. You gained ${lastAwarded.toLocaleString()} points.`;
+  let soundOutcome = null;
+  if (numericQuestion) {
+    const correctNumber = Number(reveal?.correctNumber);
+    const submittedValue = Number(submittedAnswer?.value);
+    const hasAnswer = Number.isFinite(submittedValue);
+    const correctAvailable = Number.isFinite(correctNumber);
+    const correctLabel = correctAvailable ? formatNumberWithUnit(correctNumber, reveal) : 'the correct number';
+    const ownDifference = correctAvailable && hasAnswer ? Math.abs(submittedValue - correctNumber) : null;
+    const winningDifference = Number(reveal?.winningDifference);
+    const isWinner = ownDifference !== null
+      && Number.isFinite(winningDifference)
+      && Math.abs(ownDifference - winningDifference) < 1e-9;
+
+    renderAnswerDistribution(null, null);
+    renderNumericRevealList(reveal?.numericAnswers, reveal);
+
+    if (!correctAvailable) {
+      playerRevealTitle.textContent = 'Revealing the answer…';
+      playerRevealCopy.textContent = 'The correct number is loading.';
+    } else if (!hasAnswer) {
+      playerRevealTitle.textContent = 'No answer submitted.';
+      playerRevealCopy.textContent = `${correctLabel} was the correct number.`;
+      soundOutcome = 'reveal';
+    } else if (isWinner) {
+      playerRevealTitle.textContent = ownDifference === 0 ? 'Exact answer. Well played.' : 'Closest answer. Well played.';
+      playerRevealCopy.textContent = `You guessed ${formatNumberWithUnit(submittedValue, reveal)} — ${formatNumberWithUnit(ownDifference, reveal)} off. You gained ${lastAwarded.toLocaleString()} points.`;
+      soundOutcome = 'correct';
+    } else {
+      playerRevealTitle.textContent = 'Not closest this time.';
+      playerRevealCopy.textContent = `You guessed ${formatNumberWithUnit(submittedValue, reveal)} — ${formatNumberWithUnit(ownDifference, reveal)} off. ${correctLabel} was the correct number.`;
+      soundOutcome = 'wrong';
+    }
   } else {
-    playerRevealTitle.textContent = 'Not this time.';
-    playerRevealCopy.textContent = `You chose ${choiceText(choice, reveal)}. ${correctLabel} was the correct answer.`;
+    const correctText = Number.isInteger(correctIndex) ? choiceText(correctIndex, reveal) : 'the correct answer';
+    const correctLabel = Number.isInteger(correctIndex) ? `${answerLetter(correctIndex)} — ${correctText}` : correctText;
+    renderAnswerDistribution(reveal?.distribution, correctIndex);
+    renderNumericRevealList(null, reveal);
+
+    if (!Number.isInteger(correctIndex)) {
+      playerRevealTitle.textContent = 'Revealing the answer…';
+      playerRevealCopy.textContent = 'The correct answer is loading.';
+    } else if (!Number.isInteger(choice)) {
+      playerRevealTitle.textContent = 'No answer submitted.';
+      playerRevealCopy.textContent = `${correctLabel} was the correct answer.`;
+      soundOutcome = 'reveal';
+    } else if (choice === correctIndex) {
+      playerRevealTitle.textContent = 'Correct. Well played.';
+      playerRevealCopy.textContent = `${correctLabel} was the correct answer. You gained ${lastAwarded.toLocaleString()} points.`;
+      soundOutcome = 'correct';
+    } else {
+      playerRevealTitle.textContent = 'Not this time.';
+      playerRevealCopy.textContent = `You chose ${choiceText(choice, reveal)}. ${correctLabel} was the correct answer.`;
+      soundOutcome = 'wrong';
+    }
   }
 
   playerRevealScore.textContent = ownScore().toLocaleString();
   playerRevealPosition.textContent = ordinal(ownScorePosition());
 
-  if (Number.isInteger(correctIndex)) {
-    const soundKey = `${activeLiveRoomCode}:reveal:${revealQuestionIndex}:${correctIndex}:${choice ?? 'none'}`;
+  if (soundOutcome) {
+    const answerKey = numericQuestion ? submittedAnswer?.value : choice;
+    const soundKey = `${activeLiveRoomCode}:reveal:${revealQuestionIndex}:${soundOutcome}:${answerKey ?? 'none'}`;
     if (playerRevealSoundKey !== soundKey) {
       playerRevealSoundKey = soundKey;
-      if (!Number.isInteger(choice)) {
-        playerAudio.play('reveal');
-      } else {
-        playerAudio.play(choice === correctIndex ? 'correct' : 'wrong');
-      }
+      playerAudio.play(soundOutcome);
     }
   }
 }
@@ -744,10 +945,11 @@ function renderLivePlayerState() {
 
     if (renderedQuestionIndex !== questionIndex) {
       renderedQuestionIndex = questionIndex;
+      numberInputQuestionIndex = null;
       showAnswerError('');
     }
 
-    if (submittedQuestionIndex !== questionIndex && storedAnswerChoice(activeLiveRoomCode, questionIndex) !== null) {
+    if (submittedQuestionIndex !== questionIndex && storedAnswer(activeLiveRoomCode, questionIndex) !== null) {
       submittedQuestionIndex = questionIndex;
     }
     restoreSubmittedAnswer(questionIndex);
@@ -821,6 +1023,92 @@ async function submitLiveAnswer(choice, choiceLabel) {
   }
 }
 
+function normalizedNumberAnswer(rawValue, question) {
+  if (rawValue === '' || rawValue === null || rawValue === undefined) {
+    return null;
+  }
+  const value = Number(rawValue);
+  if (!Number.isFinite(value)) {
+    return null;
+  }
+  const decimalPlaces = Number.isInteger(question?.decimalPlaces) ? question.decimalPlaces : 0;
+  return Number(value.toFixed(decimalPlaces));
+}
+
+async function submitLiveNumberAnswer() {
+  if (!playerFirebase || !currentPlayerUser || !activeLiveRoomCode || answerWriteInProgress) {
+    return;
+  }
+
+  const question = currentQuestionSource();
+  if (!isClosestNumberQuestion(question)) {
+    return;
+  }
+
+  const questionIndex = currentQuestionIndex();
+  const value = normalizedNumberAnswer(numberAnswerInput.value, question);
+  if (value === null) {
+    showAnswerError('Enter a number before submitting.');
+    return;
+  }
+  if ((Number.isFinite(question.minValue) && value < question.minValue) || (Number.isFinite(question.maxValue) && value > question.maxValue)) {
+    showAnswerError(numericRangeCopy(question));
+    return;
+  }
+
+  const existing = currentSubmittedAnswer(questionIndex);
+  if (Number.isFinite(Number(existing?.value)) && Number(existing.value) === value) {
+    numberAnswerInput.value = String(value);
+    return;
+  }
+
+  const endsAt = liveMeta?.questionEndsAt;
+  if (Number.isFinite(endsAt) && endsAt <= serverNow()) {
+    showAnswerError('Time has expired for this question. Wait for the next one.');
+    return;
+  }
+
+  const { firebaseDatabase, ref, serverTimestamp, set } = playerFirebase;
+  answerWriteInProgress = true;
+  numberAnswerInput.disabled = true;
+  numberSubmitButton.disabled = true;
+  numberDecrementButton.disabled = true;
+  numberIncrementButton.disabled = true;
+  showAnswerError('');
+
+  try {
+    await set(ref(firebaseDatabase, `sessions/${activeLiveRoomCode}/answers/${questionIndex}/${currentPlayerUser.uid}`), {
+      value,
+      submittedAt: serverTimestamp(),
+    });
+    submittedQuestionIndex = questionIndex;
+    rememberAnswer(activeLiveRoomCode, questionIndex, { value });
+    numberAnswerInput.value = String(value);
+    playerAudio.play('submit');
+  } catch (error) {
+    showAnswerError('Your answer was not accepted. Time may have expired.');
+  } finally {
+    answerWriteInProgress = false;
+    renderPlayerQuestion();
+  }
+}
+
+function stepNumberAnswer(direction) {
+  const question = currentQuestionSource();
+  if (!isClosestNumberQuestion(question) || numberAnswerInput.disabled) {
+    return;
+  }
+  const step = numericInputStep(question);
+  const currentValue = Number.isFinite(Number(numberAnswerInput.value)) && numberAnswerInput.value !== ''
+    ? Number(numberAnswerInput.value)
+    : Number.isFinite(question.minValue) && question.minValue > 0
+      ? question.minValue
+      : 0;
+  const stepped = clampNumberValue(currentValue + (direction * step), question);
+  const decimalPlaces = Number.isInteger(question.decimalPlaces) ? question.decimalPlaces : 0;
+  numberAnswerInput.value = String(Number(stepped.toFixed(decimalPlaces)));
+}
+
 function clearStoredRoomIf(roomCode) {
   if (localStorage.getItem('quiz-time-player-room') === roomCode) {
     localStorage.removeItem('quiz-time-player-room');
@@ -850,6 +1138,7 @@ function watchPlayerRoom(roomCode) {
   playerRevealSoundKey = '';
   playerCountdownSoundKey = '';
   playerCountdownSecond = null;
+  numberInputQuestionIndex = null;
   answerRestoreKey = '';
   answerRestoreToken += 1;
 
