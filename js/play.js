@@ -529,6 +529,18 @@ function specialistQuestionMode() {
   return liveMeta?.questionMode === 'specialist';
 }
 
+function roundTypeCopy(round) {
+  const roundTypes = arrayLikeToArray(liveMeta?.roundTypes) || [];
+  const type = roundTypes[round - 1];
+  if (type === 'lightning') {
+    return ' · Lightning';
+  }
+  if (type === 'double-points') {
+    return ' · Double Points';
+  }
+  return '';
+}
+
 function currentQuestionSource() {
   if (!specialistQuestionMode()) {
     return livePublicQuestion;
@@ -768,7 +780,7 @@ function renderPlayerQuestion() {
   const round = Number.isInteger(question?.round) ? question.round : 1;
   playerQuestionLabel.textContent = specialistQuestionMode()
     ? `Specialist round · Question ${questionIndex + 1}`
-    : `Round ${round} · Question ${questionIndex + 1}`;
+    : `Round ${round}${roundTypeCopy(round)} · Question ${questionIndex + 1}`;
   playerQuestionText.textContent = question?.text || 'Waiting for the question to load…';
   renderImageFrame(playerQuestionImageFrame, playerQuestionImage, playerQuestionImageCredit, question?.image);
 

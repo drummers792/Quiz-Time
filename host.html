@@ -220,8 +220,13 @@
           </select>
           <label class="pack-label" for="question-count-input">Standard questions per game</label>
           <input class="pack-select" id="question-count-input" type="number" min="1" max="200" step="1" value="6">
-          <label class="pack-label" for="round-size-input">Questions per round</label>
-          <input class="pack-select" id="round-size-input" type="number" min="1" max="20" step="1" value="3">
+          <label class="pack-label" for="round-count-input">Number of rounds</label>
+          <input class="pack-select" id="round-count-input" type="number" min="1" max="10" step="1" value="2">
+          <fieldset class="round-type-settings" id="round-type-settings">
+            <legend>Round types</legend>
+            <div class="round-type-list" id="round-type-list"></div>
+            <p class="round-type-note">Questions are spread as evenly as possible across the rounds. Lightning halves the question timer (minimum five seconds). Double Points doubles scores for that round.</p>
+          </fieldset>
           <p class="pack-status" id="question-usage-status">Pack usage loads after sign-in.</p>
           <button class="button button--ghost button--small" type="button" id="reset-usage-button" disabled>Reset usage for selected pack</button>
           <label class="pack-check" for="specialist-round-checkbox">

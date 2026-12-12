@@ -138,7 +138,9 @@ sessions/
       questionOrder/
         SELECTED_INDEX: QUESTION_ID
       questionCount: number
-      roundSize: number
+      roundCount: number
+      roundTypes/
+        ROUND_INDEX: standard | lightning | double-points
       specialistEnabled: boolean
       specialistQuestionCount: number
       questionTiming/
@@ -251,7 +253,7 @@ sessions/
         lastResponseMs: number, optional
 ```
 
-Correct answers remain in `questionPacks`, which is readable only by approved host identities. The detailed validation contract is documented in `docs/question-pack-schema.md` and implemented by `js/question-pack.js`. At room creation the host browser shuffles unused standard questions without replacement and stores their stable IDs in `meta.questionOrder`; the selected order is split dynamically using `meta.roundSize`. The host copies only the selected question's text, optional image metadata, public answer input metadata (multiple-choice options or closest-number range/precision/unit), dynamic round number, and time limit into `publicQuestion`. When a question or batch of questions closes, the host writes the reviewed question's `correctIndex` or `correctNumber`, text, optional image, options/input metadata, explanation, and either aggregate answer distribution or post-close closest-number answer rows into `reveal`. Closest-number reveal rows use display names and never expose auth UIDs. Host-level usage memory is written to `hostPackUsage` only when a question is publicly shown, never when a lobby is merely created.
+Correct answers remain in `questionPacks`, which is readable only by approved host identities. The detailed validation contract is documented in `docs/question-pack-schema.md` and implemented by `js/question-pack.js`. At room creation the host browser shuffles unused standard questions without replacement and stores their stable IDs in `meta.questionOrder`; the selected order is distributed as evenly as possible across `meta.roundCount` rounds. `meta.roundTypes` marks each round as Standard, Lightning, or Double Points. The host copies only the selected question's text, optional image metadata, public answer input metadata (multiple-choice options or closest-number range/precision/unit), dynamic round number, and time limit into `publicQuestion`. When a question or batch of questions closes, the host writes the reviewed question's `correctIndex` or `correctNumber`, text, optional image, options/input metadata, explanation, and either aggregate answer distribution or post-close closest-number answer rows into `reveal`. Closest-number reveal rows use display names and never expose auth UIDs. Host-level usage memory is written to `hostPackUsage` only when a question is publicly shown, never when a lobby is merely created.
 
 ## Room codes
 
@@ -267,7 +269,7 @@ Because only approved hosts can create sessions, room-code guessing mainly expos
 
 1. Host signs in with email/password or Google.
 2. Host selects a question pack and sees total/used/unused question counts from host-level usage memory.
-3. Host chooses the number of unused questions, round size, reveal timing mode, question-flow automation mode, scoring mode, specialist-round inclusion, and optional room-level question timer override.
+3. Host chooses the number of unused questions, number of rounds, each round type, reveal timing mode, question-flow automation mode, scoring mode, specialist-round inclusion, and optional room-level question timer override.
 4. Client cryptographically shuffles eligible unused questions without replacement.
 5. Client generates a random room code.
 6. Client creates `sessions/{roomCode}` only if it does not already exist, storing the selected IDs in `meta.questionOrder`.
@@ -308,7 +310,7 @@ Because only approved hosts can create sessions, room-code guessing mainly expos
 
 ### Revealing and scoring
 
-1. The host chooses `revealMode` when creating the room: after each question, after each host-sized round, or at the end of the game.
+1. The host chooses `revealMode` when creating the room: after each question, after each configured round, or at the end of the game.
 2. In deferred modes, the host advances directly through questions until the selected boundary, then steps through the withheld answers one at a time.
 3. `meta/nextRevealIndex` tracks the first unrevealed question; `meta/revealIndex` and `meta/revealThrough` track the active review batch.
 4. For each revealed question, the host recalculates cumulative scores from all answers and stored per-question timing through that question, then writes absolute score totals, making refresh/retry scoring idempotent.
@@ -321,7 +323,7 @@ Client clocks cannot be trusted completely. For the MVP:
 
 - the host browser is authoritative for starting and ending questions, including optional automatic transitions;
 - automation runs only while a host browser has the room open;
-- `questionEndsAt` is informational and used for validation/display;
+- `questionEndsAt` is informational and used for validation/display; Lightning rounds halve the applicable question timer with a five-second minimum;
 - player devices show countdowns based on the shared end time;
 - host-side scoring uses the answer timestamps recorded by Firebase.
 
@@ -335,7 +337,7 @@ The host chooses the scoring mode per room:
 - `fixed`: a correct answer earns 500 points with no speed bonus.
 - incorrect answer or no answer: 0 points.
 
-Scores are recalculated cumulatively by the host browser from stored answers and `meta/questionTiming`, then written as absolute totals. This keeps scoring deterministic across refreshes and retries. Fully server-authoritative scoring would require Cloud Functions or another trusted backend.
+Double Points rounds multiply the fixed or speed-bonus award for winning answers by two. Scores are recalculated cumulatively by the host browser from stored answers and `meta/questionTiming`, then written as absolute totals. This keeps scoring deterministic across refreshes and retries. Fully server-authoritative scoring would require Cloud Functions or another trusted backend.
 
 ## Presence and disconnection
 

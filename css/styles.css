@@ -1393,6 +1393,45 @@ a {
   accent-color: var(--yellow);
 }
 
+.round-type-settings {
+  margin: 1rem 0 0;
+  padding: 0.8rem;
+  border: 2px solid rgba(255, 255, 255, 0.14);
+  border-radius: var(--radius-sm);
+}
+
+.round-type-settings legend {
+  padding: 0 0.35rem;
+  color: var(--ink);
+  font-size: 0.9rem;
+  font-weight: 900;
+}
+
+.round-type-list {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.round-type-row {
+  display: grid;
+  grid-template-columns: minmax(5rem, auto) 1fr;
+  align-items: center;
+  gap: 0.65rem;
+  color: var(--ink);
+  font-size: 0.88rem;
+  font-weight: 900;
+}
+
+.round-type-row select {
+  margin-top: 0;
+}
+
+.round-type-note {
+  margin: 0.7rem 0 0;
+  font-size: 0.8rem;
+  opacity: 0.82;
+}
+
 .pack-actions {
   margin-top: 0.7rem;
 }

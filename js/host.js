@@ -305,7 +305,8 @@ const automationPauseButton = document.querySelector('#automation-pause-button')
 const questionTimeLimitInput = document.querySelector('#question-time-limit-input');
 const scoringModeSelect = document.querySelector('#scoring-mode-select');
 const questionCountInput = document.querySelector('#question-count-input');
-const roundSizeInput = document.querySelector('#round-size-input');
+const roundCountInput = document.querySelector('#round-count-input');
+const roundTypeList = document.querySelector('#round-type-list');
 const questionUsageStatus = document.querySelector('#question-usage-status');
 const resetUsageButton = document.querySelector('#reset-usage-button');
 const specialistRoundCheckbox = document.querySelector('#specialist-round-checkbox');
@@ -650,12 +651,48 @@ async function initialiseHostFirebase() {
     return Number.isInteger(roundSize) && roundSize >= 1 && roundSize <= 20 ? roundSize : 0;
   }
 
+  function configuredRoundCount(meta = liveMeta) {
+    const roundCount = Number(meta?.roundCount);
+    return Number.isInteger(roundCount) && roundCount >= 1 && roundCount <= 10 ? roundCount : 0;
+  }
+
+  function roundLengthsFor(totalQuestions, roundCount) {
+    const baseLength = Math.floor(totalQuestions / roundCount);
+    const remainder = totalQuestions % roundCount;
+    return Array.from({ length: roundCount }, (_, index) => baseLength + (index < remainder ? 1 : 0));
+  }
+
   function roundForStandardIndex(standardIndex, meta = liveMeta) {
+    const roundCount = configuredRoundCount(meta);
+    if (roundCount > 0) {
+      const lengths = roundLengthsFor(standardQuestionCount(meta), roundCount);
+      let startIndex = 0;
+      for (let round = 1; round <= roundCount; round += 1) {
+        startIndex += lengths[round - 1];
+        if (standardIndex < startIndex) {
+          return round;
+        }
+      }
+      return roundCount;
+    }
+
     const roundSize = activeRoundSize(meta);
     if (roundSize > 0) {
       return Math.floor(standardIndex / roundSize) + 1;
     }
     return questionRound(selectedQuestionEntryAt(packForActiveRoom(), standardIndex, meta)?.question);
+  }
+
+  function roundTypeForRound(round, meta = liveMeta) {
+    const roundTypes = arrayLikeToArray(meta?.roundTypes) || [];
+    return normalizeRoundType(roundTypes[round - 1]);
+  }
+
+  function roundTypeForQuestionIndex(questionIndex, meta = liveMeta) {
+    if (isSpecialistQuestionIndex(questionIndex, meta)) {
+      return 'standard';
+    }
+    return roundTypeForRound(roundForStandardIndex(standardQuestionIndexFor(questionIndex, meta), meta), meta);
   }
 
   function questionModeForIndex(questionIndex, meta = liveMeta) {
@@ -698,6 +735,70 @@ async function initialiseHostFirebase() {
     };
   }
 
+  const MAX_ROUND_COUNT = 10;
+  const ROUND_TYPE_VALUES = ['standard', 'lightning', 'double-points'];
+
+  function normalizeRoundType(value) {
+    return ROUND_TYPE_VALUES.includes(value) ? value : 'standard';
+  }
+
+  function roundTypeLabel(type) {
+    if (type === 'lightning') {
+      return 'Lightning';
+    }
+    if (type === 'double-points') {
+      return 'Double Points';
+    }
+    return 'Standard';
+  }
+
+  function roundTypeSelectElements() {
+    return [...roundTypeList.querySelectorAll('.round-type-select')];
+  }
+
+  function renderRoundTypeControls() {
+    const requestedCount = Number(roundCountInput.value);
+    if (!Number.isInteger(requestedCount)) {
+      return;
+    }
+    const count = Math.max(1, Math.min(MAX_ROUND_COUNT, requestedCount));
+    const existingValues = roundTypeSelectElements().map((select) => select.value);
+    if (roundTypeSelectElements().length === count) {
+      return;
+    }
+
+    roundTypeList.innerHTML = '';
+    for (let round = 1; round <= count; round += 1) {
+      const row = document.createElement('label');
+      row.className = 'round-type-row';
+      const label = document.createElement('span');
+      label.textContent = `Round ${round}`;
+      const select = document.createElement('select');
+      select.className = 'pack-select round-type-select';
+      select.dataset.round = String(round);
+      [
+        ['standard', 'Standard'],
+        ['lightning', 'Lightning — half time'],
+        ['double-points', 'Double Points'],
+      ].forEach(([value, text]) => {
+        const option = document.createElement('option');
+        option.value = value;
+        option.textContent = text;
+        select.append(option);
+      });
+      select.value = normalizeRoundType(existingValues[round - 1]);
+      select.addEventListener('input', updateCreateRoomButton);
+      row.append(label, select);
+      roundTypeList.append(row);
+    }
+  }
+
+  function configuredRoundTypes(roundCount) {
+    return roundTypeSelectElements()
+      .slice(0, roundCount)
+      .map((select) => normalizeRoundType(select.value));
+  }
+
   function questionSelectionConfig() {
     if (!selectedPack) {
       return { error: 'Select a question pack.' };
@@ -716,12 +817,18 @@ async function initialiseHostFirebase() {
       return { error: `Choose 1 to ${stats.unused} unused questions.`, stats };
     }
 
-    const roundSize = Number(roundSizeInput.value);
-    if (!Number.isInteger(roundSize) || roundSize < 1 || roundSize > 20) {
-      return { error: 'Choose a round size from 1 to 20 questions.', stats };
+    const roundCount = Number(roundCountInput.value);
+    const maxRoundCount = Math.min(MAX_ROUND_COUNT, questionCount);
+    if (!Number.isInteger(roundCount) || roundCount < 1 || roundCount > maxRoundCount) {
+      return { error: `Choose 1 to ${maxRoundCount} rounds for this game.`, stats };
     }
 
-    return { questionCount, roundSize, stats, error: '' };
+    const roundTypes = configuredRoundTypes(roundCount);
+    if (roundTypes.length !== roundCount) {
+      return { error: 'Round types are still loading.', stats };
+    }
+
+    return { questionCount, roundCount, roundTypes, stats, error: '' };
   }
 
   function renderPackUsageStatus() {
@@ -750,7 +857,10 @@ async function initialiseHostFirebase() {
     questionTimeLimitInput.disabled = Boolean(activeRoomCode);
     scoringModeSelect.disabled = Boolean(activeRoomCode);
     questionCountInput.disabled = Boolean(activeRoomCode);
-    roundSizeInput.disabled = Boolean(activeRoomCode);
+    roundCountInput.disabled = Boolean(activeRoomCode);
+    roundTypeSelectElements().forEach((select) => {
+      select.disabled = Boolean(activeRoomCode);
+    });
     specialistRoundCheckbox.disabled = Boolean(activeRoomCode) || !packHasSpecialistRound(selectedPack);
     resetUsageButton.disabled = Boolean(activeRoomCode) || !selectedPack || usageLoadedForPack !== selectedPackId || usageStatsForSelectedPack().used === 0;
     renderPackUsageStatus();
@@ -810,6 +920,7 @@ async function initialiseHostFirebase() {
     packStatus.textContent = specialistCount > 0
       ? `Selected “${selectedPack.title}” — ${selectedPack.questions.length} standard questions plus a ${specialistCount}-step specialist round. Correct answers remain host-only.`
       : `Selected “${selectedPack.title}” — ${selectedPack.questions.length} questions. Correct answers remain host-only.`;
+    questionCountInput.max = String(Math.min(200, selectedPack.questions.length));
     questionCountInput.value = String(Math.min(6, selectedPack.questions.length));
     void loadSelectedPackUsage();
   }
@@ -818,7 +929,7 @@ async function initialiseHostFirebase() {
     if (!activeHostUser || !selectedPackId || activeRoomCode) {
       return;
     }
-    if (!window.confirm(`Reset usage history for “${selectedPack.title}”? All questions in this pack will become available again.`)) {
+    if (!window.confirm(`Make all questions in “${selectedPack.title}” available again?\n\nQuiz-Time will forget which questions you have already used from this pack, so players may see questions repeated in future games.`)) {
       return;
     }
 
@@ -1024,11 +1135,14 @@ async function initialiseHostFirebase() {
     return { seconds, error: '' };
   }
 
-  function questionTimeLimitFor(publicQuestion) {
+  function questionTimeLimitFor(publicQuestion, questionIndex = currentQuestionIndex()) {
     const override = liveMeta?.questionTimeLimitSeconds;
-    return Number.isInteger(override) && override >= 5 && override <= 120
+    const baseSeconds = Number.isInteger(override) && override >= 5 && override <= 120
       ? override
       : publicQuestion.timeLimitSeconds;
+    return roundTypeForQuestionIndex(questionIndex) === 'lightning'
+      ? Math.max(5, Math.floor(baseSeconds / 2))
+      : baseSeconds;
   }
 
   function activeScoringMode(meta = liveMeta) {
@@ -1054,6 +1168,12 @@ async function initialiseHostFirebase() {
     }
 
     const standardIndex = standardQuestionIndexFor(questionIndex);
+    const roundCount = configuredRoundCount();
+    if (roundCount > 0) {
+      return standardIndex >= standardQuestionCount() - 1
+        || roundForStandardIndex(standardIndex) !== roundForStandardIndex(standardIndex + 1);
+    }
+
     const roundSize = activeRoundSize();
     if (roundSize > 0) {
       return standardIndex >= standardQuestionCount() - 1 || (standardIndex + 1) % roundSize === 0;
@@ -1556,9 +1676,11 @@ async function initialiseHostFirebase() {
       const round = Number.isInteger(livePublicQuestion?.round)
         ? livePublicQuestion.round
         : roundForStandardIndex(standardIndex);
+      const roundType = roundTypeForQuestionIndex(questionIndex);
+      const roundTypeCopy = roundType === 'standard' ? '' : ` · ${roundTypeLabel(roundType)}`;
       questionProgressLabel.textContent = totalQuestions > 0
-        ? `Round ${round} · Question ${questionIndex + 1} of ${totalQuestions}`
-        : `Round ${round} · Question ${questionIndex + 1}`;
+        ? `Round ${round}${roundTypeCopy} · Question ${questionIndex + 1} of ${totalQuestions}`
+        : `Round ${round}${roundTypeCopy} · Question ${questionIndex + 1}`;
       hostQuestionText.textContent = livePublicQuestion?.text || 'Waiting for the question to load…';
       renderImageFrame(hostQuestionImageFrame, hostQuestionImage, hostQuestionImageCredit, livePublicQuestion?.image);
       const numericQuestion = isClosestNumberQuestion(livePublicQuestion);
@@ -1830,7 +1952,8 @@ async function initialiseHostFirebase() {
     if (!answerIsWinning(uid, player, answer, question, questionAnswers, players, questionIndex, meta)) {
       return 0;
     }
-    return pointsForWinningAnswer(answer, timing, scoringMode);
+    const points = pointsForWinningAnswer(answer, timing, scoringMode);
+    return roundTypeForQuestionIndex(questionIndex, meta) === 'double-points' ? points * 2 : points;
   }
 
   function scoreUpdatesThrough(pack, players, answers, throughIndex, questionTiming = {}, scoringMode = 'fixed', meta = liveMeta) {
@@ -2041,7 +2164,7 @@ async function initialiseHostFirebase() {
     }
 
     const now = serverNow();
-    const effectiveTimeLimitSeconds = questionTimeLimitFor(publicQuestion);
+    const effectiveTimeLimitSeconds = questionTimeLimitFor(publicQuestion, questionIndex);
     const questionEndsAt = now + (effectiveTimeLimitSeconds * 1000);
     const updates = {
       [`sessions/${activeRoomCode}/publicQuestion`]: specialistQuestion
@@ -2381,9 +2504,16 @@ async function initialiseHostFirebase() {
         if (Number.isInteger(liveMeta.questionCount)) {
           questionCountInput.value = String(liveMeta.questionCount);
         }
-        if (Number.isInteger(liveMeta.roundSize)) {
-          roundSizeInput.value = String(liveMeta.roundSize);
+        if (Number.isInteger(liveMeta.roundCount)) {
+          roundCountInput.value = String(liveMeta.roundCount);
+        } else if (Number.isInteger(liveMeta.roundSize) && Number.isInteger(liveMeta.questionCount)) {
+          roundCountInput.value = String(Math.ceil(liveMeta.questionCount / liveMeta.roundSize));
         }
+        renderRoundTypeControls();
+        const storedRoundTypes = arrayLikeToArray(liveMeta.roundTypes) || [];
+        roundTypeSelectElements().forEach((select, index) => {
+          select.value = normalizeRoundType(storedRoundTypes[index]);
+        });
         specialistRoundCheckbox.checked = liveMeta.specialistEnabled === true;
         renderLiveStage();
       },
@@ -2620,7 +2750,8 @@ async function initialiseHostFirebase() {
               scoringMode: scoringModeSelect.value,
               questionOrder,
               questionCount: questionOrder.length,
-              roundSize: selection.roundSize,
+              roundCount: selection.roundCount,
+              roundTypes: selection.roundTypes,
               specialistEnabled: includeSpecialistRound,
               specialistQuestionCount: includeSpecialistRound ? specialistQuestionCount(selectedPack) : 0,
               ...(timerConfig.seconds === null ? {} : { questionTimeLimitSeconds: timerConfig.seconds }),
@@ -2702,7 +2833,11 @@ async function initialiseHostFirebase() {
     void importSamplePack();
   });
   questionCountInput.addEventListener('input', updateCreateRoomButton);
-  roundSizeInput.addEventListener('input', updateCreateRoomButton);
+  renderRoundTypeControls();
+  roundCountInput.addEventListener('input', () => {
+    renderRoundTypeControls();
+    updateCreateRoomButton();
+  });
   resetUsageButton.addEventListener('click', () => {
     void resetSelectedPackUsage();
   });
