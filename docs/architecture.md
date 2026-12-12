@@ -99,6 +99,7 @@ questionPacks/
     version: number, optional
     questions/
       QUESTION_INDEX/
+        id: string, recommended
         text: string
         options/
           0: string
@@ -108,6 +109,14 @@ questionPacks/
         correctIndex: number
         timeLimitSeconds: number
         explanation: string, optional
+
+hostPackUsage/
+  HOST_FIREBASE_UID/
+    PACK_ID/
+      QUESTION_ID/
+        firstShownAt: timestamp
+        lastShownAt: timestamp
+        roomCode: string
 
 sessions/
   ROOM_CODE/
@@ -124,6 +133,10 @@ sessions/
       automationPaused: boolean
       questionTimeLimitSeconds: number, optional
       scoringMode: speed | fixed
+      questionOrder/
+        SELECTED_INDEX: QUESTION_ID
+      questionCount: number
+      roundSize: number
       specialistEnabled: boolean
       specialistQuestionCount: number
       questionTiming/
@@ -209,7 +222,7 @@ sessions/
         lastResponseMs: number, optional
 ```
 
-Correct answers remain in `questionPacks`, which is readable only by approved host identities. The detailed validation contract is documented in `docs/question-pack-schema.md` and implemented by `js/question-pack.js`. The host copies only the question text, options, and round number into `publicQuestion`. When a question or batch of questions closes, the host writes the reviewed question's `correctIndex`, text, options, and explanation into `reveal`.
+Correct answers remain in `questionPacks`, which is readable only by approved host identities. The detailed validation contract is documented in `docs/question-pack-schema.md` and implemented by `js/question-pack.js`. At room creation the host browser shuffles unused standard questions without replacement and stores their stable IDs in `meta.questionOrder`; the selected order is split dynamically using `meta.roundSize`. The host copies only the selected question's text, options, dynamic round number, and time limit into `publicQuestion`. When a question or batch of questions closes, the host writes the reviewed question's `correctIndex`, text, options, and explanation into `reveal`. Host-level usage memory is written to `hostPackUsage` only when a question is publicly shown, never when a lobby is merely created.
 
 ## Room codes
 
@@ -224,10 +237,12 @@ Because only approved hosts can create sessions, room-code guessing mainly expos
 ### Creating a session
 
 1. Host signs in with email/password or Google.
-2. Host selects a question pack, reveal timing mode, question-flow automation mode, scoring mode, specialist-round inclusion, and optional room-level question timer override.
-3. Client generates a random room code.
-4. Client creates `sessions/{roomCode}` only if it does not already exist.
-5. Security rules verify that the authenticated user is in `config/hostUids`.
+2. Host selects a question pack and sees total/used/unused question counts from host-level usage memory.
+3. Host chooses the number of unused questions, round size, reveal timing mode, question-flow automation mode, scoring mode, specialist-round inclusion, and optional room-level question timer override.
+4. Client cryptographically shuffles eligible unused questions without replacement.
+5. Client generates a random room code.
+6. Client creates `sessions/{roomCode}` only if it does not already exist, storing the selected IDs in `meta.questionOrder`.
+7. Security rules verify that the authenticated user is in `config/hostUids`.
 
 ### Joining a session
 
@@ -248,7 +263,7 @@ Because only approved hosts can create sessions, room-code guessing mainly expos
 1. If the selected pack contains `specialistRound` and the host enables it, starting the game first moves the session into `specialist-select` and publishes only subject IDs/titles in `specialistSubjects`.
 2. Each player chooses one subject on their phone. Duplicate subject choices are allowed, so no reservation transaction is needed.
 3. The player client writes `players/{uid}/specialistSubject`; rules validate that it names a published subject while still preventing writes to other players' entries.
-4. The specialist round runs before the standard linear questions. `questionIndex` is global across the whole session: indexes `0` through `specialistQuestionCount - 1` are synchronized specialist steps, and standard question `N` uses index `specialistQuestionCount + N`.
+4. The specialist round runs before the standard selected questions. `questionIndex` is global across the whole session: indexes `0` through `specialistQuestionCount - 1` are synchronized specialist steps, and selected standard question `N` uses index `specialistQuestionCount + N`.
 5. For each synchronized step, the host copies only the public text/options for every subject into `specialistPublicQuestions/{subjectId}` and advances the shared `questionIndex`.
 6. Player clients read their own subject choice and subscribe to the matching public question. Correct answers remain in the host-only pack.
 7. Answers still use `answers/{questionIndex}/{uid}` because all players answer one concurrent question per synchronized step.
@@ -264,7 +279,7 @@ Because only approved hosts can create sessions, room-code guessing mainly expos
 
 ### Revealing and scoring
 
-1. The host chooses `revealMode` when creating the room: after each question, after each pack-defined round, or at the end of the game.
+1. The host chooses `revealMode` when creating the room: after each question, after each host-sized round, or at the end of the game.
 2. In deferred modes, the host advances directly through questions until the selected boundary, then steps through the withheld answers one at a time.
 3. `meta/nextRevealIndex` tracks the first unrevealed question; `meta/revealIndex` and `meta/revealThrough` track the active review batch.
 4. For each revealed question, the host recalculates cumulative scores from all answers and stored per-question timing through that question, then writes absolute score totals, making refresh/retry scoring idempotent.
