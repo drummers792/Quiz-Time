@@ -134,6 +134,8 @@ Recommended MVP decisions:
 - Subscribe player clients to current public state.
 - Display countdown on host and player devices.
 - Handle host advancing early when all players have answered.
+- Offer host-selectable manual, auto-question, and fully automatic flow modes with pause/resume.
+- Offer an optional room-level question timer override while retaining pack-defined per-question timing as the default.
 
 ### Acceptance criteria
 
@@ -141,6 +143,8 @@ Recommended MVP decisions:
 - Correct answer is not visible to player clients.
 - Countdowns are broadly synchronized.
 - Refreshing a client restores the current game state.
+- Automatic modes advance only after the shared question timer expires, preserve host-controlled reveal boundaries where selected, and can be paused without ending the room.
+- A room timer override applies consistently to every question; leaving it blank uses each question's pack timing.
 
 ## Milestone 6 — answer submission
 
@@ -148,16 +152,16 @@ Recommended MVP decisions:
 
 - Implement large mobile answer buttons.
 - Write answers to `answers/{questionIndex}/{uid}`.
-- Disable controls after submission.
-- Show submission confirmation.
+- Keep controls open after submission so the player can change their answer before the timer expires.
+- Show the currently recorded answer clearly.
 - Track submitted count on host screen.
-- Reject malformed, duplicate, late, or non-player submissions through rules.
+- Reject malformed, late, cross-question, or non-player submissions through rules.
 
 ### Acceptance criteria
 
 - Player cannot submit as someone else.
-- Player cannot submit twice.
-- Player cannot submit in `lobby`, `reveal`, or `finished` states.
+- Player can overwrite only their own answer while the current question remains open.
+- Player cannot submit in `lobby`, `reveal`, or `finished` states, after the timer, or for another question index.
 - Host answer count updates in realtime.
 
 ## Milestone 7 — reveal and scoring
@@ -165,12 +169,14 @@ Recommended MVP decisions:
 ### Tasks
 
 - Implement host question close/reveal action.
-- Read correct answer from host-only question pack.
-- Calculate scores in host client.
+- Let the host choose reveal timing per room: after each question, after each pack-defined round, or at the end of the game.
+- Read correct answers from the host-only question pack.
+- Calculate scores in host client using idempotent cumulative recomputation.
+- Offer fixed scoring or speed-bonus scoring per room, with overwrite timestamps protected against backwards manipulation.
 - Write score updates and reveal data.
-- Show correct answer on TV and phones.
+- Step through deferred answers in order on TV and phones, including the original question text.
 - Show per-player points gained.
-- Show leaderboard after each question.
+- Show leaderboards after reveals and at the end.
 
 ### Acceptance criteria
 
@@ -211,13 +217,14 @@ Recommended MVP decisions:
 - Display winner/podium and complete leaderboard.
 - Provide host option to end session.
 - Provide host option to start another room.
-- Decide whether completed session data is retained or deleted.
+- Retain completed session data by default, with an explicit host-confirmed option to delete room data.
 
 ### Acceptance criteria
 
 - Final standings are stable and readable.
 - Players can no longer submit answers.
 - Host can cleanly finish the session.
+- Host can delete only their own room data after confirmation; players see a friendly cleared-room state and keep their nickname for the next room.
 
 ## Milestone 9 — rules hardening and emulator tests
 

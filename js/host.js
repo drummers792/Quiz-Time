@@ -1,4 +1,13 @@
-import { validateQuestionPack } from './question-pack.js';
+import {
+  publicQuestionFor,
+  specialistQuestionCount,
+  specialistSubjectEntries,
+  validateQuestionPack,
+} from './question-pack.js';
+import { createQuizAudio } from './quiz-audio.js';
+
+const AUTOMATION_QUESTION_GAP_MS = 2000;
+const AUTOMATION_REVIEW_PAUSE_MS = 4000;
 
 const panels = document.querySelectorAll('[data-state-panel]');
 const buttons = document.querySelectorAll('[data-state-button]');
@@ -40,6 +49,29 @@ const moments = {
       'A precision strike from the big brain department.',
     ],
   },
+  mixed: {
+    pose: 'correct',
+    quips: [
+      'Some of you nailed it. Others provided valuable entertainment.',
+      'A mixed result: brilliance in places, interpretive guessing elsewhere.',
+      'Points for some, character development for others.',
+    ],
+  },
+  suspense: {
+    pose: 'listen',
+    quips: [
+      'The answer matrix is thinking. Please enjoy this tension responsibly.',
+      'Moment of truth. Drumroll optional, dignity even more so.',
+      'Buzz is checking the official answer. No appeals before biscuits.',
+    ],
+  },
+  empty: {
+    pose: 'listen',
+    quips: [
+      'Nobody answered. A bold collective experiment in silence.',
+      'No answers received. My circuits respect the minimalism.',
+    ],
+  },
   wrong: {
     pose: 'wrong',
     quips: [
@@ -63,8 +95,30 @@ Object.values(moments).forEach(({ pose }) => {
   image.src = `assets/host/buzz-${pose}.webp`;
 });
 
+const hostAudio = createQuizAudio({ musicVolume: 0.16, effectVolume: 0.75, voiceVolume: 0.95 });
+const BUZZ_INTRODUCTIONS = {
+  lobby: {
+    audio: 'assets/audio/buzz-lobby-intro.mp3',
+    text: 'Welcome to Quiz-Time! I’m Buzz, your fully charged quiz host. Players, grab your phones, scan the code, and get those answering fingers warmed up!',
+  },
+  specialistChoice: {
+    audio: 'assets/audio/buzz-specialist-choice.mp3',
+    text: 'The quiz is about to begin! First, choose your specialist subject. Pick a topic you can defend with honour, speed, and only moderate panic.',
+  },
+  specialistStart: {
+    audio: 'assets/audio/buzz-specialist-start.mp3',
+    text: 'Subjects are locked in! The specialist round starts now. Time to prove your niche knowledge is finally useful!',
+  },
+  standardStart: {
+    audio: 'assets/audio/buzz-standard-start.mp3',
+    text: 'The quiz is about to begin! Eyes down, fingers ready, and remember: confident guessing is still technically a strategy.',
+  },
+};
+let hostHasActiveRoom = () => false;
 let hostTimers = [];
+let buzzAnnouncementUntil = 0;
 let activeMoment = 'idle';
+let revealOutcomeProvider = () => 'suspense';
 const quipPositions = {};
 
 function clearHostTimers() {
@@ -92,6 +146,28 @@ function setQuip(text) {
   speech.classList.remove('quip-change');
   void speech.offsetWidth;
   speech.classList.add('quip-change');
+}
+
+async function announceBuzz(text, audioPath = '') {
+  const holdMs = Math.min(11000, 2600 + text.length * 52);
+  buzzAnnouncementUntil = Date.now() + holdMs;
+  clearHostTimers();
+  addHostTimer(() => scheduleHost(displayedStageState || 'lobby'), holdMs);
+  setQuip(text);
+
+  let speaking = false;
+  if (audioPath) {
+    speaking = await hostAudio.playVoiceClip(audioPath);
+  }
+  if (!speaking) {
+    speaking = hostAudio.speak(text, { rate: 0.98, pitch: 0.92 });
+  }
+  return speaking;
+}
+
+function announceLobbyIntroduction() {
+  hostAudio.play('start');
+  void announceBuzz(BUZZ_INTRODUCTIONS.lobby.text, BUZZ_INTRODUCTIONS.lobby.audio);
 }
 
 function nextQuipIndex(moment) {
@@ -136,13 +212,13 @@ function scheduleQuestion() {
 }
 
 function scheduleReveal() {
-  let celebrating = true;
-  setMoment('correct', 0);
+  const showOutcome = () => {
+    const outcome = revealOutcomeProvider();
+    setMoment(outcome, randomQuipIndex(outcome));
+  };
+  showOutcome();
 
-  addHostTimer(() => {
-    celebrating = !celebrating;
-    setMoment(celebrating ? 'correct' : 'wrong', randomQuipIndex(celebrating ? 'correct' : 'wrong'));
-  }, 4300, true);
+  addHostTimer(showOutcome, 4300, true);
 }
 
 function scheduleFinished() {
@@ -153,6 +229,17 @@ function scheduleFinished() {
 }
 
 function scheduleHost(state) {
+  if (Date.now() < buzzAnnouncementUntil) {
+    const moment = state === 'question' ? 'question' : state === 'reveal' ? 'correct' : state === 'finished' ? 'finale' : 'idle';
+    const config = moments[moment];
+    activeMoment = moment;
+    presenter.dataset.pose = config.pose;
+    poseImage.src = `assets/host/buzz-${config.pose}.webp`;
+    poseImage.alt = `Buzz, the robot quiz host — ${config.pose} pose`;
+    restartTransition();
+    return;
+  }
+
   clearHostTimers();
 
   if (state === 'question') {
@@ -166,6 +253,8 @@ function scheduleHost(state) {
   }
 }
 
+let displayedStageState = '';
+
 function showState(state) {
   panels.forEach((panel) => {
     panel.hidden = panel.dataset.statePanel !== state;
@@ -175,7 +264,10 @@ function showState(state) {
     button.setAttribute('aria-pressed', String(button.dataset.stateButton === state));
   });
 
-  scheduleHost(state);
+  if (displayedStageState !== state) {
+    displayedStageState = state;
+    scheduleHost(state);
+  }
 }
 
 buttons.forEach((button) => {
@@ -201,6 +293,12 @@ const refreshPacksButton = document.querySelector('#refresh-packs-button');
 const packStatus = document.querySelector('#pack-status');
 const packError = document.querySelector('#pack-error');
 const createRoomButton = document.querySelector('#create-room-button');
+const revealModeSelect = document.querySelector('#reveal-mode-select');
+const automationModeSelect = document.querySelector('#automation-mode-select');
+const automationPauseButton = document.querySelector('#automation-pause-button');
+const questionTimeLimitInput = document.querySelector('#question-time-limit-input');
+const scoringModeSelect = document.querySelector('#scoring-mode-select');
+const specialistRoundCheckbox = document.querySelector('#specialist-round-checkbox');
 const roomStatus = document.querySelector('#room-status');
 const roomError = document.querySelector('#room-error');
 const lobbyRoomCode = document.querySelector('#lobby-room-code');
@@ -208,6 +306,100 @@ const joinUrlElement = document.querySelector('#join-url');
 const qrImage = document.querySelector('#qr-image');
 const qrPlaceholderText = document.querySelector('#qr-placeholder-text');
 const playerRoster = document.querySelector('#player-roster');
+const previewStatesCard = document.querySelector('#preview-states-card');
+const questionProgressLabel = document.querySelector('#question-progress-label');
+const hostTimer = document.querySelector('#host-timer');
+const hostQuestionText = document.querySelector('#host-question-text');
+const hostOptionLabels = document.querySelectorAll('[data-host-option]');
+const hostAnswerCount = document.querySelector('#host-answer-count');
+const hostAnswerProgress = document.querySelector('#host-answer-progress');
+const startGameButton = document.querySelector('#start-game-button');
+const nextQuestionButton = document.querySelector('#next-question-button');
+const revealAnswerButton = document.querySelector('#reveal-answer-button');
+const endSessionButton = document.querySelector('#end-session-button');
+const deleteSessionButton = document.querySelector('#delete-session-button');
+const revealProgressLabel = document.querySelector('#reveal-progress-label');
+const specialistSelectBoard = document.querySelector('#specialist-select-board');
+const specialistQuestionBoard = document.querySelector('#specialist-question-board');
+const specialistRevealBoard = document.querySelector('#specialist-reveal-board');
+const answerGrid = document.querySelector('.answer-grid');
+const revealAnswerBox = document.querySelector('.reveal-answer');
+const revealQuestionText = document.querySelector('#reveal-question-text');
+const revealCorrectAnswer = document.querySelector('#reveal-correct-answer');
+const revealExplanation = document.querySelector('#reveal-explanation');
+const revealLeaderboard = document.querySelector('#reveal-leaderboard');
+const finishedTitle = document.querySelector('#finished-title');
+const finishedCopy = document.querySelector('#finished-copy');
+const finishedLeaderboard = document.querySelector('#finished-leaderboard');
+const soundToggle = document.querySelector('#sound-toggle');
+
+function renderSoundToggle() {
+  if (!soundToggle) {
+    return;
+  }
+  if (hostAudio.isMuted()) {
+    soundToggle.textContent = 'Enable sound';
+  } else if (!hostAudio.isUnlocked()) {
+    soundToggle.textContent = 'Tap for sound';
+  } else {
+    soundToggle.textContent = 'Mute sound';
+  }
+  soundToggle.setAttribute('aria-pressed', String(!hostAudio.isMuted()));
+}
+
+async function unlockHostSound() {
+  if (hostAudio.isMuted()) {
+    renderSoundToggle();
+    return false;
+  }
+  const unlocked = await hostAudio.unlock();
+  if (unlocked && hostHasActiveRoom()) {
+    hostAudio.startMusic();
+  }
+  renderSoundToggle();
+  return unlocked;
+}
+
+if (soundToggle) {
+  soundToggle.addEventListener('click', () => {
+    if (hostAudio.isMuted()) {
+      hostAudio.setMuted(false);
+      void unlockHostSound();
+      return;
+    }
+    if (!hostAudio.isUnlocked()) {
+      void unlockHostSound();
+      return;
+    }
+    hostAudio.setMuted(true);
+    renderSoundToggle();
+  });
+}
+
+['pointerdown', 'touchend', 'click'].forEach((eventName) => {
+  document.addEventListener(eventName, (event) => {
+    if (event.target.closest('#sound-toggle')) {
+      return;
+    }
+    void unlockHostSound();
+  }, { passive: true });
+});
+
+document.querySelectorAll('[data-sound-category]').forEach((input) => {
+  input.checked = hostAudio.isCategoryEnabled(input.dataset.soundCategory);
+  input.addEventListener('change', () => {
+    hostAudio.setCategoryEnabled(input.dataset.soundCategory, input.checked);
+    if (input.dataset.soundCategory === 'music' && input.checked && hostHasActiveRoom()) {
+      void unlockHostSound().then((unlocked) => {
+        if (unlocked) {
+          hostAudio.startMusic();
+        }
+      });
+    }
+  });
+});
+
+renderSoundToggle();
 
 function setDiagnostic(element, text, tone = '') {
   if (!element) return;
@@ -326,6 +518,7 @@ async function initialiseHostFirebase() {
     signInWithEmailAndPassword,
     signInWithPopup,
     signOut,
+    update,
   } = firebase;
 
   const loadedPacks = new Map();
@@ -336,10 +529,118 @@ async function initialiseHostFirebase() {
   let selectedPack = null;
   let activeRoomCode = '';
   let unsubscribePlayers = null;
+  let unsubscribeMeta = null;
+  let unsubscribePublicQuestion = null;
+  let unsubscribeAnswers = null;
+  let unsubscribeReveal = null;
+  let unsubscribeSpecialistPublicQuestions = null;
+  let unsubscribeSpecialistReveal = null;
+  let unsubscribeScores = null;
   let roomRestoreToken = 0;
+  let liveMeta = null;
+  let livePublicQuestion = null;
+  let livePlayers = {};
+  let liveAnswers = {};
+  let liveReveal = null;
+  let liveSpecialistPublicQuestions = {};
+  let liveSpecialistReveal = {};
+  let liveScores = {};
+  let serverTimeOffset = 0;
+  let automationActionInFlight = false;
+  let automationRetryAt = 0;
+  let automationLastStepKey = '';
+  let hostSoundSignature = '';
+  let hostCountdownSoundKey = '';
+  let hostCountdownSecond = null;
+  hostHasActiveRoom = () => Boolean(activeRoomCode);
+
+  function serverNow() {
+    return Date.now() + serverTimeOffset;
+  }
+
+  function connectedPlayerCount() {
+    return Object.values(livePlayers || {}).filter((player) => player && player.connected !== false).length;
+  }
+
+  function connectedPlayerEntries() {
+    return Object.entries(livePlayers || {})
+      .filter(([, player]) => player && player.connected !== false)
+      .sort(([, a], [, b]) => (a.joinedAt || 0) - (b.joinedAt || 0));
+  }
+
+  function packForActiveRoom() {
+    if (liveMeta?.packId) {
+      return loadedPacks.get(liveMeta.packId) || null;
+    }
+    return selectedPack;
+  }
+
+  function packHasSpecialistRound(pack) {
+    return specialistQuestionCount(pack) > 0;
+  }
+
+  function roomHasSpecialistRound(meta = liveMeta) {
+    return meta?.specialistEnabled === true && packHasSpecialistRound(packForActiveRoom());
+  }
+
+  function specialistStepCount(meta = liveMeta) {
+    if (!roomHasSpecialistRound(meta)) {
+      return 0;
+    }
+    return Number.isInteger(meta?.specialistQuestionCount) && meta.specialistQuestionCount > 0
+      ? meta.specialistQuestionCount
+      : specialistQuestionCount(packForActiveRoom());
+  }
+
+  function isSpecialistQuestionIndex(questionIndex, meta = liveMeta) {
+    return questionIndex < specialistStepCount(meta);
+  }
+
+  function standardQuestionIndexFor(questionIndex, meta = liveMeta) {
+    return questionIndex - specialistStepCount(meta);
+  }
+
+  function totalQuestionCount(meta = liveMeta) {
+    return (packForActiveRoom()?.questions?.length || 0) + specialistStepCount(meta);
+  }
+
+  function questionModeForIndex(questionIndex, meta = liveMeta) {
+    return isSpecialistQuestionIndex(questionIndex, meta) ? 'specialist' : 'standard';
+  }
+
+  function specialistQuestionFor(pack, subjectId, stepIndex) {
+    return specialistSubjectEntries(pack)
+      .find(([id]) => id === subjectId)?.[1]?.questions?.[stepIndex] || null;
+  }
+
+  function questionForPlayerAt(pack, questionIndex, player, meta = liveMeta) {
+    if (!isSpecialistQuestionIndex(questionIndex, meta)) {
+      return pack?.questions?.[standardQuestionIndexFor(questionIndex, meta)] || null;
+    }
+    return specialistQuestionFor(pack, player?.specialistSubject, questionIndex);
+  }
+
+  function playerHasValidSpecialistSubject(player, pack = packForActiveRoom()) {
+    return specialistSubjectEntries(pack).some(([subjectId]) => subjectId === player?.specialistSubject);
+  }
+
+  function allConnectedPlayersSelected() {
+    const entries = connectedPlayerEntries();
+    return entries.length > 0 && entries.every(([, player]) => playerHasValidSpecialistSubject(player));
+  }
+
+  function specialistTitle(subjectId, pack = packForActiveRoom()) {
+    return specialistSubjectEntries(pack).find(([id]) => id === subjectId)?.[1]?.title || 'Not chosen';
+  }
 
   function updateCreateRoomButton() {
     createRoomButton.disabled = !(activeHostUser && selectedPack && !activeRoomCode);
+    revealModeSelect.disabled = Boolean(activeRoomCode);
+    automationModeSelect.disabled = Boolean(activeRoomCode);
+    questionTimeLimitInput.disabled = Boolean(activeRoomCode);
+    scoringModeSelect.disabled = Boolean(activeRoomCode);
+    specialistRoundCheckbox.disabled = Boolean(activeRoomCode) || !packHasSpecialistRound(selectedPack);
+    updateGameControls();
   }
 
   function updateSelectedPackStatus() {
@@ -350,7 +651,10 @@ async function initialiseHostFirebase() {
       updateCreateRoomButton();
       return;
     }
-    packStatus.textContent = `Selected “${selectedPack.title}” — ${selectedPack.questions.length} questions. Correct answers remain host-only.`;
+    const specialistCount = specialistQuestionCount(selectedPack);
+    packStatus.textContent = specialistCount > 0
+      ? `Selected “${selectedPack.title}” — ${selectedPack.questions.length} standard questions plus a ${specialistCount}-step specialist round. Correct answers remain host-only.`
+      : `Selected “${selectedPack.title}” — ${selectedPack.questions.length} questions. Correct answers remain host-only.`;
     updateCreateRoomButton();
   }
 
@@ -412,6 +716,9 @@ async function initialiseHostFirebase() {
           packSelect.append(option);
         });
         packSelect.disabled = false;
+        if (activeRoomCode && liveMeta?.packId && loadedPacks.has(liveMeta.packId)) {
+          packSelect.value = liveMeta.packId;
+        }
         updateSelectedPackStatus();
       }
 
@@ -421,6 +728,9 @@ async function initialiseHostFirebase() {
           .map(([key, errors]) => `${key}: ${errors[0]}`)
           .join(' ');
         showPackError(`Malformed question pack data. ${details}`);
+      }
+      if (activeRoomCode) {
+        renderLiveStage();
       }
     } catch (error) {
       if (token === packLoadToken) {
@@ -475,7 +785,6 @@ async function initialiseHostFirebase() {
     const entries = Object.entries(players || {})
       .filter(([, player]) => player && typeof player.name === 'string')
       .sort(([, a], [, b]) => (a.joinedAt || 0) - (b.joinedAt || 0));
-    const connectedCount = entries.filter(([, player]) => player.connected !== false).length;
 
     playerRoster.innerHTML = '';
     for (let index = 0; index < maxPlayers; index += 1) {
@@ -499,7 +808,945 @@ async function initialiseHostFirebase() {
       playerRoster.append(slot);
     }
 
-    roomStatus.textContent = `Room ${activeRoomCode} live — ${connectedCount}/${maxPlayers} players connected.`;
+    if ((liveMeta?.state || 'lobby') === 'specialist-select') {
+      renderSpecialistSelectionBoard();
+    } else if ((liveMeta?.state || 'lobby') === 'question' && isSpecialistQuestionIndex(currentQuestionIndex())) {
+      renderSpecialistQuestionBoard();
+    }
+    renderRoomStatus();
+    updateGameControls();
+  }
+
+  function currentQuestionIndex() {
+    return Number.isInteger(liveMeta?.questionIndex) ? liveMeta.questionIndex : 0;
+  }
+
+  function activeRevealMode() {
+    const mode = liveMeta?.revealMode || revealModeSelect.value;
+    return ['question', 'round', 'game'].includes(mode) ? mode : 'question';
+  }
+
+  function activeAutomationMode() {
+    const mode = liveMeta?.automationMode || automationModeSelect.value;
+    return ['manual', 'questions', 'full'].includes(mode) ? mode : 'manual';
+  }
+
+  function configuredQuestionTimeLimit() {
+    const rawValue = questionTimeLimitInput.value.trim();
+    if (!rawValue) {
+      return { seconds: null, error: '' };
+    }
+
+    const seconds = Number(rawValue);
+    if (!Number.isInteger(seconds) || seconds < 5 || seconds > 120) {
+      return { seconds: null, error: 'Enter a question timer from 5 to 120 seconds, or leave it blank to use pack timing.' };
+    }
+    return { seconds, error: '' };
+  }
+
+  function questionTimeLimitFor(publicQuestion) {
+    const override = liveMeta?.questionTimeLimitSeconds;
+    return Number.isInteger(override) && override >= 5 && override <= 120
+      ? override
+      : publicQuestion.timeLimitSeconds;
+  }
+
+  function activeScoringMode(meta = liveMeta) {
+    const mode = meta?.scoringMode;
+    if (['speed', 'fixed'].includes(mode)) {
+      return mode;
+    }
+    return meta ? 'fixed' : scoringModeSelect.value;
+  }
+
+  function questionRound(question) {
+    return Number.isInteger(question?.round) && question.round > 0 ? question.round : 1;
+  }
+
+  function isFinalQuestion(questionIndex) {
+    const totalQuestions = totalQuestionCount();
+    return totalQuestions > 0 && questionIndex >= totalQuestions - 1;
+  }
+
+  function isRoundBoundary(questionIndex) {
+    if (isSpecialistQuestionIndex(questionIndex)) {
+      return questionIndex === specialistStepCount() - 1;
+    }
+
+    const questions = packForActiveRoom()?.questions || [];
+    const standardIndex = standardQuestionIndexFor(questionIndex);
+    const question = questions[standardIndex];
+    const nextQuestion = questions[standardIndex + 1];
+    return !nextQuestion || questionRound(nextQuestion) !== questionRound(question);
+  }
+
+  function shouldRevealAfterQuestion(questionIndex) {
+    const mode = activeRevealMode();
+    if (mode === 'question') {
+      return true;
+    }
+    if (mode === 'round') {
+      return isRoundBoundary(questionIndex);
+    }
+    return isFinalQuestion(questionIndex);
+  }
+
+  function nextRevealIndex(meta = liveMeta) {
+    if (Number.isInteger(meta?.nextRevealIndex)) {
+      return meta.nextRevealIndex;
+    }
+    const questionIndex = Number.isInteger(meta?.questionIndex) ? meta.questionIndex : 0;
+    return activeRevealMode() === 'question' ? questionIndex : 0;
+  }
+
+  function answersForCurrentQuestion() {
+    return liveAnswers?.[currentQuestionIndex()] || {};
+  }
+
+  function currentRevealQuestionIndex() {
+    return Number.isInteger(liveReveal?.questionIndex)
+      ? liveReveal.questionIndex
+      : Number.isInteger(liveMeta?.revealIndex)
+        ? liveMeta.revealIndex
+        : currentQuestionIndex();
+  }
+
+  function correctIndexForPlayerAt(questionIndex, player) {
+    if (!isSpecialistQuestionIndex(questionIndex)) {
+      const packQuestion = packForActiveRoom()?.questions?.[standardQuestionIndexFor(questionIndex)];
+      return Number.isInteger(liveReveal?.correctIndex) && liveReveal?.questionIndex === questionIndex
+        ? liveReveal.correctIndex
+        : packQuestion?.correctIndex;
+    }
+
+    const packQuestion = questionForPlayerAt(packForActiveRoom(), questionIndex, player);
+    const subjectReveal = liveSpecialistReveal?.[player?.specialistSubject];
+    return Number.isInteger(subjectReveal?.correctIndex) && subjectReveal?.questionIndex === questionIndex
+      ? subjectReveal.correctIndex
+      : packQuestion?.correctIndex;
+  }
+
+  function calculateRevealOutcome() {
+    const questionIndex = currentRevealQuestionIndex();
+    const answers = liveAnswers?.[questionIndex] || {};
+    let submitted = 0;
+    let correct = 0;
+
+    Object.entries(answers).forEach(([uid, answer]) => {
+      if (!Number.isInteger(answer?.choice)) {
+        return;
+      }
+      submitted += 1;
+      if (answer.choice === correctIndexForPlayerAt(questionIndex, livePlayers?.[uid])) {
+        correct += 1;
+      }
+    });
+
+    if (submitted === 0) {
+      return 'empty';
+    }
+    if (correct === submitted) {
+      return 'correct';
+    }
+    if (correct > 0) {
+      return 'mixed';
+    }
+    return 'wrong';
+  }
+
+  function orderedOptionValues(options) {
+    if (Array.isArray(options)) {
+      return options;
+    }
+    if (!options || typeof options !== 'object') {
+      return [];
+    }
+    return Object.keys(options).sort((a, b) => Number(a) - Number(b)).map((key) => options[key]);
+  }
+
+  function answerProgress() {
+    const questionIndex = currentQuestionIndex();
+    const eligibleEntries = connectedPlayerEntries()
+      .filter(([, player]) => !isSpecialistQuestionIndex(questionIndex) || playerHasValidSpecialistSubject(player));
+    const expected = eligibleEntries.length;
+    const eligibleUids = new Set(eligibleEntries.map(([uid]) => uid));
+    const submitted = Object.keys(answersForCurrentQuestion()).filter((uid) => eligibleUids.has(uid)).length;
+    return { expected, submitted };
+  }
+
+  function renderAnswerProgress() {
+    const { expected, submitted } = answerProgress();
+    hostAnswerCount.textContent = `${submitted} of ${expected}`;
+    hostAnswerProgress.style.width = expected > 0 ? `${Math.min(100, (submitted / expected) * 100)}%` : '0%';
+  }
+
+  function renderSpecialistRows(target, rows) {
+    target.innerHTML = '';
+    rows.forEach(({ label, value, complete = false }) => {
+      const row = document.createElement('div');
+      row.className = 'specialist-board-row';
+      row.classList.toggle('is-complete', complete);
+      const labelElement = document.createElement('span');
+      labelElement.textContent = label;
+      const valueElement = document.createElement('strong');
+      valueElement.textContent = value;
+      row.append(labelElement, valueElement);
+      target.append(row);
+    });
+  }
+
+  function renderSpecialistSelectionBoard() {
+    renderSpecialistRows(
+      specialistSelectBoard,
+      connectedPlayerEntries().map(([, player]) => ({
+        label: player.name || 'Player',
+        value: playerHasValidSpecialistSubject(player) ? specialistTitle(player.specialistSubject) : 'Choosing…',
+        complete: playerHasValidSpecialistSubject(player),
+      })),
+    );
+  }
+
+  function renderSpecialistQuestionBoard() {
+    const answers = answersForCurrentQuestion();
+    renderSpecialistRows(
+      specialistQuestionBoard,
+      connectedPlayerEntries().map(([uid, player]) => ({
+        label: `${player.name || 'Player'} — ${specialistTitle(player.specialistSubject)}`,
+        value: answers[uid] ? 'Answered' : 'Waiting',
+        complete: Boolean(answers[uid]),
+      })),
+    );
+  }
+
+  function renderRoomStatus() {
+    if (!activeRoomCode) {
+      roomStatus.textContent = 'No live room.';
+      return;
+    }
+
+    const connectedCount = connectedPlayerCount();
+    const state = liveMeta?.state || 'lobby';
+    if (state === 'question') {
+      const { expected, submitted } = answerProgress();
+      const questionIndex = currentQuestionIndex();
+      const action = shouldRevealAfterQuestion(questionIndex) ? 'reveal early' : 'advance early';
+      roomStatus.textContent = expected > 0 && submitted >= expected
+        ? `All connected players have answered — you can ${action}.`
+        : `Question ${questionIndex + 1} live — ${submitted}/${expected} answers submitted.`;
+    } else if (state === 'specialist-select') {
+      const selected = connectedPlayerEntries().filter(([, player]) => playerHasValidSpecialistSubject(player)).length;
+      roomStatus.textContent = `Specialist selection — ${selected}/${connectedPlayerCount()} connected players ready.`;
+    } else if (state === 'reveal') {
+      roomStatus.textContent = `Room ${activeRoomCode} is revealing answers.`;
+    } else if (state === 'finished') {
+      roomStatus.textContent = `Room ${activeRoomCode} has finished.`;
+    } else {
+      roomStatus.textContent = `Room ${activeRoomCode} live — ${connectedCount}/${maxPlayers} players connected.`;
+    }
+  }
+
+  function renderHostCountdown() {
+    const endsAt = liveMeta?.questionEndsAt;
+    if (!activeRoomCode || liveMeta?.state !== 'question' || !Number.isFinite(endsAt)) {
+      hostTimer.textContent = '—';
+      hostTimer.classList.remove('is-low');
+      hostTimer.setAttribute('aria-label', 'No active question timer');
+      hostCountdownSoundKey = '';
+      hostCountdownSecond = null;
+      return;
+    }
+
+    const countdownKey = `${activeRoomCode}:${currentQuestionIndex()}`;
+    if (hostCountdownSoundKey !== countdownKey) {
+      hostCountdownSoundKey = countdownKey;
+      hostCountdownSecond = null;
+    }
+    const remaining = Math.max(0, Math.ceil((endsAt - serverNow()) / 1000));
+    hostTimer.textContent = String(remaining);
+    hostTimer.classList.toggle('is-low', remaining <= 5);
+    hostTimer.setAttribute('aria-label', `${remaining} seconds remaining`);
+    if (hostCountdownSecond !== remaining) {
+      if (remaining > 0 && remaining <= 5) {
+        hostAudio.play('tick');
+      } else if (remaining === 0 && hostCountdownSecond !== null) {
+        hostAudio.play('timeup');
+      }
+      hostCountdownSecond = remaining;
+    }
+  }
+
+  function renderHostQuestion() {
+    const pack = packForActiveRoom();
+    const totalQuestions = totalQuestionCount();
+    const questionIndex = currentQuestionIndex();
+    const specialistQuestion = isSpecialistQuestionIndex(questionIndex);
+
+    if (specialistQuestion) {
+      questionProgressLabel.textContent = `Specialist round · Question ${questionIndex + 1} of ${specialistStepCount()}`;
+      hostQuestionText.textContent = 'Players are answering their chosen specialist subjects.';
+      answerGrid.hidden = true;
+      specialistQuestionBoard.hidden = false;
+      hostOptionLabels.forEach((label) => {
+        label.textContent = '—';
+      });
+      renderSpecialistQuestionBoard();
+    } else {
+      const standardIndex = standardQuestionIndexFor(questionIndex);
+      const options = orderedOptionValues(livePublicQuestion?.options);
+      const round = Number.isInteger(livePublicQuestion?.round)
+        ? livePublicQuestion.round
+        : questionRound(pack?.questions?.[standardIndex]);
+      questionProgressLabel.textContent = totalQuestions > 0
+        ? `Round ${round} · Question ${questionIndex + 1} of ${totalQuestions}`
+        : `Round ${round} · Question ${questionIndex + 1}`;
+      hostQuestionText.textContent = livePublicQuestion?.text || 'Waiting for the question to load…';
+      answerGrid.hidden = false;
+      specialistQuestionBoard.hidden = true;
+      hostOptionLabels.forEach((label) => {
+        const optionIndex = Number(label.dataset.hostOption);
+        label.textContent = options[optionIndex] || '—';
+      });
+    }
+
+    renderAnswerProgress();
+    renderHostCountdown();
+  }
+
+  function answerLetter(index) {
+    return String.fromCharCode(65 + index);
+  }
+
+  function scoreEntries() {
+    return Object.entries(livePlayers || {})
+      .filter(([, player]) => player && typeof player.name === 'string')
+      .map(([uid, player]) => ({
+        uid,
+        name: player.name,
+        joinedAt: player.joinedAt || 0,
+        total: Number(liveScores?.[uid]?.total) || 0,
+      }))
+      .sort((a, b) => (b.total - a.total) || (a.joinedAt - b.joinedAt));
+  }
+
+  function renderLeaderboard(target) {
+    target.innerHTML = '';
+    scoreEntries().forEach((entry, index) => {
+      const row = document.createElement('li');
+      const rank = document.createElement('span');
+      rank.className = 'rank';
+      rank.textContent = String(index + 1);
+      const name = document.createElement('span');
+      name.textContent = entry.name;
+      const score = document.createElement('span');
+      score.className = 'score';
+      score.textContent = entry.total.toLocaleString();
+      row.append(rank, name, score);
+      target.append(row);
+    });
+  }
+
+  function renderHostReveal() {
+    const questionIndex = Number.isInteger(liveReveal?.questionIndex)
+      ? liveReveal.questionIndex
+      : Number.isInteger(liveMeta?.revealIndex)
+        ? liveMeta.revealIndex
+        : currentQuestionIndex();
+
+    if (isSpecialistQuestionIndex(questionIndex)) {
+      const rows = specialistSubjectEntries(packForActiveRoom()).map(([subjectId, subject]) => {
+        const subjectReveal = liveSpecialistReveal?.[subjectId];
+        const correctIndex = Number.isInteger(subjectReveal?.correctIndex) ? subjectReveal.correctIndex : null;
+        const options = orderedOptionValues(subjectReveal?.options);
+        return {
+          label: subject.title,
+          value: Number.isInteger(correctIndex)
+            ? `${answerLetter(correctIndex)} — ${options[correctIndex] || 'Correct answer'}`
+            : 'Revealing…',
+          complete: Number.isInteger(correctIndex),
+        };
+      });
+      revealProgressLabel.textContent = `Specialist answer reveal — question ${questionIndex + 1}`;
+      revealQuestionText.textContent = 'Players answered different questions from their chosen subjects.';
+      revealAnswerBox.hidden = true;
+      specialistRevealBoard.hidden = false;
+      revealExplanation.textContent = 'Correct answers for each specialist subject are shown below.';
+      renderSpecialistRows(specialistRevealBoard, rows);
+      renderLeaderboard(revealLeaderboard);
+      return;
+    }
+
+    const standardIndex = standardQuestionIndexFor(questionIndex);
+    const packQuestion = packForActiveRoom()?.questions?.[standardIndex];
+    const correctIndex = Number.isInteger(liveReveal?.correctIndex)
+      ? liveReveal.correctIndex
+      : packQuestion?.correctIndex;
+    const options = orderedOptionValues(liveReveal?.options || packQuestion?.options);
+
+    revealProgressLabel.textContent = `Answer reveal — question ${questionIndex + 1}`;
+    revealQuestionText.textContent = liveReveal?.text || packQuestion?.text || 'Question text unavailable';
+    revealAnswerBox.hidden = false;
+    specialistRevealBoard.hidden = true;
+    if (Number.isInteger(correctIndex)) {
+      revealCorrectAnswer.textContent = `${answerLetter(correctIndex)} — ${options[correctIndex] || 'Correct answer'}`;
+    } else {
+      revealCorrectAnswer.textContent = 'Correct answer unavailable';
+    }
+    revealExplanation.textContent = liveReveal?.explanation || packQuestion?.explanation || 'No explanation is available for this question.';
+    renderLeaderboard(revealLeaderboard);
+  }
+
+  function renderHostFinished() {
+    const entries = scoreEntries();
+    const topScore = entries[0]?.total || 0;
+    const winners = entries.filter((entry) => entry.total === topScore);
+    if (entries.length === 0) {
+      finishedTitle.textContent = 'Quiz-Time finished.';
+      finishedCopy.textContent = 'No players joined this room.';
+    } else if (winners.length > 1) {
+      finishedTitle.textContent = 'It is a tie at the top.';
+      finishedCopy.textContent = `${winners.map((entry) => entry.name).join(' and ')} finished level on ${topScore.toLocaleString()} points.`;
+    } else {
+      finishedTitle.textContent = `${winners[0].name} wins Quiz-Time.`;
+      finishedCopy.textContent = `${winners[0].name} finished with ${topScore.toLocaleString()} points.`;
+    }
+    renderLeaderboard(finishedLeaderboard);
+  }
+
+  function renderLiveStage() {
+    if (!activeRoomCode || !liveMeta) {
+      renderRoomStatus();
+      updateGameControls();
+      return;
+    }
+
+    const state = liveMeta.state || 'lobby';
+    const soundSignature = [
+      activeRoomCode,
+      state,
+      liveMeta.questionIndex ?? 0,
+      liveMeta.revealIndex ?? '',
+      liveMeta.questionMode || '',
+    ].join(':');
+    if (hostSoundSignature !== soundSignature) {
+      hostSoundSignature = soundSignature;
+      hostAudio.startMusic();
+      if (state === 'question') {
+        hostAudio.play('question');
+      } else if (state === 'reveal') {
+        hostAudio.play('reveal');
+      } else if (state === 'finished') {
+        hostAudio.play('finish');
+      }
+    }
+    if (state === 'question') {
+      showState('question');
+      renderHostQuestion();
+    } else if (state === 'specialist-select') {
+      showState('specialist-select');
+      renderSpecialistSelectionBoard();
+    } else if (state === 'reveal') {
+      showState('reveal');
+      renderHostReveal();
+    } else if (state === 'finished') {
+      showState('finished');
+      renderHostFinished();
+    } else {
+      showState('lobby');
+    }
+
+    renderRoomStatus();
+    updateGameControls();
+  }
+
+  function updateGameControls() {
+    const state = liveMeta?.state || 'lobby';
+    const totalQuestions = totalQuestionCount();
+    const questionIndex = currentQuestionIndex();
+    const canStartLobby = Boolean(
+      activeRoomCode
+      && state === 'lobby'
+      && connectedPlayerCount() > 0
+      && totalQuestions > 0,
+    );
+    const canStartSpecialist = Boolean(
+      activeRoomCode
+      && state === 'specialist-select'
+      && allConnectedPlayersSelected(),
+    );
+    const inQuestion = Boolean(activeRoomCode && state === 'question');
+    const inReveal = Boolean(activeRoomCode && state === 'reveal');
+    const mustRevealNow = inQuestion && shouldRevealAfterQuestion(questionIndex);
+    const revealIndex = Number.isInteger(liveMeta?.revealIndex) ? liveMeta.revealIndex : questionIndex;
+    const revealThrough = Number.isInteger(liveMeta?.revealThrough) ? liveMeta.revealThrough : questionIndex;
+
+    startGameButton.disabled = !(canStartLobby || canStartSpecialist);
+    startGameButton.textContent = state === 'specialist-select' ? 'Start specialist round' : 'Start game';
+    revealAnswerButton.disabled = !mustRevealNow;
+    revealAnswerButton.textContent = activeRevealMode() === 'question' ? 'Reveal answer' : 'Reveal answers';
+    nextQuestionButton.disabled = !((inQuestion && !mustRevealNow) || inReveal);
+    automationPauseButton.disabled = !(activeRoomCode && activeAutomationMode() !== 'manual' && state !== 'finished');
+    automationPauseButton.textContent = liveMeta?.automationPaused === true ? 'Resume auto-flow' : 'Pause auto-flow';
+    endSessionButton.disabled = !activeRoomCode;
+    deleteSessionButton.disabled = !activeRoomCode;
+
+    if (inReveal && revealIndex < revealThrough) {
+      nextQuestionButton.textContent = 'Next answer';
+    } else if (totalQuestions > 0 && questionIndex >= totalQuestions - 1) {
+      nextQuestionButton.textContent = 'Finish game';
+    } else {
+      nextQuestionButton.textContent = 'Next question';
+    }
+  }
+
+  async function finishGame() {
+    if (!activeRoomCode) {
+      return;
+    }
+
+    const now = serverNow();
+    await update(ref(firebaseDatabase), {
+      [`sessions/${activeRoomCode}/meta/state`]: 'finished',
+      [`sessions/${activeRoomCode}/meta/questionEndsAt`]: null,
+      [`sessions/${activeRoomCode}/meta/revealIndex`]: null,
+      [`sessions/${activeRoomCode}/meta/revealThrough`]: null,
+      [`sessions/${activeRoomCode}/meta/updatedAt`]: now,
+    });
+  }
+
+  function pointsForAnswer(answer, question, timing, scoringMode) {
+    if (!answer || answer.choice !== question?.correctIndex) {
+      return 0;
+    }
+    if (scoringMode !== 'speed') {
+      return 500;
+    }
+
+    const submittedAt = Number(answer.submittedAt);
+    const startedAt = Number(timing?.startedAt);
+    const endsAt = Number(timing?.endsAt);
+    if (!Number.isFinite(submittedAt) || !Number.isFinite(startedAt) || !Number.isFinite(endsAt) || endsAt <= startedAt) {
+      return 500;
+    }
+
+    const durationMs = endsAt - startedAt;
+    const remainingRatio = Math.min(1, Math.max(0, (endsAt - submittedAt) / durationMs));
+    return 500 + Math.round(500 * remainingRatio);
+  }
+
+  function scoreUpdatesThrough(pack, players, answers, throughIndex, questionTiming = {}, scoringMode = 'fixed', meta = liveMeta) {
+    const updates = {};
+
+    Object.entries(players || {}).forEach(([uid, player]) => {
+      let total = 0;
+      for (let index = 0; index <= throughIndex; index += 1) {
+        const question = questionForPlayerAt(pack, index, player, meta);
+        total += pointsForAnswer(answers?.[index]?.[uid], question, questionTiming?.[index], scoringMode);
+      }
+
+      const throughQuestion = questionForPlayerAt(pack, throughIndex, player, meta);
+      const lastAwarded = pointsForAnswer(answers?.[throughIndex]?.[uid], throughQuestion, questionTiming?.[throughIndex], scoringMode);
+      updates[`sessions/${activeRoomCode}/scores/${uid}`] = {
+        total,
+        lastAwarded,
+      };
+    });
+
+    return updates;
+  }
+
+  async function revealQuestionAt(questionIndex, revealThrough) {
+    if (!activeRoomCode) {
+      return;
+    }
+
+    const pack = packForActiveRoom();
+    const [playersSnapshot, answersSnapshot, metaSnapshot] = await Promise.all([
+      get(ref(firebaseDatabase, `sessions/${activeRoomCode}/players`)),
+      get(ref(firebaseDatabase, `sessions/${activeRoomCode}/answers`)),
+      get(ref(firebaseDatabase, `sessions/${activeRoomCode}/meta`)),
+    ]);
+    const players = playersSnapshot.val() || {};
+    const answers = answersSnapshot.val() || {};
+    const sessionMeta = metaSnapshot.val() || liveMeta || {};
+    const specialistRevealItem = isSpecialistQuestionIndex(questionIndex, sessionMeta);
+    const now = serverNow();
+    const updates = {
+      [`sessions/${activeRoomCode}/meta/state`]: 'reveal',
+      [`sessions/${activeRoomCode}/meta/questionMode`]: specialistRevealItem ? 'specialist' : 'standard',
+      [`sessions/${activeRoomCode}/meta/revealIndex`]: questionIndex,
+      [`sessions/${activeRoomCode}/meta/revealThrough`]: revealThrough,
+      [`sessions/${activeRoomCode}/meta/nextRevealIndex`]: questionIndex + 1,
+      [`sessions/${activeRoomCode}/meta/questionEndsAt`]: null,
+      [`sessions/${activeRoomCode}/meta/updatedAt`]: now,
+    };
+
+    if (specialistRevealItem) {
+      const specialistReveals = {};
+      specialistSubjectEntries(pack).forEach(([subjectId, subject]) => {
+        const question = subject.questions?.[questionIndex];
+        if (!question || !Number.isInteger(question.correctIndex)) {
+          throw new Error(`The correct answer for specialist subject “${subject.title}” could not be loaded from the host-only pack.`);
+        }
+        specialistReveals[subjectId] = {
+          questionIndex,
+          correctIndex: question.correctIndex,
+          explanation: question.explanation || '',
+          text: question.text,
+          options: [...question.options],
+          title: subject.title,
+        };
+      });
+      updates[`sessions/${activeRoomCode}/specialistReveal`] = specialistReveals;
+      updates[`sessions/${activeRoomCode}/reveal`] = null;
+    } else {
+      const standardIndex = standardQuestionIndexFor(questionIndex, sessionMeta);
+      const question = pack?.questions?.[standardIndex];
+      if (!question || !Number.isInteger(question.correctIndex)) {
+        throw new Error('The correct answer for this question could not be loaded from the host-only pack.');
+      }
+      updates[`sessions/${activeRoomCode}/reveal`] = {
+        questionIndex,
+        correctIndex: question.correctIndex,
+        explanation: question.explanation || '',
+        text: question.text,
+        options: [...question.options],
+        round: questionRound(question),
+      };
+      updates[`sessions/${activeRoomCode}/specialistReveal`] = null;
+    }
+
+    Object.assign(
+      updates,
+      scoreUpdatesThrough(
+        pack,
+        players,
+        answers,
+        questionIndex,
+        sessionMeta.questionTiming || {},
+        activeScoringMode(sessionMeta),
+        sessionMeta,
+      ),
+    );
+
+    await update(ref(firebaseDatabase), updates);
+  }
+
+  async function startRevealBatch(meta = liveMeta) {
+    if (!activeRoomCode || meta?.state !== 'question') {
+      return;
+    }
+
+    const revealThrough = Number.isInteger(meta.questionIndex) ? meta.questionIndex : 0;
+    const firstRevealIndex = Math.min(nextRevealIndex(meta), revealThrough);
+    await revealQuestionAt(firstRevealIndex, revealThrough);
+  }
+
+  async function advanceGame(meta = liveMeta) {
+    if (!activeRoomCode || !meta) {
+      return;
+    }
+
+    const state = meta.state || 'lobby';
+    const questionIndex = Number.isInteger(meta.questionIndex) ? meta.questionIndex : 0;
+    if (state === 'specialist-select') {
+      if (allConnectedPlayersSelected()) {
+        await startQuestion(0);
+      }
+      return;
+    }
+
+    if (state === 'question') {
+      if (shouldRevealAfterQuestion(questionIndex)) {
+        await startRevealBatch(meta);
+      } else {
+        await startQuestion(questionIndex + 1);
+      }
+      return;
+    }
+
+    if (state === 'reveal') {
+      const revealIndex = Number.isInteger(meta.revealIndex) ? meta.revealIndex : questionIndex;
+      const revealThrough = Number.isInteger(meta.revealThrough) ? meta.revealThrough : questionIndex;
+      if (revealIndex < revealThrough) {
+        await revealQuestionAt(revealIndex + 1, revealThrough);
+      } else {
+        await startQuestion(questionIndex + 1);
+      }
+    }
+  }
+
+  async function startQuestion(questionIndex) {
+    if (!activeRoomCode) {
+      return;
+    }
+
+    const pack = packForActiveRoom();
+    const specialistQuestion = isSpecialistQuestionIndex(questionIndex);
+    let publicQuestion = null;
+    let specialistPublicQuestions = null;
+
+    if (specialistQuestion) {
+      specialistPublicQuestions = {};
+      let stepTimeLimitSeconds = null;
+      specialistSubjectEntries(pack).forEach(([subjectId, subject]) => {
+        const question = subject.questions?.[questionIndex];
+        if (!question) {
+          throw new Error(`The specialist question for “${subject.title}” could not be loaded from the host-only pack.`);
+        }
+        stepTimeLimitSeconds = question.timeLimitSeconds;
+        specialistPublicQuestions[subjectId] = {
+          index: questionIndex,
+          title: subject.title,
+          text: question.text,
+          options: [...question.options],
+          timeLimitSeconds: question.timeLimitSeconds,
+        };
+      });
+      publicQuestion = { timeLimitSeconds: stepTimeLimitSeconds };
+    } else {
+      const standardIndex = standardQuestionIndexFor(questionIndex);
+      publicQuestion = publicQuestionFor(pack, standardIndex);
+      if (!publicQuestion) {
+        await finishGame();
+        return;
+      }
+      publicQuestion = {
+        ...publicQuestion,
+        index: questionIndex,
+      };
+    }
+
+    const now = serverNow();
+    const effectiveTimeLimitSeconds = questionTimeLimitFor(publicQuestion);
+    const questionEndsAt = now + (effectiveTimeLimitSeconds * 1000);
+    const updates = {
+      [`sessions/${activeRoomCode}/publicQuestion`]: specialistQuestion
+        ? null
+        : { ...publicQuestion, timeLimitSeconds: effectiveTimeLimitSeconds },
+      [`sessions/${activeRoomCode}/specialistPublicQuestions`]: specialistQuestion
+        ? Object.fromEntries(Object.entries(specialistPublicQuestions).map(([subjectId, question]) => [
+          subjectId,
+          { ...question, timeLimitSeconds: effectiveTimeLimitSeconds },
+        ]))
+        : null,
+      [`sessions/${activeRoomCode}/reveal`]: null,
+      [`sessions/${activeRoomCode}/specialistReveal`]: null,
+      [`sessions/${activeRoomCode}/meta/state`]: 'question',
+      [`sessions/${activeRoomCode}/meta/questionMode`]: specialistQuestion ? 'specialist' : 'standard',
+      [`sessions/${activeRoomCode}/meta/questionIndex`]: questionIndex,
+      [`sessions/${activeRoomCode}/meta/questionKey`]: String(questionIndex),
+      [`sessions/${activeRoomCode}/meta/questionEndsAt`]: questionEndsAt,
+      [`sessions/${activeRoomCode}/meta/questionTiming/${questionIndex}`]: {
+        startedAt: now,
+        endsAt: questionEndsAt,
+        timeLimitSeconds: effectiveTimeLimitSeconds,
+      },
+      [`sessions/${activeRoomCode}/meta/revealIndex`]: null,
+      [`sessions/${activeRoomCode}/meta/revealThrough`]: null,
+      [`sessions/${activeRoomCode}/meta/updatedAt`]: now,
+    };
+
+    await update(ref(firebaseDatabase), updates);
+  }
+
+  async function startSpecialistSelection() {
+    if (!activeRoomCode) {
+      return;
+    }
+
+    const subjects = Object.fromEntries(
+      specialistSubjectEntries(packForActiveRoom()).map(([subjectId, subject]) => [
+        subjectId,
+        { title: subject.title },
+      ]),
+    );
+    const now = serverNow();
+    await update(ref(firebaseDatabase), {
+      [`sessions/${activeRoomCode}/specialistSubjects`]: subjects,
+      [`sessions/${activeRoomCode}/publicQuestion`]: null,
+      [`sessions/${activeRoomCode}/specialistPublicQuestions`]: null,
+      [`sessions/${activeRoomCode}/reveal`]: null,
+      [`sessions/${activeRoomCode}/specialistReveal`]: null,
+      [`sessions/${activeRoomCode}/meta/state`]: 'specialist-select',
+      [`sessions/${activeRoomCode}/meta/questionMode`]: 'specialist',
+      [`sessions/${activeRoomCode}/meta/questionIndex`]: 0,
+      [`sessions/${activeRoomCode}/meta/questionKey`]: null,
+      [`sessions/${activeRoomCode}/meta/questionEndsAt`]: null,
+      [`sessions/${activeRoomCode}/meta/revealIndex`]: null,
+      [`sessions/${activeRoomCode}/meta/revealThrough`]: null,
+      [`sessions/${activeRoomCode}/meta/updatedAt`]: now,
+    });
+  }
+
+  async function startGameFlow() {
+    if (roomHasSpecialistRound()) {
+      await startSpecialistSelection();
+      return;
+    }
+    await startQuestion(0);
+  }
+
+  async function endActiveSession() {
+    if (!activeRoomCode) {
+      return;
+    }
+
+    const endingRoomCode = activeRoomCode;
+    if ((liveMeta?.state || 'lobby') !== 'finished') {
+      const now = serverNow();
+      await update(ref(firebaseDatabase), {
+        [`sessions/${endingRoomCode}/meta/state`]: 'finished',
+        [`sessions/${endingRoomCode}/meta/questionEndsAt`]: null,
+        [`sessions/${endingRoomCode}/meta/updatedAt`]: now,
+      });
+    }
+
+    resetRoomUi();
+    roomStatus.textContent = `Room ${endingRoomCode} ended. Create a new room when ready.`;
+  }
+
+  async function deleteActiveSession() {
+    if (!activeRoomCode) {
+      return;
+    }
+
+    const deletingRoomCode = activeRoomCode;
+    await set(ref(firebaseDatabase, `sessions/${deletingRoomCode}`), null);
+    resetRoomUi();
+    roomStatus.textContent = `Room ${deletingRoomCode} data was deleted. Create a new room when ready.`;
+  }
+
+  function automationStepKey(meta) {
+    if (!meta) {
+      return '';
+    }
+    return [
+      meta.state || 'lobby',
+      meta.questionIndex ?? 0,
+      meta.revealIndex ?? '',
+      meta.revealThrough ?? '',
+      meta.questionEndsAt ?? '',
+    ].join(':');
+  }
+
+  async function runAutomationStep(stepKey, expectedMeta) {
+    if (!activeRoomCode || automationActionInFlight) {
+      return;
+    }
+
+    automationActionInFlight = true;
+    try {
+      const snapshot = await get(ref(firebaseDatabase, `sessions/${activeRoomCode}/meta`));
+      if (automationStepKey(snapshot.val()) !== stepKey) {
+        return;
+      }
+      await advanceGame(expectedMeta);
+      automationRetryAt = 0;
+    } catch (error) {
+      if (automationLastStepKey === stepKey) {
+        automationLastStepKey = '';
+      }
+      automationRetryAt = serverNow() + 5000;
+      showRoomError(packOperationError(error));
+    } finally {
+      automationActionInFlight = false;
+    }
+  }
+
+  function maybeAutomateGame() {
+    const mode = activeAutomationMode();
+    if (
+      !activeRoomCode
+      || !liveMeta
+      || mode === 'manual'
+      || liveMeta.automationPaused === true
+      || automationActionInFlight
+      || serverNow() < automationRetryAt
+    ) {
+      return;
+    }
+
+    const packQuestions = packForActiveRoom()?.questions || [];
+    if (packQuestions.length === 0) {
+      return;
+    }
+
+    const state = liveMeta.state || 'lobby';
+    const questionIndex = currentQuestionIndex();
+    if (state === 'specialist-select') {
+      const updatedAt = Number.isFinite(liveMeta.updatedAt) ? liveMeta.updatedAt : 0;
+      if (!allConnectedPlayersSelected() || serverNow() < updatedAt + AUTOMATION_QUESTION_GAP_MS) {
+        return;
+      }
+      const stepKey = automationStepKey(liveMeta);
+      if (stepKey !== automationLastStepKey) {
+        automationLastStepKey = stepKey;
+        void runAutomationStep(stepKey, { ...liveMeta });
+      }
+      return;
+    }
+
+    if (state === 'question') {
+      const endsAt = liveMeta.questionEndsAt;
+      if (!Number.isFinite(endsAt) || serverNow() < endsAt + AUTOMATION_QUESTION_GAP_MS) {
+        return;
+      }
+      if (mode === 'full' || !shouldRevealAfterQuestion(questionIndex)) {
+        const stepKey = automationStepKey(liveMeta);
+        if (stepKey !== automationLastStepKey) {
+          automationLastStepKey = stepKey;
+          void runAutomationStep(stepKey, { ...liveMeta });
+        }
+      }
+      return;
+    }
+
+    if (state !== 'reveal') {
+      return;
+    }
+
+    const updatedAt = Number.isFinite(liveMeta.updatedAt) ? liveMeta.updatedAt : 0;
+    if (serverNow() < updatedAt + AUTOMATION_REVIEW_PAUSE_MS) {
+      return;
+    }
+
+    const revealIndex = Number.isInteger(liveMeta.revealIndex) ? liveMeta.revealIndex : questionIndex;
+    const revealThrough = Number.isInteger(liveMeta.revealThrough) ? liveMeta.revealThrough : questionIndex;
+    const revealBatchComplete = revealIndex >= revealThrough;
+    if (mode === 'full' || revealBatchComplete) {
+      const stepKey = automationStepKey(liveMeta);
+      if (stepKey !== automationLastStepKey) {
+        automationLastStepKey = stepKey;
+        void runAutomationStep(stepKey, { ...liveMeta });
+      }
+    }
+  }
+
+  async function toggleAutomationPaused() {
+    if (!activeRoomCode) {
+      return;
+    }
+
+    await update(ref(firebaseDatabase), {
+      [`sessions/${activeRoomCode}/meta/automationPaused`]: liveMeta?.automationPaused !== true,
+      [`sessions/${activeRoomCode}/meta/updatedAt`]: serverNow(),
+    });
+  }
+
+  async function runQuestionAction(button, busyLabel, action) {
+    showRoomError('');
+    button.disabled = true;
+    const originalLabel = button.textContent;
+    button.textContent = busyLabel;
+
+    try {
+      await action();
+    } catch (error) {
+      showRoomError(packOperationError(error));
+    } finally {
+      button.textContent = originalLabel;
+      updateGameControls();
+    }
   }
 
   function joinUrlForRoom(roomCode) {
@@ -508,7 +1755,25 @@ async function initialiseHostFirebase() {
 
   function activateRoom(roomCode) {
     activeRoomCode = roomCode;
+    hostSoundSignature = '';
+    hostCountdownSoundKey = '';
+    hostCountdownSecond = null;
+    hostAudio.startMusic();
     localStorage.setItem('quiz-time-active-room', roomCode);
+    liveMeta = null;
+    livePublicQuestion = null;
+    livePlayers = {};
+    liveAnswers = {};
+    liveReveal = null;
+    liveSpecialistPublicQuestions = {};
+    liveSpecialistReveal = {};
+    liveScores = {};
+    automationActionInFlight = false;
+    automationRetryAt = 0;
+    automationLastStepKey = '';
+    revealOutcomeProvider = calculateRevealOutcome;
+    previewStatesCard.hidden = true;
+
     const playerUrl = joinUrlForRoom(roomCode);
     lobbyRoomCode.textContent = roomCode;
     joinUrlElement.textContent = `${playerUrl.host}${playerUrl.pathname}${playerUrl.search}`;
@@ -529,10 +1794,119 @@ async function initialiseHostFirebase() {
     if (unsubscribePlayers) {
       unsubscribePlayers();
     }
+    if (unsubscribeMeta) {
+      unsubscribeMeta();
+    }
+    if (unsubscribePublicQuestion) {
+      unsubscribePublicQuestion();
+    }
+    if (unsubscribeAnswers) {
+      unsubscribeAnswers();
+    }
+    if (unsubscribeReveal) {
+      unsubscribeReveal();
+    }
+    if (unsubscribeSpecialistPublicQuestions) {
+      unsubscribeSpecialistPublicQuestions();
+    }
+    if (unsubscribeSpecialistReveal) {
+      unsubscribeSpecialistReveal();
+    }
+    if (unsubscribeScores) {
+      unsubscribeScores();
+    }
+
     unsubscribePlayers = onValue(
       ref(firebaseDatabase, `sessions/${roomCode}/players`),
-      (snapshot) => renderLobbyPlayers(snapshot.val() || {}),
+      (snapshot) => {
+        livePlayers = snapshot.val() || {};
+        renderLobbyPlayers(livePlayers);
+      },
       (error) => showRoomError(friendlyDatabaseError(error)),
+    );
+    unsubscribeMeta = onValue(
+      ref(firebaseDatabase, `sessions/${roomCode}/meta`),
+      (snapshot) => {
+        liveMeta = snapshot.val() || {};
+        if (['question', 'round', 'game'].includes(liveMeta.revealMode)) {
+          revealModeSelect.value = liveMeta.revealMode;
+        }
+        if (['manual', 'questions', 'full'].includes(liveMeta.automationMode)) {
+          automationModeSelect.value = liveMeta.automationMode;
+        }
+        questionTimeLimitInput.value = Number.isInteger(liveMeta.questionTimeLimitSeconds)
+          ? String(liveMeta.questionTimeLimitSeconds)
+          : '';
+        if (['speed', 'fixed'].includes(liveMeta.scoringMode)) {
+          scoringModeSelect.value = liveMeta.scoringMode;
+        }
+        specialistRoundCheckbox.checked = liveMeta.specialistEnabled === true;
+        renderLiveStage();
+      },
+      (error) => showRoomError(friendlyDatabaseError(error)),
+    );
+    unsubscribePublicQuestion = onValue(
+      ref(firebaseDatabase, `sessions/${roomCode}/publicQuestion`),
+      (snapshot) => {
+        livePublicQuestion = snapshot.val() || null;
+        renderLiveStage();
+      },
+      (error) => showRoomError(friendlyDatabaseError(error)),
+    );
+    unsubscribeAnswers = onValue(
+      ref(firebaseDatabase, `sessions/${roomCode}/answers`),
+      (snapshot) => {
+        liveAnswers = snapshot.val() || {};
+        renderAnswerProgress();
+        if ((liveMeta?.state || 'lobby') === 'question' && isSpecialistQuestionIndex(currentQuestionIndex())) {
+          renderSpecialistQuestionBoard();
+        }
+        renderRoomStatus();
+      },
+      () => {
+        liveAnswers = {};
+        renderAnswerProgress();
+      },
+    );
+    unsubscribeReveal = onValue(
+      ref(firebaseDatabase, `sessions/${roomCode}/reveal`),
+      (snapshot) => {
+        liveReveal = snapshot.val() || null;
+        renderLiveStage();
+      },
+      () => {
+        liveReveal = null;
+      },
+    );
+    unsubscribeSpecialistPublicQuestions = onValue(
+      ref(firebaseDatabase, `sessions/${roomCode}/specialistPublicQuestions`),
+      (snapshot) => {
+        liveSpecialistPublicQuestions = snapshot.val() || {};
+        renderLiveStage();
+      },
+      () => {
+        liveSpecialistPublicQuestions = {};
+      },
+    );
+    unsubscribeSpecialistReveal = onValue(
+      ref(firebaseDatabase, `sessions/${roomCode}/specialistReveal`),
+      (snapshot) => {
+        liveSpecialistReveal = snapshot.val() || {};
+        renderLiveStage();
+      },
+      () => {
+        liveSpecialistReveal = {};
+      },
+    );
+    unsubscribeScores = onValue(
+      ref(firebaseDatabase, `sessions/${roomCode}/scores`),
+      (snapshot) => {
+        liveScores = snapshot.val() || {};
+        renderLiveStage();
+      },
+      () => {
+        liveScores = {};
+      },
     );
     updateCreateRoomButton();
   }
@@ -543,7 +1917,52 @@ async function initialiseHostFirebase() {
       unsubscribePlayers();
       unsubscribePlayers = null;
     }
+    if (unsubscribeMeta) {
+      unsubscribeMeta();
+      unsubscribeMeta = null;
+    }
+    if (unsubscribePublicQuestion) {
+      unsubscribePublicQuestion();
+      unsubscribePublicQuestion = null;
+    }
+    if (unsubscribeAnswers) {
+      unsubscribeAnswers();
+      unsubscribeAnswers = null;
+    }
+    if (unsubscribeReveal) {
+      unsubscribeReveal();
+      unsubscribeReveal = null;
+    }
+    if (unsubscribeSpecialistPublicQuestions) {
+      unsubscribeSpecialistPublicQuestions();
+      unsubscribeSpecialistPublicQuestions = null;
+    }
+    if (unsubscribeSpecialistReveal) {
+      unsubscribeSpecialistReveal();
+      unsubscribeSpecialistReveal = null;
+    }
+    if (unsubscribeScores) {
+      unsubscribeScores();
+      unsubscribeScores = null;
+    }
+
     activeRoomCode = '';
+    hostSoundSignature = '';
+    hostCountdownSoundKey = '';
+    hostCountdownSecond = null;
+    liveMeta = null;
+    livePublicQuestion = null;
+    livePlayers = {};
+    liveAnswers = {};
+    liveReveal = null;
+    liveSpecialistPublicQuestions = {};
+    liveSpecialistReveal = {};
+    liveScores = {};
+    automationActionInFlight = false;
+    automationRetryAt = 0;
+    automationLastStepKey = '';
+    revealOutcomeProvider = () => 'suspense';
+    previewStatesCard.hidden = false;
     localStorage.removeItem('quiz-time-active-room');
     lobbyRoomCode.textContent = '------';
     joinUrlElement.textContent = 'Create a room to show the join link';
@@ -553,7 +1972,10 @@ async function initialiseHostFirebase() {
     qrPlaceholderText.textContent = 'QR appears after room creation';
     renderEmptyRoster();
     roomStatus.textContent = 'No live room.';
+    renderHostCountdown();
+    showState('lobby');
     showRoomError('');
+    updateCreateRoomButton();
   }
 
   qrImage.addEventListener('error', () => {
@@ -600,6 +2022,13 @@ async function initialiseHostFirebase() {
       return;
     }
 
+    const timerConfig = configuredQuestionTimeLimit();
+    if (timerConfig.error) {
+      showRoomError(timerConfig.error);
+      return;
+    }
+
+    const includeSpecialistRound = specialistRoundCheckbox.checked && packHasSpecialistRound(selectedPack);
     showRoomError('');
     createRoomButton.disabled = true;
     createRoomButton.textContent = 'Creating…';
@@ -619,6 +2048,14 @@ async function initialiseHostFirebase() {
               packId: selectedPackId,
               state: 'lobby',
               questionIndex: 0,
+              revealMode: revealModeSelect.value,
+              automationMode: automationModeSelect.value,
+              automationPaused: false,
+              scoringMode: scoringModeSelect.value,
+              specialistEnabled: includeSpecialistRound,
+              specialistQuestionCount: includeSpecialistRound ? specialistQuestionCount(selectedPack) : 0,
+              ...(timerConfig.seconds === null ? {} : { questionTimeLimitSeconds: timerConfig.seconds }),
+              nextRevealIndex: 0,
               maxPlayers,
               createdAt: Date.now(),
               updatedAt: Date.now(),
@@ -628,6 +2065,7 @@ async function initialiseHostFirebase() {
 
         if (result.committed) {
           activateRoom(roomCode);
+          announceLobbyIntroduction();
           return;
         }
       }
@@ -642,8 +2080,50 @@ async function initialiseHostFirebase() {
   }
 
   createRoomButton.addEventListener('click', () => {
+    void unlockHostSound();
     void createRoom();
   });
+  startGameButton.addEventListener('click', () => {
+    void unlockHostSound().then((unlocked) => {
+      if (unlocked) {
+        hostAudio.play('start');
+      }
+    });
+    const specialistSelection = (liveMeta?.state || 'lobby') === 'specialist-select';
+    const specialistRound = specialistSelection || roomHasSpecialistRound();
+    const introduction = specialistSelection
+      ? BUZZ_INTRODUCTIONS.specialistStart
+      : specialistRound
+        ? BUZZ_INTRODUCTIONS.specialistChoice
+        : BUZZ_INTRODUCTIONS.standardStart;
+    void announceBuzz(introduction.text, introduction.audio);
+    const action = specialistSelection ? advanceGame : startGameFlow;
+    void runQuestionAction(startGameButton, 'Starting…', action);
+  });
+  nextQuestionButton.addEventListener('click', () => {
+    void runQuestionAction(nextQuestionButton, 'Advancing…', advanceGame);
+  });
+  revealAnswerButton.addEventListener('click', () => {
+    void runQuestionAction(revealAnswerButton, 'Revealing…', startRevealBatch);
+  });
+  automationPauseButton.addEventListener('click', () => {
+    const busyLabel = liveMeta?.automationPaused === true ? 'Resuming…' : 'Pausing…';
+    void runQuestionAction(automationPauseButton, busyLabel, toggleAutomationPaused);
+  });
+  endSessionButton.addEventListener('click', () => {
+    void runQuestionAction(endSessionButton, 'Ending…', endActiveSession);
+  });
+  deleteSessionButton.addEventListener('click', () => {
+    if (!activeRoomCode || !window.confirm(`Delete all data for room ${activeRoomCode}? Players will lose this room and its results. This cannot be undone.`)) {
+      return;
+    }
+    void runQuestionAction(deleteSessionButton, 'Deleting…', deleteActiveSession);
+  });
+
+  window.setInterval(() => {
+    renderHostCountdown();
+    maybeAutomateGame();
+  }, 250);
 
   packSelect.addEventListener('change', updateSelectedPackStatus);
   refreshPacksButton.addEventListener('click', () => {
@@ -693,6 +2173,10 @@ async function initialiseHostFirebase() {
       setDiagnostic(databaseDiagnostic, error.message, 'error');
     },
   );
+
+  onValue(ref(firebaseDatabase, '.info/serverTimeOffset'), (snapshot) => {
+    serverTimeOffset = Number(snapshot.val()) || 0;
+  });
 
   hostSigninForm.addEventListener('submit', async (event) => {
     event.preventDefault();

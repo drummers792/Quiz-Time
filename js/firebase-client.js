@@ -20,6 +20,7 @@ export {
   runTransaction,
   serverTimestamp,
   set,
+  update,
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js';
 
 export const firebaseApp = initializeApp(firebaseConfig);

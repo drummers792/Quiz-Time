@@ -1,7 +1,7 @@
 {
   "id": "sample-brain-burst",
   "title": "Sample Brain Burst",
-  "description": "A six-question mixed sample pack for development and emulator testing.",
+  "description": "A six-question mixed sample pack plus specialist subjects for development and emulator testing.",
   "version": 1,
   "questions": [
     {
@@ -9,6 +9,7 @@
       "options": ["Venus", "Mars", "Jupiter", "Mercury"],
       "correctIndex": 1,
       "timeLimitSeconds": 20,
+      "round": 1,
       "explanation": "Mars appears red because iron oxide dust covers much of its surface."
     },
     {
@@ -16,6 +17,7 @@
       "options": ["African elephant", "Blue whale", "Giraffe", "Hippopotamus"],
       "correctIndex": 1,
       "timeLimitSeconds": 15,
+      "round": 1,
       "explanation": "Blue whales can grow to around 30 metres long."
     },
     {
@@ -23,6 +25,7 @@
       "options": ["United States", "France", "United Kingdom", "Italy"],
       "correctIndex": 0,
       "timeLimitSeconds": 20,
+      "round": 1,
       "explanation": "The first modern crossword was published in New York in 1913."
     },
     {
@@ -30,6 +33,7 @@
       "options": ["9", "10", "11", "12"],
       "correctIndex": 2,
       "timeLimitSeconds": 10,
+      "round": 2,
       "explanation": "Each association football team starts with eleven players."
     },
     {
@@ -37,6 +41,7 @@
       "options": ["Accordion", "Piano", "Violin", "Trumpet"],
       "correctIndex": 1,
       "timeLimitSeconds": 15,
+      "round": 2,
       "explanation": "A piano produces sound when its keys cause hammers to strike strings."
     },
     {
@@ -44,7 +49,70 @@
       "options": ["Page structure", "Network speed", "Database security", "Image compression"],
       "correctIndex": 0,
       "timeLimitSeconds": 20,
+      "round": 2,
       "explanation": "HTML is a markup language used to structure content on web pages."
     }
-  ]
+  ],
+  "specialistRound": {
+    "title": "Specialist subjects",
+    "subjects": {
+      "science": {
+        "title": "Science",
+        "questions": [
+          {
+            "text": "Which chemical element has the symbol O?",
+            "options": ["Osmium", "Oxygen", "Gold", "Iron"],
+            "correctIndex": 1,
+            "timeLimitSeconds": 15,
+            "explanation": "Oxygen is represented by the chemical symbol O."
+          },
+          {
+            "text": "What force pulls objects towards the centre of the Earth?",
+            "options": ["Magnetism", "Friction", "Gravity", "Inertia"],
+            "correctIndex": 2,
+            "timeLimitSeconds": 15,
+            "explanation": "Gravity is the attractive force exerted by the Earth's mass."
+          }
+        ]
+      },
+      "music": {
+        "title": "Music",
+        "questions": [
+          {
+            "text": "How many strings does a standard violin have?",
+            "options": ["Four", "Five", "Six", "Seven"],
+            "correctIndex": 0,
+            "timeLimitSeconds": 15,
+            "explanation": "A standard violin has four strings."
+          },
+          {
+            "text": "Which band released the album Abbey Road?",
+            "options": ["The Rolling Stones", "Queen", "The Beatles", "Pink Floyd"],
+            "correctIndex": 2,
+            "timeLimitSeconds": 15,
+            "explanation": "Abbey Road was released by The Beatles in 1969."
+          }
+        ]
+      },
+      "sport": {
+        "title": "Sport",
+        "questions": [
+          {
+            "text": "How many points is a try worth in rugby union?",
+            "options": ["Three", "Five", "Six", "Seven"],
+            "correctIndex": 1,
+            "timeLimitSeconds": 15,
+            "explanation": "A rugby union try is worth five points before any conversion."
+          },
+          {
+            "text": "In tennis, what score follows deuce when one player wins the next point?",
+            "options": ["Advantage", "Break point", "Game", "Match point"],
+            "correctIndex": 0,
+            "timeLimitSeconds": 15,
+            "explanation": "The player who wins the point after deuce has advantage."
+          }
+        ]
+      }
+    }
+  }
 }

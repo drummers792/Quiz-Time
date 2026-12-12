@@ -31,7 +31,7 @@ Only UIDs in this allowlist may:
 - create sessions;
 - control session state;
 - read question packs containing correct answers;
-- read submitted answers;
+- read all submitted answers;
 - update scores;
 - reveal correct answers.
 
@@ -43,7 +43,7 @@ A shared password checked only by public JavaScript would not be secure because 
 
 Players use Firebase Anonymous Authentication.
 
-This gives each browser a stable UID without requiring player accounts. Rules use that UID to ensure a contestant can write only their own player entry and answer submission.
+This gives each browser a stable UID without requiring player accounts. Rules use that UID to ensure a contestant can write only their own player entry and answer submission, and read back only their own submitted answer.
 
 Anonymous authentication is not strong identity verification. It is adequate for casual play, but it does not stop a determined person from generating another anonymous identity.
 
@@ -55,11 +55,12 @@ The proposed controls are:
 2. **Host-only game control** — only the session host can change game state and scores.
 3. **Hidden question packs** — correct answers remain readable only by host UIDs, including correct answers for optional specialist subjects.
 4. **Player write isolation** — players can write only under their own UID, including their own specialist-subject choice.
-5. **Single answer submission** — players cannot overwrite an answer after submitting.
+5. **Controlled answer changing** — players can overwrite only their own answer while the current question remains open.
 6. **Input validation** — names, answer choices, and timestamps are constrained.
 7. **Player cap** — the client enforces the configured seven-player limit. Realtime Database rules cannot count sibling children, so rules focus on per-player write isolation and shape validation.
-8. **No public answer access** — individual answers are host-readable, not player-readable.
+8. **Answer read isolation** — the host can read all answers, while a player can read only their own submitted answer for refresh restoration.
 9. **No client access to host allowlist** — `config/hostUids` is not publicly readable or writable.
+10. **Host-only room deletion** — a host can delete only a session whose `meta.hostUid` matches their authenticated UID; players and other hosts cannot delete it.
 
 See `database-rules.example.json` for the proposed starting point. It must be tested in the Firebase emulator before production use.
 
@@ -82,7 +83,7 @@ Additional optional protections:
 - enable Firebase App Check;
 - monitor Firebase usage in the console;
 - remove or rotate unused question packs;
-- delete finished sessions;
+- use the host-controlled room-data deletion flow for finished sessions;
 - keep the project on the Spark plan so exceeding free quotas does not silently create charges.
 
 App Check raises the cost of abuse but is not a complete guarantee against a determined attacker.
@@ -112,11 +113,16 @@ Mitigation:
 - answer paths include the writer's UID;
 - rules require `auth.uid === $uid`.
 
-### Changing an answer after submission
+### Changing an answer after the question closes
 
-Mitigation:
+Players may intentionally overwrite their own answer while the current question is open. Mitigation for late or cross-question changes:
 
-- rules use `!data.exists()` on the answer path.
+- rules require the session state to be `question`;
+- rules require the answer key to equal the current string `meta/questionKey`;
+- rules require `now <= meta/questionEndsAt`;
+- `submittedAt` must be within the active question window and close to the server's current time;
+- overwriting an answer cannot move `submittedAt` backwards, so changing an answer cannot manufacture a faster response time;
+- players can write only their own UID and cannot write in `lobby`, `reveal`, or `finished` states.
 
 ### Host manipulation
 
