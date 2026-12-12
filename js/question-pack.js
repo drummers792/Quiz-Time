@@ -38,10 +38,11 @@ function normalizeQuestion(question) {
   if (!isPlainObject(question)) {
     return question;
   }
-  return {
-    ...question,
-    options: arrayLikeToArray(question.options) ?? question.options,
-  };
+  const normalized = { ...question };
+  if ('options' in question) {
+    normalized.options = arrayLikeToArray(question.options) ?? question.options;
+  }
+  return normalized;
 }
 
 export function normalizeQuestionPack(rawPack) {
