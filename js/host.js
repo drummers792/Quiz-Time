@@ -1,5 +1,7 @@
 import {
+  arrayLikeToArray,
   publicQuestionFor,
+  questionEntries,
   specialistQuestionCount,
   specialistSubjectEntries,
   validateQuestionPack,
@@ -298,6 +300,10 @@ const automationModeSelect = document.querySelector('#automation-mode-select');
 const automationPauseButton = document.querySelector('#automation-pause-button');
 const questionTimeLimitInput = document.querySelector('#question-time-limit-input');
 const scoringModeSelect = document.querySelector('#scoring-mode-select');
+const questionCountInput = document.querySelector('#question-count-input');
+const roundSizeInput = document.querySelector('#round-size-input');
+const questionUsageStatus = document.querySelector('#question-usage-status');
+const resetUsageButton = document.querySelector('#reset-usage-button');
 const specialistRoundCheckbox = document.querySelector('#specialist-round-checkbox');
 const roomStatus = document.querySelector('#room-status');
 const roomError = document.querySelector('#room-error');
@@ -527,6 +533,9 @@ async function initialiseHostFirebase() {
   let activeHostUser = null;
   let selectedPackId = '';
   let selectedPack = null;
+  let selectedPackUsage = {};
+  let usageLoadToken = 0;
+  let usageLoadedForPack = '';
   let activeRoomCode = '';
   let unsubscribePlayers = null;
   let unsubscribeMeta = null;
@@ -600,8 +609,39 @@ async function initialiseHostFirebase() {
     return questionIndex - specialistStepCount(meta);
   }
 
+  function selectedQuestionOrder(meta = liveMeta) {
+    return arrayLikeToArray(meta?.questionOrder) || [];
+  }
+
+  function selectedQuestionEntryAt(pack, standardIndex, meta = liveMeta) {
+    const entries = questionEntries(pack);
+    const order = selectedQuestionOrder(meta);
+    if (order.length > 0) {
+      return entries.find((entry) => entry.id === order[standardIndex]) || null;
+    }
+    return entries[standardIndex] || null;
+  }
+
+  function standardQuestionCount(meta = liveMeta) {
+    const selectedCount = selectedQuestionOrder(meta).length;
+    return selectedCount > 0 ? selectedCount : (packForActiveRoom()?.questions?.length || 0);
+  }
+
   function totalQuestionCount(meta = liveMeta) {
-    return (packForActiveRoom()?.questions?.length || 0) + specialistStepCount(meta);
+    return standardQuestionCount(meta) + specialistStepCount(meta);
+  }
+
+  function activeRoundSize(meta = liveMeta) {
+    const roundSize = Number(meta?.roundSize);
+    return Number.isInteger(roundSize) && roundSize >= 1 && roundSize <= 20 ? roundSize : 0;
+  }
+
+  function roundForStandardIndex(standardIndex, meta = liveMeta) {
+    const roundSize = activeRoundSize(meta);
+    if (roundSize > 0) {
+      return Math.floor(standardIndex / roundSize) + 1;
+    }
+    return questionRound(selectedQuestionEntryAt(packForActiveRoom(), standardIndex, meta)?.question);
   }
 
   function questionModeForIndex(questionIndex, meta = liveMeta) {
@@ -615,7 +655,7 @@ async function initialiseHostFirebase() {
 
   function questionForPlayerAt(pack, questionIndex, player, meta = liveMeta) {
     if (!isSpecialistQuestionIndex(questionIndex, meta)) {
-      return pack?.questions?.[standardQuestionIndexFor(questionIndex, meta)] || null;
+      return selectedQuestionEntryAt(pack, standardQuestionIndexFor(questionIndex, meta), meta)?.question || null;
     }
     return specialistQuestionFor(pack, player?.specialistSubject, questionIndex);
   }
@@ -633,14 +673,111 @@ async function initialiseHostFirebase() {
     return specialistSubjectEntries(pack).find(([id]) => id === subjectId)?.[1]?.title || 'Not chosen';
   }
 
+  function usageStatsForSelectedPack() {
+    const entries = questionEntries(selectedPack);
+    const usedIds = new Set(entries.filter((entry) => selectedPackUsage[entry.id]).map((entry) => entry.id));
+    return {
+      total: entries.length,
+      used: usedIds.size,
+      unused: entries.length - usedIds.size,
+      unusedEntries: entries.filter((entry) => !usedIds.has(entry.id)),
+    };
+  }
+
+  function questionSelectionConfig() {
+    if (!selectedPack) {
+      return { error: 'Select a question pack.' };
+    }
+    if (usageLoadedForPack !== selectedPackId) {
+      return { error: 'Pack usage is still loading.' };
+    }
+
+    const stats = usageStatsForSelectedPack();
+    if (stats.unused <= 0) {
+      return { error: 'No unused questions remain in this pack. Reset usage or choose another pack.', stats };
+    }
+
+    const questionCount = Number(questionCountInput.value);
+    if (!Number.isInteger(questionCount) || questionCount < 1 || questionCount > stats.unused) {
+      return { error: `Choose 1 to ${stats.unused} unused questions.`, stats };
+    }
+
+    const roundSize = Number(roundSizeInput.value);
+    if (!Number.isInteger(roundSize) || roundSize < 1 || roundSize > 20) {
+      return { error: 'Choose a round size from 1 to 20 questions.', stats };
+    }
+
+    return { questionCount, roundSize, stats, error: '' };
+  }
+
+  function renderPackUsageStatus() {
+    if (!selectedPack) {
+      questionUsageStatus.textContent = 'Pack usage loads after selecting a pack.';
+      resetUsageButton.disabled = true;
+      return;
+    }
+    if (usageLoadedForPack !== selectedPackId) {
+      resetUsageButton.disabled = true;
+      return;
+    }
+
+    const stats = usageStatsForSelectedPack();
+    const selection = questionSelectionConfig();
+    questionCountInput.max = String(Math.max(1, stats.unused));
+    questionUsageStatus.textContent = `${stats.total} questions in pack — ${stats.used} used, ${stats.unused} unused.${selection.error ? ` ${selection.error}` : ''}`;
+    resetUsageButton.disabled = Boolean(activeRoomCode) || stats.used === 0;
+  }
+
   function updateCreateRoomButton() {
-    createRoomButton.disabled = !(activeHostUser && selectedPack && !activeRoomCode);
+    const selectionReady = Boolean(selectedPack) && questionSelectionConfig().error === '';
+    createRoomButton.disabled = !(activeHostUser && selectedPack && !activeRoomCode && selectionReady);
     revealModeSelect.disabled = Boolean(activeRoomCode);
     automationModeSelect.disabled = Boolean(activeRoomCode);
     questionTimeLimitInput.disabled = Boolean(activeRoomCode);
     scoringModeSelect.disabled = Boolean(activeRoomCode);
+    questionCountInput.disabled = Boolean(activeRoomCode);
+    roundSizeInput.disabled = Boolean(activeRoomCode);
     specialistRoundCheckbox.disabled = Boolean(activeRoomCode) || !packHasSpecialistRound(selectedPack);
+    resetUsageButton.disabled = Boolean(activeRoomCode) || !selectedPack || usageLoadedForPack !== selectedPackId || usageStatsForSelectedPack().used === 0;
+    renderPackUsageStatus();
     updateGameControls();
+  }
+
+  async function loadSelectedPackUsage() {
+    const token = ++usageLoadToken;
+    selectedPackUsage = {};
+    usageLoadedForPack = '';
+    renderPackUsageStatus();
+    updateCreateRoomButton();
+
+    if (!activeHostUser || !selectedPackId) {
+      return;
+    }
+
+    questionUsageStatus.textContent = 'Loading question usage…';
+    try {
+      const snapshot = await get(ref(firebaseDatabase, `hostPackUsage/${activeHostUser.uid}/${selectedPackId}`));
+      if (token !== usageLoadToken) {
+        return;
+      }
+      selectedPackUsage = snapshot.val() || {};
+      usageLoadedForPack = selectedPackId;
+      const stats = usageStatsForSelectedPack();
+      const currentCount = Number(questionCountInput.value);
+      if (!Number.isInteger(currentCount) || currentCount < 1 || currentCount > stats.unused) {
+        questionCountInput.value = String(Math.min(6, Math.max(1, stats.unused)));
+      }
+      renderPackUsageStatus();
+    } catch (error) {
+      if (token === usageLoadToken) {
+        questionUsageStatus.textContent = 'Question usage could not be loaded. Deploy the latest database rules.';
+        showRoomError(friendlyDatabaseError(error));
+      }
+    } finally {
+      if (token === usageLoadToken) {
+        updateCreateRoomButton();
+      }
+    }
   }
 
   function updateSelectedPackStatus() {
@@ -648,6 +785,10 @@ async function initialiseHostFirebase() {
     selectedPack = loadedPacks.get(selectedPackId) || null;
     if (!selectedPack) {
       packStatus.textContent = 'No pack selected.';
+      usageLoadToken += 1;
+      selectedPackUsage = {};
+      usageLoadedForPack = '';
+      renderPackUsageStatus();
       updateCreateRoomButton();
       return;
     }
@@ -655,7 +796,32 @@ async function initialiseHostFirebase() {
     packStatus.textContent = specialistCount > 0
       ? `Selected “${selectedPack.title}” — ${selectedPack.questions.length} standard questions plus a ${specialistCount}-step specialist round. Correct answers remain host-only.`
       : `Selected “${selectedPack.title}” — ${selectedPack.questions.length} questions. Correct answers remain host-only.`;
-    updateCreateRoomButton();
+    questionCountInput.value = String(Math.min(6, selectedPack.questions.length));
+    void loadSelectedPackUsage();
+  }
+
+  async function resetSelectedPackUsage() {
+    if (!activeHostUser || !selectedPackId || activeRoomCode) {
+      return;
+    }
+    if (!window.confirm(`Reset usage history for “${selectedPack.title}”? All questions in this pack will become available again.`)) {
+      return;
+    }
+
+    resetUsageButton.disabled = true;
+    resetUsageButton.textContent = 'Resetting…';
+    try {
+      await set(ref(firebaseDatabase, `hostPackUsage/${activeHostUser.uid}/${selectedPackId}`), null);
+      selectedPackUsage = {};
+      usageLoadedForPack = selectedPackId;
+      showRoomError('');
+      renderPackUsageStatus();
+    } catch (error) {
+      showRoomError(friendlyDatabaseError(error));
+    } finally {
+      resetUsageButton.textContent = 'Reset usage for selected pack';
+      updateCreateRoomButton();
+    }
   }
 
   function packOperationError(error) {
@@ -873,8 +1039,13 @@ async function initialiseHostFirebase() {
       return questionIndex === specialistStepCount() - 1;
     }
 
-    const questions = packForActiveRoom()?.questions || [];
     const standardIndex = standardQuestionIndexFor(questionIndex);
+    const roundSize = activeRoundSize();
+    if (roundSize > 0) {
+      return standardIndex >= standardQuestionCount() - 1 || (standardIndex + 1) % roundSize === 0;
+    }
+
+    const questions = packForActiveRoom()?.questions || [];
     const question = questions[standardIndex];
     const nextQuestion = questions[standardIndex + 1];
     return !nextQuestion || questionRound(nextQuestion) !== questionRound(question);
@@ -913,7 +1084,7 @@ async function initialiseHostFirebase() {
 
   function correctIndexForPlayerAt(questionIndex, player) {
     if (!isSpecialistQuestionIndex(questionIndex)) {
-      const packQuestion = packForActiveRoom()?.questions?.[standardQuestionIndexFor(questionIndex)];
+      const packQuestion = questionForPlayerAt(packForActiveRoom(), questionIndex, player);
       return Number.isInteger(liveReveal?.correctIndex) && liveReveal?.questionIndex === questionIndex
         ? liveReveal.correctIndex
         : packQuestion?.correctIndex;
@@ -1095,7 +1266,7 @@ async function initialiseHostFirebase() {
       const options = orderedOptionValues(livePublicQuestion?.options);
       const round = Number.isInteger(livePublicQuestion?.round)
         ? livePublicQuestion.round
-        : questionRound(pack?.questions?.[standardIndex]);
+        : roundForStandardIndex(standardIndex);
       questionProgressLabel.textContent = totalQuestions > 0
         ? `Round ${round} · Question ${questionIndex + 1} of ${totalQuestions}`
         : `Round ${round} · Question ${questionIndex + 1}`;
@@ -1176,7 +1347,7 @@ async function initialiseHostFirebase() {
     }
 
     const standardIndex = standardQuestionIndexFor(questionIndex);
-    const packQuestion = packForActiveRoom()?.questions?.[standardIndex];
+    const packQuestion = selectedQuestionEntryAt(packForActiveRoom(), standardIndex)?.question;
     const correctIndex = Number.isInteger(liveReveal?.correctIndex)
       ? liveReveal.correctIndex
       : packQuestion?.correctIndex;
@@ -1400,7 +1571,7 @@ async function initialiseHostFirebase() {
       updates[`sessions/${activeRoomCode}/reveal`] = null;
     } else {
       const standardIndex = standardQuestionIndexFor(questionIndex, sessionMeta);
-      const question = pack?.questions?.[standardIndex];
+      const question = selectedQuestionEntryAt(pack, standardIndex, sessionMeta)?.question;
       if (!question || !Number.isInteger(question.correctIndex)) {
         throw new Error('The correct answer for this question could not be loaded from the host-only pack.');
       }
@@ -1410,7 +1581,7 @@ async function initialiseHostFirebase() {
         explanation: question.explanation || '',
         text: question.text,
         options: [...question.options],
-        round: questionRound(question),
+        round: roundForStandardIndex(standardIndex, sessionMeta),
       };
       updates[`sessions/${activeRoomCode}/specialistReveal`] = null;
     }
@@ -1484,6 +1655,7 @@ async function initialiseHostFirebase() {
     const specialistQuestion = isSpecialistQuestionIndex(questionIndex);
     let publicQuestion = null;
     let specialistPublicQuestions = null;
+    let selectedEntry = null;
 
     if (specialistQuestion) {
       specialistPublicQuestions = {};
@@ -1505,7 +1677,8 @@ async function initialiseHostFirebase() {
       publicQuestion = { timeLimitSeconds: stepTimeLimitSeconds };
     } else {
       const standardIndex = standardQuestionIndexFor(questionIndex);
-      publicQuestion = publicQuestionFor(pack, standardIndex);
+      selectedEntry = selectedQuestionEntryAt(pack, standardIndex);
+      publicQuestion = selectedEntry ? publicQuestionFor(pack, selectedEntry.sourceIndex) : null;
       if (!publicQuestion) {
         await finishGame();
         return;
@@ -1513,6 +1686,7 @@ async function initialiseHostFirebase() {
       publicQuestion = {
         ...publicQuestion,
         index: questionIndex,
+        round: roundForStandardIndex(standardIndex),
       };
     }
 
@@ -1545,6 +1719,20 @@ async function initialiseHostFirebase() {
       [`sessions/${activeRoomCode}/meta/revealThrough`]: null,
       [`sessions/${activeRoomCode}/meta/updatedAt`]: now,
     };
+
+    if (!specialistQuestion && selectedEntry) {
+      const packId = liveMeta?.packId || selectedPackId;
+      const existingUsage = selectedPackUsage[selectedEntry.id];
+      const usageValue = {
+        firstShownAt: existingUsage?.firstShownAt || now,
+        lastShownAt: now,
+        roomCode: activeRoomCode,
+      };
+      updates[`hostPackUsage/${activeHostUser.uid}/${packId}/${selectedEntry.id}`] = usageValue;
+      if (packId === selectedPackId) {
+        selectedPackUsage[selectedEntry.id] = usageValue;
+      }
+    }
 
     await update(ref(firebaseDatabase), updates);
   }
@@ -1840,6 +2028,12 @@ async function initialiseHostFirebase() {
         if (['speed', 'fixed'].includes(liveMeta.scoringMode)) {
           scoringModeSelect.value = liveMeta.scoringMode;
         }
+        if (Number.isInteger(liveMeta.questionCount)) {
+          questionCountInput.value = String(liveMeta.questionCount);
+        }
+        if (Number.isInteger(liveMeta.roundSize)) {
+          roundSizeInput.value = String(liveMeta.roundSize);
+        }
         specialistRoundCheckbox.checked = liveMeta.specialistEnabled === true;
         renderLiveStage();
       },
@@ -1975,6 +2169,9 @@ async function initialiseHostFirebase() {
     renderHostCountdown();
     showState('lobby');
     showRoomError('');
+    if (selectedPack && activeHostUser) {
+      void loadSelectedPackUsage();
+    }
     updateCreateRoomButton();
   }
 
@@ -2017,6 +2214,17 @@ async function initialiseHostFirebase() {
     }
   }
 
+  function shuffledEntries(entries) {
+    const shuffled = [...entries];
+    const random = new Uint32Array(Math.max(0, shuffled.length - 1));
+    crypto.getRandomValues(random);
+    for (let index = shuffled.length - 1; index > 0; index -= 1) {
+      const swapIndex = random[shuffled.length - 1 - index] % (index + 1);
+      [shuffled[index], shuffled[swapIndex]] = [shuffled[swapIndex], shuffled[index]];
+    }
+    return shuffled;
+  }
+
   async function createRoom() {
     if (!activeHostUser || !selectedPack || activeRoomCode) {
       return;
@@ -2028,6 +2236,14 @@ async function initialiseHostFirebase() {
       return;
     }
 
+    const selection = questionSelectionConfig();
+    if (selection.error) {
+      showRoomError(selection.error);
+      return;
+    }
+
+    const selectedEntries = shuffledEntries(selection.stats.unusedEntries).slice(0, selection.questionCount);
+    const questionOrder = selectedEntries.map((entry) => entry.id);
     const includeSpecialistRound = specialistRoundCheckbox.checked && packHasSpecialistRound(selectedPack);
     showRoomError('');
     createRoomButton.disabled = true;
@@ -2052,6 +2268,9 @@ async function initialiseHostFirebase() {
               automationMode: automationModeSelect.value,
               automationPaused: false,
               scoringMode: scoringModeSelect.value,
+              questionOrder,
+              questionCount: questionOrder.length,
+              roundSize: selection.roundSize,
               specialistEnabled: includeSpecialistRound,
               specialistQuestionCount: includeSpecialistRound ? specialistQuestionCount(selectedPack) : 0,
               ...(timerConfig.seconds === null ? {} : { questionTimeLimitSeconds: timerConfig.seconds }),
@@ -2132,6 +2351,11 @@ async function initialiseHostFirebase() {
   importSamplePackButton.addEventListener('click', () => {
     void importSamplePack();
   });
+  questionCountInput.addEventListener('input', updateCreateRoomButton);
+  roundSizeInput.addEventListener('input', updateCreateRoomButton);
+  resetUsageButton.addEventListener('click', () => {
+    void resetSelectedPackUsage();
+  });
 
   onAuthStateChanged(firebaseAuth, (user) => {
     const signedIn = Boolean(user && !user.isAnonymous);
@@ -2149,8 +2373,11 @@ async function initialiseHostFirebase() {
       void loadQuestionPacks();
     } else {
       packLoadToken += 1;
+      usageLoadToken += 1;
       selectedPackId = '';
       selectedPack = null;
+      selectedPackUsage = {};
+      usageLoadedForPack = '';
       resetRoomUi();
       resetQuestionPackUi();
       if (user?.isAnonymous) {
