@@ -800,7 +800,7 @@ function renderPlayerQuestion() {
     }
 
     numberRangeCopy.textContent = numericRangeCopy(question);
-    numberSubmitButton.textContent = Number.isFinite(Number(submittedAnswer?.value)) ? 'Update answer' : 'Submit number';
+    numberSubmitButton.textContent = Number.isFinite(Number(submittedAnswer?.value)) ? 'Update answer' : 'Submit answer';
     answerChangeNote.textContent = Number.isFinite(Number(submittedAnswer?.value))
       ? `Answer recorded: ${formatNumberWithUnit(submittedAnswer.value, question)}. You can change it until the timer runs out.`
       : 'Enter a number. You can change it until the timer runs out.';
