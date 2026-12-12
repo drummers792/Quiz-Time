@@ -1,4 +1,5 @@
-const MAX_QUESTIONS = 50;
+const MAX_STANDARD_QUESTIONS = 200;
+const MAX_SPECIALIST_QUESTIONS = 50;
 const MAX_TEXT_LENGTH = 500;
 const MAX_OPTION_LENGTH = 160;
 const MAX_SPECIALIST_SUBJECTS = 8;
@@ -22,7 +23,7 @@ function numericKeyedObjectToArray(value) {
   return contiguous ? indexes.map((index) => value[String(index)]) : null;
 }
 
-function arrayLikeToArray(value) {
+export function arrayLikeToArray(value) {
   if (Array.isArray(value)) {
     return value;
   }
@@ -68,6 +69,30 @@ export function normalizeQuestionPack(rawPack) {
   };
 }
 
+function stableQuestionHash(question) {
+  const text = JSON.stringify([question?.text || '', question?.options || []]);
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < text.length; index += 1) {
+    hash ^= text.charCodeAt(index);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash.toString(16).padStart(8, '0');
+}
+
+export function questionIdFor(question) {
+  return typeof question?.id === 'string' && question.id.trim()
+    ? question.id
+    : `q-${stableQuestionHash(question)}`;
+}
+
+export function questionEntries(pack) {
+  return (normalizeQuestionPack(pack)?.questions || []).map((question, sourceIndex) => ({
+    id: questionIdFor(question),
+    question,
+    sourceIndex,
+  }));
+}
+
 function validateString(value, field, errors, { maxLength, optional = false }) {
   if (value === undefined && optional) {
     return;
@@ -89,6 +114,10 @@ function validateQuestion(question, prefix, errors) {
 
   validateString(question.text, `${prefix}.text`, errors, { maxLength: MAX_TEXT_LENGTH });
   validateString(question.explanation, `${prefix}.explanation`, errors, { maxLength: MAX_TEXT_LENGTH, optional: true });
+
+  if (question.id !== undefined && (typeof question.id !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9-]{0,63}$/.test(question.id))) {
+    errors.push(`${prefix}.id must use only letters, numbers, and hyphens.`);
+  }
 
   if (!Array.isArray(question.options) || question.options.length !== 4) {
     errors.push(`${prefix}.options must contain exactly four answers.`);
@@ -120,8 +149,8 @@ function validateStandardQuestions(pack, errors) {
     errors.push('questions must contain at least one question.');
     return;
   }
-  if (pack.questions.length > MAX_QUESTIONS) {
-    errors.push(`questions must contain at most ${MAX_QUESTIONS} questions.`);
+  if (pack.questions.length > MAX_STANDARD_QUESTIONS) {
+    errors.push(`questions must contain at most ${MAX_STANDARD_QUESTIONS} questions.`);
     return;
   }
 
@@ -129,13 +158,10 @@ function validateStandardQuestions(pack, errors) {
     validateQuestion(question, `questions[${questionIndex}]`, errors);
   });
 
-  const rounds = pack.questions.map((question) => (Number.isInteger(question?.round) ? question.round : 1));
-  rounds.forEach((round, index) => {
-    const previous = index === 0 ? 1 : rounds[index - 1];
-    if ((index === 0 && round !== 1) || round < previous || round > previous + 1) {
-      errors.push('question rounds must be contiguous, non-decreasing, and start at round 1.');
-    }
-  });
+  const questionIds = pack.questions.map((question) => questionIdFor(question));
+  if (new Set(questionIds).size !== questionIds.length) {
+    errors.push('question ids must be unique; duplicate legacy questions need explicit unique id values.');
+  }
 }
 
 function validateSpecialistRound(pack, errors) {
@@ -176,8 +202,8 @@ function validateSpecialistRound(pack, errors) {
       errors.push(`${prefix}.questions must be a non-empty array or contiguous numeric-keyed object.`);
       return;
     }
-    if (subject.questions.length > MAX_QUESTIONS) {
-      errors.push(`${prefix}.questions must contain at most ${MAX_QUESTIONS} questions.`);
+    if (subject.questions.length > MAX_SPECIALIST_QUESTIONS) {
+      errors.push(`${prefix}.questions must contain at most ${MAX_SPECIALIST_QUESTIONS} questions.`);
     }
 
     if (expectedQuestionCount === null) {

@@ -8,7 +8,7 @@ A question pack is the host-only source material for a quiz. It is stored in the
 {
   "id": "sample-brain-burst",
   "title": "Sample Brain Burst",
-  "description": "A six-question mixed sample pack for development and emulator testing.",
+  "description": "A twelve-question mixed sample pack for development and emulator testing.",
   "version": 1,
   "questions": [],
   "specialistRound": {
@@ -24,7 +24,7 @@ A question pack is the host-only source material for a quiz. It is stored in the
 | `title` | yes | non-empty string | maximum 120 characters |
 | `description` | no | string | maximum 240 characters |
 | `version` | no | integer | positive integer |
-| `questions` | yes | array | 1–50 question objects |
+| `questions` | yes | array | 1–200 question objects |
 | `specialistRound` | no | object | optional specialist-subject round, described below |
 
 Firebase may represent contiguous numeric arrays as objects internally. The validator accepts either arrays or contiguous numeric-keyed objects for `questions` and `options`.
@@ -33,27 +33,44 @@ Firebase may represent contiguous numeric arrays as objects internally. The vali
 
 ```json
 {
+  "id": "science-red-planet",
   "text": "Which planet is known as the Red Planet?",
   "options": ["Venus", "Mars", "Jupiter", "Mercury"],
   "correctIndex": 1,
   "timeLimitSeconds": 20,
-  "round": 1,
   "explanation": "Mars appears red because iron oxide dust covers much of its surface."
 }
 ```
 
 | Field | Required | Type | Rules |
 | --- | --- | --- | --- |
+| `id` | recommended | string | unique within the pack; letters, numbers, and hyphens; maximum 64 characters |
 | `text` | yes | non-empty string | maximum 500 characters |
 | `options` | yes | array | exactly four non-empty strings, each maximum 160 characters |
 | `correctIndex` | yes | integer | `0`–`3`; host-only until reveal |
 | `timeLimitSeconds` | yes | integer | `5`–`120` |
-| `round` | no | integer | `1`–`20`; missing means round 1. Rounds must start at 1 and be contiguous and non-decreasing |
 | `explanation` | no | string | maximum 500 characters; host-only until reveal |
+| `round` | no | integer | legacy fallback only; ignored when a room selects randomized questions |
+
+Stable question IDs support host-level usage memory. New packs should define them explicitly. Packs without IDs remain usable: the app derives deterministic IDs from question text and options, but editing a legacy question effectively creates a new usage-history identity.
+
+## Randomized session selection
+
+When creating a room, the host chooses:
+
+- how many standard questions to use;
+- how many selected questions form a round;
+- whether to reset usage history for the selected pack.
+
+The app shuffles all currently unused standard questions without replacement and stores the selected question IDs in `sessions/{roomCode}/meta.questionOrder`. The room then uses that order instead of the pack's original ordering. Dynamic rounds are calculated from the host-selected round size, so per-round reveal still has meaningful boundaries.
+
+Usage memory is host-level and stored under `hostPackUsage/{hostUid}/{packId}/{questionId}`. A question is written there only after it is publicly shown in a room. Abandoned lobbies therefore do not consume questions. The host can delete the pack's usage node through the reset control when they want the full pack available again.
+
+The optional specialist round is not randomized in this version.
 
 ## Optional specialist round
 
-A pack may include one optional specialist round. It is additional host-only source material and is independent from the normal linear `questions` list. The host can include or skip it when starting a session.
+A pack may include one optional specialist round. It is additional host-only source material and is independent from the standard `questions` list. The host can include or skip it when starting a session.
 
 ```json
 {
@@ -78,9 +95,9 @@ A pack may include one optional specialist round. It is additional host-only sou
 | `specialistRound.title` | yes | non-empty string | maximum 120 characters |
 | `specialistRound.subjects` | yes | object | 2–8 subject entries; keys use letters, numbers, and hyphens |
 | subject `title` | yes | non-empty string | maximum 80 characters |
-| subject `questions` | yes | array | question objects using the normal question schema |
+| subject `questions` | yes | array | 1–50 question objects using the normal question schema |
 
-Every subject must contain the same number of questions. For each synchronized step, the `timeLimitSeconds` values must match across subjects so all players advance together. Correct answers and explanations remain host-only and use the same reveal rules as normal questions.
+Every subject must contain the same number of questions. For each synchronized step, the `timeLimitSeconds` values must match across subjects so all players advance together. Correct answers and explanations remain host-only and use the same reveal rules as standard questions.
 
 Players may choose duplicate subjects. A subject is therefore a question stream, not a one-player-only resource.
 
@@ -102,4 +119,4 @@ Reveal state may add `correctIndex`, `explanation`, the question text, and the a
 
 ## Development sample
 
-`question-packs/sample-brain-burst.json` is deliberately public because it is only development sample content. It divides its six standard questions into two rounds and includes a two-step, three-subject specialist round so concurrent specialist play and host reveal-timing modes can be tested. Real quiz packs should be added directly to the host-only `questionPacks` database location and should not be committed as public static files.
+`question-packs/sample-brain-burst.json` is deliberately public because it is only development sample content. It contains twelve explicitly IDed standard questions plus a two-step, three-subject specialist round so randomized selection, usage memory, concurrent specialist play, and host reveal-timing modes can be tested. Real quiz packs should be added directly to the host-only `questionPacks` database location and should not be committed as public static files.

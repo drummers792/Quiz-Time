@@ -206,6 +206,12 @@
             <option value="speed">Speed bonus — 500 to 1,000 points</option>
             <option value="fixed">Fixed — 500 points per correct answer</option>
           </select>
+          <label class="pack-label" for="question-count-input">Standard questions per game</label>
+          <input class="pack-select" id="question-count-input" type="number" min="1" max="200" step="1" value="6">
+          <label class="pack-label" for="round-size-input">Questions per round</label>
+          <input class="pack-select" id="round-size-input" type="number" min="1" max="20" step="1" value="3">
+          <p class="pack-status" id="question-usage-status">Pack usage loads after sign-in.</p>
+          <button class="button button--ghost button--small" type="button" id="reset-usage-button" disabled>Reset usage for selected pack</button>
           <label class="pack-check" for="specialist-round-checkbox">
             <input id="specialist-round-checkbox" type="checkbox" checked>
             Include specialist subject round
