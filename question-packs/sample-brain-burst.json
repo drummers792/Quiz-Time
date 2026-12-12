@@ -230,6 +230,18 @@
       "correctIndex": 1,
       "timeLimitSeconds": 15,
       "explanation": "The correct-answer pose shows Buzz celebrating."
+    },
+    {
+      "id": "sample-q15",
+      "type": "closest-number",
+      "text": "How many keys does a standard piano have?",
+      "correctNumber": 88,
+      "minValue": 0,
+      "maxValue": 200,
+      "decimalPlaces": 0,
+      "unit": "keys",
+      "timeLimitSeconds": 20,
+      "explanation": "A standard modern piano has 88 keys."
     }
   ],
   "specialistRound": {

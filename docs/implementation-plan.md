@@ -7,7 +7,7 @@ This roadmap breaks the project into small milestones that can become GitHub iss
 These defaults can be changed before implementation:
 
 - Maximum players per room: **7**
-- Question type: **four-option multiple choice**
+- Question types: **four-option multiple choice** plus host-selectable closest-number questions
 - Default question duration: **20 seconds**
 - Player can submit only once per question
 - Host controls when each question starts and ends
@@ -246,6 +246,24 @@ Recommended MVP decisions:
 - Picture clues and image answer options render on host and player screens, including reveal review.
 - Distribution counts match submitted answers and specialist distributions are filtered per subject.
 - Players cannot infer which individual chose which answer from public reveal state.
+
+## Milestone 7D — closest-number questions
+
+### Tasks
+
+- Extend the pack schema with standard-round `closest-number` questions, numeric bounds, decimal precision, and units.
+- Render phone number input with overwrite-until-close semantics and refresh restoration.
+- Compute nearest-answer winners and ties, preserving fixed/speed scoring.
+- Publish correct numbers and post-close numeric answer rows using display names but no auth UIDs.
+- Extend answer-shape security validation so numeric and multiple-choice writes cannot be mixed.
+
+### Acceptance criteria
+
+- Multiple-choice packs and randomized ordering continue unchanged.
+- Numeric players can submit, overwrite, refresh, and resume an answer before time expires.
+- Nearest answers and ties score correctly in fixed and speed modes.
+- Host/player reveals show the correct number, differences, and winners without exposing raw answer UIDs.
+- Rules accept the correct answer shape and reject wrong-shape or out-of-range submissions.
 
 ## Milestone 8 — game completion
 

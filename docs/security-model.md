@@ -56,9 +56,9 @@ The proposed controls are:
 3. **Hidden question packs** — correct answers remain readable only by host UIDs, including correct answers for optional specialist subjects.
 4. **Player write isolation** — players can write only under their own UID, including their own specialist-subject choice.
 5. **Controlled answer changing** — players can overwrite only their own answer while the current question remains open.
-6. **Input validation** — names, answer choices, and timestamps are constrained.
+6. **Input validation** — names, multiple-choice answer indexes, finite closest-number values, and timestamps are constrained.
 7. **Player cap** — the client enforces the configured seven-player limit. Realtime Database rules cannot count sibling children, so rules focus on per-player write isolation and shape validation.
-8. **Answer read isolation** — the host can read all answers, while a player can read only their own submitted answer for refresh restoration. Post-reveal answer distributions are host-published aggregate counts and do not expose individual player choices.
+8. **Answer read isolation** — the host can read all answers, while a player can read only their own submitted answer for refresh restoration. Post-reveal multiple-choice answer distributions are host-published aggregate counts and do not expose individual player choices. Closest-number guesses are published only after the question closes, using player display names rather than auth UIDs.
 9. **No client access to host allowlist** — `config/hostUids` is not publicly readable or writable.
 10. **Host-only room deletion** — a host can delete only a session whose `meta.hostUid` matches their authenticated UID; players and other hosts cannot delete it.
 11. **Host-private usage memory** — `hostPackUsage/{hostUid}` can be read, written, or reset only by that same allowlisted host, not by players or other hosts.
@@ -97,8 +97,8 @@ Mitigation:
 
 - keep correct answers only in `questionPacks`;
 - restrict `questionPacks` reads to host UIDs;
-- copy only question text/options into `publicQuestion`;
-- publish `correctIndex` only in the `reveal` state.
+- copy only question text and public answer-input metadata into `publicQuestion`;
+- publish `correctIndex` or `correctNumber` only in the `reveal` state.
 
 ### Changing scores
 

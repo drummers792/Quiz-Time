@@ -5,6 +5,8 @@ const MAX_OPTION_LENGTH = 160;
 const MAX_SPECIALIST_SUBJECTS = 8;
 const MAX_IMAGE_URL_LENGTH = 1000;
 const MAX_IMAGE_TEXT_LENGTH = 240;
+const MAX_CLOSEST_NUMBER = 1e12;
+const MAX_UNIT_LENGTH = 40;
 
 function isPlainObject(value) {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -71,8 +73,19 @@ export function normalizeQuestionPack(rawPack) {
   };
 }
 
+export function questionType(question) {
+  return question?.type === 'closest-number' ? 'closest-number' : 'multiple-choice';
+}
+
+export function isClosestNumberQuestion(question) {
+  return questionType(question) === 'closest-number';
+}
+
 function stableQuestionHash(question) {
-  const text = JSON.stringify([question?.text || '', question?.options || []]);
+  const identity = isClosestNumberQuestion(question)
+    ? [question?.type, question?.text || '', question?.correctNumber, question?.minValue, question?.maxValue, question?.unit || '']
+    : [question?.text || '', question?.options || []];
+  const text = JSON.stringify(identity);
   let hash = 0x811c9dc5;
   for (let index = 0; index < text.length; index += 1) {
     hash ^= text.charCodeAt(index);
@@ -154,20 +167,62 @@ function validateQuestion(question, prefix, errors) {
     errors.push(`${prefix}.id must use only letters, numbers, and hyphens.`);
   }
 
-  if (!Array.isArray(question.options) || question.options.length !== 4) {
-    errors.push(`${prefix}.options must contain exactly four answers.`);
-  } else {
-    question.options.forEach((option, optionIndex) => {
-      validateOption(option, `${prefix}.options[${optionIndex}]`, errors);
+  if (question.type !== undefined && question.type !== 'multiple-choice' && question.type !== 'closest-number') {
+    errors.push(`${prefix}.type must be "multiple-choice" or "closest-number".`);
+  }
+
+  if (isClosestNumberQuestion(question)) {
+    if (question.options !== undefined) {
+      errors.push(`${prefix}.options must be omitted for closest-number questions.`);
+    }
+    if (question.correctIndex !== undefined) {
+      errors.push(`${prefix}.correctIndex must be omitted for closest-number questions.`);
+    }
+    if (!Number.isFinite(question.correctNumber) || Math.abs(question.correctNumber) > MAX_CLOSEST_NUMBER) {
+      errors.push(`${prefix}.correctNumber must be a finite number with absolute value at most ${MAX_CLOSEST_NUMBER}.`);
+    }
+    ['minValue', 'maxValue'].forEach((field) => {
+      if (question[field] !== undefined && (!Number.isFinite(question[field]) || Math.abs(question[field]) > MAX_CLOSEST_NUMBER)) {
+        errors.push(`${prefix}.${field} must be a finite number with absolute value at most ${MAX_CLOSEST_NUMBER}.`);
+      }
     });
+    if (Number.isFinite(question.minValue) && Number.isFinite(question.maxValue) && question.minValue >= question.maxValue) {
+      errors.push(`${prefix}.minValue must be less than maxValue.`);
+    }
+    if (Number.isFinite(question.correctNumber)) {
+      if (Number.isFinite(question.minValue) && question.correctNumber < question.minValue) {
+        errors.push(`${prefix}.correctNumber must be at least minValue.`);
+      }
+      if (Number.isFinite(question.maxValue) && question.correctNumber > question.maxValue) {
+        errors.push(`${prefix}.correctNumber must be at most maxValue.`);
+      }
+    }
+    if (question.decimalPlaces !== undefined && (!Number.isInteger(question.decimalPlaces) || question.decimalPlaces < 0 || question.decimalPlaces > 3)) {
+      errors.push(`${prefix}.decimalPlaces must be an integer from 0 to 3.`);
+    }
+    validateString(question.unit, `${prefix}.unit`, errors, { maxLength: MAX_UNIT_LENGTH, optional: true });
+  } else {
+    if (!Array.isArray(question.options) || question.options.length !== 4) {
+      errors.push(`${prefix}.options must contain exactly four answers.`);
+    } else {
+      question.options.forEach((option, optionIndex) => {
+        validateOption(option, `${prefix}.options[${optionIndex}]`, errors);
+      });
+    }
+
+    ['correctNumber', 'minValue', 'maxValue', 'decimalPlaces', 'unit'].forEach((field) => {
+      if (question[field] !== undefined) {
+        errors.push(`${prefix}.${field} is only valid for closest-number questions.`);
+      }
+    });
+
+    if (!Number.isInteger(question.correctIndex) || question.correctIndex < 0 || question.correctIndex > 3) {
+      errors.push(`${prefix}.correctIndex must be an integer from 0 to 3.`);
+    }
   }
 
   if (question.image !== undefined) {
     validateImage(question.image, `${prefix}.image`, errors);
-  }
-
-  if (!Number.isInteger(question.correctIndex) || question.correctIndex < 0 || question.correctIndex > 3) {
-    errors.push(`${prefix}.correctIndex must be an integer from 0 to 3.`);
   }
 
   if (!Number.isInteger(question.timeLimitSeconds) || question.timeLimitSeconds < 5 || question.timeLimitSeconds > 120) {
@@ -253,6 +308,9 @@ function validateSpecialistRound(pack, errors) {
 
     subject.questions.forEach((question, questionIndex) => {
       validateQuestion(question, `${prefix}.questions[${questionIndex}]`, errors);
+      if (isClosestNumberQuestion(question)) {
+        errors.push(`${prefix}.questions[${questionIndex}] cannot use closest-number in a specialist round yet.`);
+      }
       if (!stepTimeLimits.has(questionIndex)) {
         stepTimeLimits.set(questionIndex, question?.timeLimitSeconds);
       } else if (stepTimeLimits.get(questionIndex) !== question?.timeLimitSeconds) {
@@ -330,13 +388,28 @@ export function publicQuestionFor(pack, questionIndex) {
     return null;
   }
 
-  return {
+  const baseQuestion = {
     index: questionIndex,
+    type: questionType(question),
     text: question.text,
-    options: question.options.map(publicOptionFor),
     ...(question.image ? { image: publicImageFor(question.image) } : {}),
     timeLimitSeconds: question.timeLimitSeconds,
     round: Number.isInteger(question.round) ? question.round : 1,
+  };
+
+  if (isClosestNumberQuestion(question)) {
+    return {
+      ...baseQuestion,
+      ...(Number.isFinite(question.minValue) ? { minValue: question.minValue } : {}),
+      ...(Number.isFinite(question.maxValue) ? { maxValue: question.maxValue } : {}),
+      ...(Number.isInteger(question.decimalPlaces) ? { decimalPlaces: question.decimalPlaces } : {}),
+      ...(question.unit ? { unit: question.unit } : {}),
+    };
+  }
+
+  return {
+    ...baseQuestion,
+    options: question.options.map(publicOptionFor),
   };
 }
 

@@ -100,13 +100,15 @@ questionPacks/
     questions/
       QUESTION_INDEX/
         id: string, recommended
+        type: multiple-choice | closest-number, optional
         text: string
         options/
           0: string
           1: string
           2: string
           3: string
-        correctIndex: number
+        correctIndex: number, multiple-choice only
+        correctNumber: number, closest-number only
         timeLimitSeconds: number
         explanation: string, optional
 
@@ -153,17 +155,22 @@ sessions/
 
     publicQuestion/
       index: number
+      type: multiple-choice | closest-number
       text: string
       round: number
       image/
         url: string
         alt: string
         credit: string, optional
-      options/
+      options/ multiple-choice only
         0: string or { text?, image? }
         1: string or { text?, image? }
         2: string or { text?, image? }
         3: string or { text?, image? }
+      minValue: number, closest-number only, optional
+      maxValue: number, closest-number only, optional
+      decimalPlaces: number, closest-number only, optional
+      unit: string, closest-number only, optional
 
     specialistSubjects/
       SUBJECT_ID/
@@ -184,7 +191,9 @@ sessions/
 
     reveal/
       questionIndex: number
-      correctIndex: number
+      correctIndex: number, multiple-choice only
+      correctNumber: number, closest-number only
+      winningDifference: number, closest-number only
       text: string
       image: object, optional
       options/
@@ -197,6 +206,8 @@ sessions/
         1: number
         2: number
         3: number
+      numericAnswers/
+        0: { name, value, difference, winner }
       round: number
       explanation: string, optional
 
@@ -229,7 +240,8 @@ sessions/
     answers/
       QUESTION_INDEX/
         PLAYER_UID/
-          choice: number
+          choice: number, multiple-choice only
+          value: number, closest-number only
           submittedAt: timestamp
 
     scores/
@@ -239,7 +251,7 @@ sessions/
         lastResponseMs: number, optional
 ```
 
-Correct answers remain in `questionPacks`, which is readable only by approved host identities. The detailed validation contract is documented in `docs/question-pack-schema.md` and implemented by `js/question-pack.js`. At room creation the host browser shuffles unused standard questions without replacement and stores their stable IDs in `meta.questionOrder`; the selected order is split dynamically using `meta.roundSize`. The host copies only the selected question's text, optional image metadata, public options, dynamic round number, and time limit into `publicQuestion`. When a question or batch of questions closes, the host writes the reviewed question's `correctIndex`, text, optional image, options, explanation, and aggregate answer distribution into `reveal`. Host-level usage memory is written to `hostPackUsage` only when a question is publicly shown, never when a lobby is merely created.
+Correct answers remain in `questionPacks`, which is readable only by approved host identities. The detailed validation contract is documented in `docs/question-pack-schema.md` and implemented by `js/question-pack.js`. At room creation the host browser shuffles unused standard questions without replacement and stores their stable IDs in `meta.questionOrder`; the selected order is split dynamically using `meta.roundSize`. The host copies only the selected question's text, optional image metadata, public answer input metadata (multiple-choice options or closest-number range/precision/unit), dynamic round number, and time limit into `publicQuestion`. When a question or batch of questions closes, the host writes the reviewed question's `correctIndex` or `correctNumber`, text, optional image, options/input metadata, explanation, and either aggregate answer distribution or post-close closest-number answer rows into `reveal`. Closest-number reveal rows use display names and never expose auth UIDs. Host-level usage memory is written to `hostPackUsage` only when a question is publicly shown, never when a lobby is merely created.
 
 ## Room codes
 
@@ -273,7 +285,7 @@ Because only approved hosts can create sessions, room-code guessing mainly expos
 1. Host reads the question and hidden correct answer from the host-only question pack.
 2. Host writes the question text/options to `publicQuestion`.
 3. Host updates `meta/state` to `question` and writes `questionIndex`, string `questionKey`, and `questionEndsAt`. `questionEndsAt` uses the room-level `questionTimeLimitSeconds` override when present, otherwise the question's pack-defined `timeLimitSeconds`.
-4. Player clients subscribe to these public nodes and render answer buttons.
+4. Player clients subscribe to these public nodes and render either multiple-choice buttons or the closest-number input.
 
 ### Running a specialist-subject round
 
@@ -282,7 +294,7 @@ Because only approved hosts can create sessions, room-code guessing mainly expos
 3. The player client writes `players/{uid}/specialistSubject`; rules validate that it names a published subject while still preventing writes to other players' entries.
 4. The specialist round runs before the standard selected questions. `questionIndex` is global across the whole session: indexes `0` through `specialistQuestionCount - 1` are synchronized specialist steps, and selected standard question `N` uses index `specialistQuestionCount + N`.
 5. For each synchronized step, the host copies only the public text/options for every subject into `specialistPublicQuestions/{subjectId}` and advances the shared `questionIndex`.
-6. Player clients read their own subject choice and subscribe to the matching public question. Correct answers remain in the host-only pack.
+6. Player clients read their own subject choice and subscribe to the matching public question. Correct answers/numbers remain in the host-only pack.
 7. Answers still use `answers/{questionIndex}/{uid}` because all players answer one concurrent question per synchronized step.
 8. On reveal, the host writes `specialistReveal/{subjectId}` and scores each player against the correct answer for that player's chosen subject. The specialist round counts as its own round boundary for per-round reveals.
 9. The TV shows a compact player-by-subject progress board rather than every full question, keeping seven-player games readable.
@@ -290,8 +302,8 @@ Because only approved hosts can create sessions, room-code guessing mainly expos
 ### Submitting answers
 
 1. Player writes `answers/{questionIndex}/{uid}`.
-2. While the same question remains open, the player may overwrite that answer to change their choice.
-3. Rules reject answers as another player, malformed choices, answers outside the question state, answers after the shared end time, answers for a previous or future question index, timestamps outside the active question window, backdated timestamps, and overwrite attempts that move `submittedAt` backwards.
+2. While the same question remains open, the player may overwrite that answer to change their choice or numeric guess.
+3. Rules reject answers as another player, malformed choices/numbers, answers outside the question state, answers after the shared end time, answers for a previous or future question index, timestamps outside the active question window, backdated timestamps, and overwrite attempts that move `submittedAt` backwards.
 4. Host subscribes to the answer count and individual responses.
 
 ### Revealing and scoring

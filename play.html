@@ -66,11 +66,21 @@
           <img id="player-question-image" alt="">
           <figcaption id="player-question-image-credit"></figcaption>
         </figure>
-        <div class="phone-answers" aria-label="Answer choices">
+        <div class="phone-answers" id="phone-answer-buttons" aria-label="Answer choices">
           <button class="phone-answer answer-a" type="button" data-choice="0"><span class="answer-letter">A</span><img class="answer-option-image answer-option-image--phone" data-player-option-image="0" alt="" hidden><span data-player-option="0">Venus</span></button>
           <button class="phone-answer answer-b" type="button" data-choice="1"><span class="answer-letter">B</span><img class="answer-option-image answer-option-image--phone" data-player-option-image="1" alt="" hidden><span data-player-option="1">Mars</span></button>
           <button class="phone-answer answer-c" type="button" data-choice="2"><span class="answer-letter">C</span><img class="answer-option-image answer-option-image--phone" data-player-option-image="2" alt="" hidden><span data-player-option="2">Jupiter</span></button>
           <button class="phone-answer answer-d" type="button" data-choice="3"><span class="answer-letter">D</span><img class="answer-option-image answer-option-image--phone" data-player-option-image="3" alt="" hidden><span data-player-option="3">Mercury</span></button>
+        </div>
+        <div class="number-answer-panel" id="number-answer-panel" hidden>
+          <label class="number-answer-label" for="number-answer-input">Your closest-number answer</label>
+          <div class="number-input-row">
+            <button class="number-step-button" type="button" id="number-decrement-button" aria-label="Decrease answer">−</button>
+            <input id="number-answer-input" type="number" inputmode="decimal" autocomplete="off">
+            <button class="number-step-button" type="button" id="number-increment-button" aria-label="Increase answer">+</button>
+          </div>
+          <p class="number-range-copy" id="number-range-copy"></p>
+          <button class="button number-submit-button" type="button" id="number-submit-button">Submit number</button>
         </div>
         <p class="answer-change-note" id="answer-change-note">Tap an answer. You can change it until the timer runs out.</p>
         <p class="form-error" id="answer-error" role="alert" hidden></p>
@@ -96,6 +106,7 @@
         </figure>
         <div class="result-card" id="player-reveal-copy">The correct answer will appear here.</div>
         <div class="answer-distribution answer-distribution--phone" id="player-answer-distribution" hidden aria-label="How players answered"></div>
+        <div class="numeric-reveal-list numeric-reveal-list--phone" id="player-numeric-reveal-list" hidden aria-label="Closest-number answers"></div>
         <div class="mini-scoreboard">
           <div><span>Your score</span><strong id="player-reveal-score">0</strong></div>
           <div><span>Position</span><strong id="player-reveal-position">—</strong></div>
