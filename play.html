@@ -62,11 +62,15 @@
         <h1 class="phone-title">Choose your answer.</h1>
         <p class="player-timer" id="player-timer" aria-label="Seconds remaining">20</p>
         <p class="phone-question" id="player-question-text">Which planet is known as the Red Planet?</p>
+        <figure class="question-image-frame question-image-frame--phone" id="player-question-image-frame" hidden>
+          <img id="player-question-image" alt="">
+          <figcaption id="player-question-image-credit"></figcaption>
+        </figure>
         <div class="phone-answers" aria-label="Answer choices">
-          <button class="phone-answer answer-a" type="button" data-choice="0"><span class="answer-letter">A</span><span data-player-option="0">Venus</span></button>
-          <button class="phone-answer answer-b" type="button" data-choice="1"><span class="answer-letter">B</span><span data-player-option="1">Mars</span></button>
-          <button class="phone-answer answer-c" type="button" data-choice="2"><span class="answer-letter">C</span><span data-player-option="2">Jupiter</span></button>
-          <button class="phone-answer answer-d" type="button" data-choice="3"><span class="answer-letter">D</span><span data-player-option="3">Mercury</span></button>
+          <button class="phone-answer answer-a" type="button" data-choice="0"><span class="answer-letter">A</span><img class="answer-option-image answer-option-image--phone" data-player-option-image="0" alt="" hidden><span data-player-option="0">Venus</span></button>
+          <button class="phone-answer answer-b" type="button" data-choice="1"><span class="answer-letter">B</span><img class="answer-option-image answer-option-image--phone" data-player-option-image="1" alt="" hidden><span data-player-option="1">Mars</span></button>
+          <button class="phone-answer answer-c" type="button" data-choice="2"><span class="answer-letter">C</span><img class="answer-option-image answer-option-image--phone" data-player-option-image="2" alt="" hidden><span data-player-option="2">Jupiter</span></button>
+          <button class="phone-answer answer-d" type="button" data-choice="3"><span class="answer-letter">D</span><img class="answer-option-image answer-option-image--phone" data-player-option-image="3" alt="" hidden><span data-player-option="3">Mercury</span></button>
         </div>
         <p class="answer-change-note" id="answer-change-note">Tap an answer. You can change it until the timer runs out.</p>
         <p class="form-error" id="answer-error" role="alert" hidden></p>
@@ -86,7 +90,12 @@
         <p class="eyebrow">Reveal</p>
         <h1 class="phone-title" id="player-reveal-title">Answer revealed.</h1>
         <p class="phone-copy" id="player-reveal-question">The question will appear here.</p>
+        <figure class="question-image-frame question-image-frame--phone question-image-frame--reveal" id="player-reveal-image-frame" hidden>
+          <img id="player-reveal-image" alt="">
+          <figcaption id="player-reveal-image-credit"></figcaption>
+        </figure>
         <div class="result-card" id="player-reveal-copy">The correct answer will appear here.</div>
+        <div class="answer-distribution answer-distribution--phone" id="player-answer-distribution" hidden aria-label="How players answered"></div>
         <div class="mini-scoreboard">
           <div><span>Your score</span><strong id="player-reveal-score">0</strong></div>
           <div><span>Position</span><strong id="player-reveal-position">—</strong></div>

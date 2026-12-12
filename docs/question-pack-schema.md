@@ -8,7 +8,7 @@ A question pack is the host-only source material for a quiz. It is stored in the
 {
   "id": "sample-brain-burst",
   "title": "Sample Brain Burst",
-  "description": "A twelve-question mixed sample pack for development and emulator testing.",
+  "description": "A fourteen-question mixed sample pack for development and emulator testing.",
   "version": 1,
   "questions": [],
   "specialistRound": {
@@ -35,6 +35,11 @@ Firebase may represent contiguous numeric arrays as objects internally. The vali
 {
   "id": "science-red-planet",
   "text": "Which planet is known as the Red Planet?",
+  "image": {
+    "url": "https://example.com/mars.jpg",
+    "alt": "The planet Mars against a black sky",
+    "credit": "Image credit or licence note"
+  },
   "options": ["Venus", "Mars", "Jupiter", "Mercury"],
   "correctIndex": 1,
   "timeLimitSeconds": 20,
@@ -46,13 +51,37 @@ Firebase may represent contiguous numeric arrays as objects internally. The vali
 | --- | --- | --- | --- |
 | `id` | recommended | string | unique within the pack; letters, numbers, and hyphens; maximum 64 characters |
 | `text` | yes | non-empty string | maximum 500 characters |
-| `options` | yes | array | exactly four non-empty strings, each maximum 160 characters |
+| `image` | no | object | optional picture clue; see image object rules below |
+| `options` | yes | array | exactly four options; each is either a non-empty string maximum 160 characters or an object containing `text`, `image`, or both |
 | `correctIndex` | yes | integer | `0`–`3`; host-only until reveal |
 | `timeLimitSeconds` | yes | integer | `5`–`120` |
 | `explanation` | no | string | maximum 500 characters; host-only until reveal |
 | `round` | no | integer | legacy fallback only; ignored when a room selects randomized questions |
 
 Stable question IDs support host-level usage memory. New packs should define them explicitly. Packs without IDs remain usable: the app derives deterministic IDs from question text and options, but editing a legacy question effectively creates a new usage-history identity.
+
+## Images
+
+A question may include one picture clue through `image`. Any answer option may also include an image by using an object rather than a plain string:
+
+```json
+{
+  "text": "Correct-answer pose",
+  "image": {
+    "url": "assets/host/buzz-correct.webp",
+    "alt": "Buzz celebrating a correct answer",
+    "credit": "Quiz-Time generated character art"
+  }
+}
+```
+
+| Field | Required | Type | Rules |
+| --- | --- | --- | --- |
+| `image.url` | yes | non-empty string | maximum 1000 characters; must be an `https://` URL or an `assets/`/`images/` relative path |
+| `image.alt` | yes | non-empty string | maximum 240 characters |
+| `image.credit` | no | string | maximum 240 characters; use for source/licence attribution |
+
+Images are public once the question is shown. Do not place secret answer-revealing filenames or private assets in image URLs. The host is responsible for using images they own, generated assets, or properly licensed/attributed material.
 
 ## Randomized session selection
 
@@ -115,8 +144,8 @@ Public question state may contain only:
 }
 ```
 
-Reveal state may add `correctIndex`, `explanation`, the question text, and the answer options only after the host closes the question or questions being reviewed. Including the text/options in reveal state lets players review earlier questions when the host chooses per-round or end-of-game reveals.
+Reveal state may add `correctIndex`, `explanation`, the question text, image, answer options, and aggregate `distribution` counts only after the host closes the question or questions being reviewed. Including the text/options in reveal state lets players review earlier questions when the host chooses per-round or end-of-game reveals. Distribution is aggregate-only and does not expose which player chose which answer.
 
 ## Development sample
 
-`question-packs/sample-brain-burst.json` is deliberately public because it is only development sample content. It contains twelve explicitly IDed standard questions plus a two-step, three-subject specialist round so randomized selection, usage memory, concurrent specialist play, and host reveal-timing modes can be tested. Real quiz packs should be added directly to the host-only `questionPacks` database location and should not be committed as public static files.
+`question-packs/sample-brain-burst.json` is deliberately public because it is only development sample content. It contains fourteen explicitly IDed standard questions, including one picture-clue question and one picture-option question using Quiz-Time's generated Buzz art, plus a two-step, three-subject specialist round so randomized selection, usage memory, picture rendering, concurrent specialist play, and host reveal-timing modes can be tested. Real quiz packs should be added directly to the host-only `questionPacks` database location and should not be committed as public static files.

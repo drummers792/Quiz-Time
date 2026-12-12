@@ -633,6 +633,89 @@ a {
   overflow-wrap: anywhere;
 }
 
+.question-image-frame {
+  margin: 0 0 1rem;
+  text-align: center;
+}
+
+.question-image-frame img {
+  max-width: min(100%, 44rem);
+  max-height: 27vh;
+  border: 0.35rem solid rgba(255, 255, 255, 0.82);
+  border-radius: var(--radius-md);
+  object-fit: contain;
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 12px 0 rgba(0, 0, 0, 0.18);
+}
+
+.question-image-frame figcaption {
+  margin-top: 0.35rem;
+  color: var(--muted);
+  font-size: clamp(0.8rem, 1.4vw, 1rem);
+  font-weight: 800;
+}
+
+.question-image-frame--reveal img {
+  max-height: 20vh;
+}
+
+.answer-option-image {
+  flex: 0 0 auto;
+  width: clamp(4.2rem, 8vw, 7rem);
+  height: clamp(4.2rem, 8vw, 7rem);
+  border: 0.2rem solid rgba(7, 16, 31, 0.55);
+  border-radius: calc(var(--radius-md) * 0.7);
+  object-fit: contain;
+  background: rgba(255, 255, 255, 0.92);
+}
+
+.answer-distribution {
+  display: grid;
+  gap: 0.7rem;
+  margin: 1rem 0;
+  padding: 1rem;
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.answer-distribution h2,
+.answer-distribution h3 {
+  margin: 0;
+  color: var(--yellow);
+  font-size: 1.15rem;
+}
+
+.distribution-row {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr) 4.5rem;
+  align-items: center;
+  gap: 0.7rem;
+  font-weight: 900;
+}
+
+.distribution-track {
+  height: 0.9rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.distribution-fill {
+  height: 100%;
+  min-width: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--cyan), var(--green));
+  transition: width 240ms ease;
+}
+
+.distribution-row.is-correct .distribution-fill {
+  background: linear-gradient(90deg, var(--yellow), var(--green));
+}
+
+.distribution-count {
+  text-align: right;
+}
+
 .answer-a { background: var(--yellow); }
 .answer-b { background: var(--cyan); }
 .answer-c { background: var(--pink); }
@@ -1007,6 +1090,27 @@ a {
 .phone-answer .answer-letter {
   width: 2.7rem;
   height: 2.7rem;
+}
+
+.question-image-frame--phone img {
+  max-height: 24vh;
+  border-width: 0.25rem;
+}
+
+.answer-option-image--phone {
+  width: 4.1rem;
+  height: 4.1rem;
+}
+
+.answer-distribution--phone {
+  margin: 0.9rem 0;
+  padding: 0.85rem;
+  font-size: 0.95rem;
+}
+
+.answer-distribution--phone .distribution-row {
+  grid-template-columns: 1.6rem minmax(0, 1fr) 3.8rem;
+  gap: 0.5rem;
 }
 
 .phone-answer [data-player-option],

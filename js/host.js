@@ -1,5 +1,8 @@
 import {
   arrayLikeToArray,
+  optionImage,
+  optionText,
+  publicOptionFor,
   publicQuestionFor,
   questionEntries,
   specialistQuestionCount,
@@ -316,7 +319,11 @@ const previewStatesCard = document.querySelector('#preview-states-card');
 const questionProgressLabel = document.querySelector('#question-progress-label');
 const hostTimer = document.querySelector('#host-timer');
 const hostQuestionText = document.querySelector('#host-question-text');
+const hostQuestionImageFrame = document.querySelector('#host-question-image-frame');
+const hostQuestionImage = document.querySelector('#host-question-image');
+const hostQuestionImageCredit = document.querySelector('#host-question-image-credit');
 const hostOptionLabels = document.querySelectorAll('[data-host-option]');
+const hostOptionImages = document.querySelectorAll('[data-host-option-image]');
 const hostAnswerCount = document.querySelector('#host-answer-count');
 const hostAnswerProgress = document.querySelector('#host-answer-progress');
 const startGameButton = document.querySelector('#start-game-button');
@@ -328,9 +335,13 @@ const revealProgressLabel = document.querySelector('#reveal-progress-label');
 const specialistSelectBoard = document.querySelector('#specialist-select-board');
 const specialistQuestionBoard = document.querySelector('#specialist-question-board');
 const specialistRevealBoard = document.querySelector('#specialist-reveal-board');
+const hostAnswerDistribution = document.querySelector('#host-answer-distribution');
 const answerGrid = document.querySelector('.answer-grid');
 const revealAnswerBox = document.querySelector('.reveal-answer');
 const revealQuestionText = document.querySelector('#reveal-question-text');
+const hostRevealImageFrame = document.querySelector('#host-reveal-image-frame');
+const hostRevealImage = document.querySelector('#host-reveal-image');
+const hostRevealImageCredit = document.querySelector('#host-reveal-image-credit');
 const revealCorrectAnswer = document.querySelector('#reveal-correct-answer');
 const revealExplanation = document.querySelector('#reveal-explanation');
 const revealLeaderboard = document.querySelector('#reveal-leaderboard');
@@ -1135,6 +1146,108 @@ async function initialiseHostFirebase() {
     return Object.keys(options).sort((a, b) => Number(a) - Number(b)).map((key) => options[key]);
   }
 
+  function renderImageFrame(frame, imageElement, creditElement, image) {
+    if (!image?.url) {
+      frame.hidden = true;
+      imageElement.removeAttribute('src');
+      imageElement.alt = '';
+      creditElement.textContent = '';
+      return;
+    }
+    imageElement.src = image.url;
+    imageElement.alt = image.alt || 'Question image';
+    creditElement.textContent = image.credit || '';
+    creditElement.hidden = !image.credit;
+    frame.hidden = false;
+  }
+
+  function renderOptionWithImage(label, imageElement, option) {
+    label.textContent = option ? optionText(option) : '—';
+    const image = option ? optionImage(option) : null;
+    if (image?.url) {
+      imageElement.src = image.url;
+      imageElement.alt = image.alt || optionText(option);
+      imageElement.hidden = false;
+    } else {
+      imageElement.removeAttribute('src');
+      imageElement.alt = '';
+      imageElement.hidden = true;
+    }
+  }
+
+  function distributionCounts(answerMap = {}, uids = null) {
+    const counts = [0, 0, 0, 0];
+    const allowedUids = uids ? new Set(uids) : null;
+    Object.entries(answerMap || {}).forEach(([uid, answer]) => {
+      if (allowedUids && !allowedUids.has(uid)) {
+        return;
+      }
+      if (Number.isInteger(answer?.choice) && answer.choice >= 0 && answer.choice <= 3) {
+        counts[answer.choice] += 1;
+      }
+    });
+    return counts;
+  }
+
+  function appendDistributionRows(target, distribution, correctIndex) {
+    const counts = arrayLikeToArray(distribution) || [];
+    const total = counts.reduce((sum, count) => sum + (Number(count) || 0), 0);
+    counts.slice(0, 4).forEach((countValue, index) => {
+      const count = Number(countValue) || 0;
+      const percent = total > 0 ? Math.round((count / total) * 100) : 0;
+      const row = document.createElement('div');
+      row.className = 'distribution-row';
+      row.classList.toggle('is-correct', index === correctIndex);
+      row.setAttribute('aria-label', `${answerLetter(index)}: ${count} answers, ${percent} percent`);
+      const letter = document.createElement('span');
+      letter.textContent = answerLetter(index);
+      const track = document.createElement('div');
+      track.className = 'distribution-track';
+      const fill = document.createElement('div');
+      fill.className = 'distribution-fill';
+      fill.style.width = `${percent}%`;
+      track.append(fill);
+      const countElement = document.createElement('span');
+      countElement.className = 'distribution-count';
+      countElement.textContent = `${count} · ${percent}%`;
+      row.append(letter, track, countElement);
+      target.append(row);
+    });
+  }
+
+  function renderAnswerDistribution(target, distribution, correctIndex, title = 'How players answered') {
+    target.innerHTML = '';
+    if (!distribution) {
+      target.hidden = true;
+      return;
+    }
+    const heading = document.createElement('h2');
+    heading.textContent = title;
+    target.append(heading);
+    appendDistributionRows(target, distribution, correctIndex);
+    target.hidden = false;
+  }
+
+  function renderSpecialistDistributions(target) {
+    target.innerHTML = '';
+    const heading = document.createElement('h2');
+    heading.textContent = 'How players answered by subject';
+    target.append(heading);
+    let rendered = false;
+    specialistSubjectEntries(packForActiveRoom()).forEach(([subjectId, subject]) => {
+      const reveal = liveSpecialistReveal?.[subjectId];
+      if (!reveal?.distribution) {
+        return;
+      }
+      rendered = true;
+      const subjectHeading = document.createElement('h3');
+      subjectHeading.textContent = subject.title;
+      target.append(subjectHeading);
+      appendDistributionRows(target, reveal.distribution, reveal.correctIndex);
+    });
+    target.hidden = !rendered;
+  }
+
   function answerProgress() {
     const questionIndex = currentQuestionIndex();
     const eligibleEntries = connectedPlayerEntries()
@@ -1257,8 +1370,10 @@ async function initialiseHostFirebase() {
       hostQuestionText.textContent = 'Players are answering their chosen specialist subjects.';
       answerGrid.hidden = true;
       specialistQuestionBoard.hidden = false;
+      renderImageFrame(hostQuestionImageFrame, hostQuestionImage, hostQuestionImageCredit, null);
       hostOptionLabels.forEach((label) => {
-        label.textContent = '—';
+        const optionIndex = Number(label.dataset.hostOption);
+        renderOptionWithImage(label, hostOptionImages[optionIndex], null);
       });
       renderSpecialistQuestionBoard();
     } else {
@@ -1271,11 +1386,12 @@ async function initialiseHostFirebase() {
         ? `Round ${round} · Question ${questionIndex + 1} of ${totalQuestions}`
         : `Round ${round} · Question ${questionIndex + 1}`;
       hostQuestionText.textContent = livePublicQuestion?.text || 'Waiting for the question to load…';
+      renderImageFrame(hostQuestionImageFrame, hostQuestionImage, hostQuestionImageCredit, livePublicQuestion?.image);
       answerGrid.hidden = false;
       specialistQuestionBoard.hidden = true;
       hostOptionLabels.forEach((label) => {
         const optionIndex = Number(label.dataset.hostOption);
-        label.textContent = options[optionIndex] || '—';
+        renderOptionWithImage(label, hostOptionImages[optionIndex], options[optionIndex]);
       });
     }
 
@@ -1331,17 +1447,19 @@ async function initialiseHostFirebase() {
         return {
           label: subject.title,
           value: Number.isInteger(correctIndex)
-            ? `${answerLetter(correctIndex)} — ${options[correctIndex] || 'Correct answer'}`
+            ? `${answerLetter(correctIndex)} — ${options[correctIndex] ? optionText(options[correctIndex]) : 'Correct answer'}`
             : 'Revealing…',
           complete: Number.isInteger(correctIndex),
         };
       });
       revealProgressLabel.textContent = `Specialist answer reveal — question ${questionIndex + 1}`;
       revealQuestionText.textContent = 'Players answered different questions from their chosen subjects.';
+      renderImageFrame(hostRevealImageFrame, hostRevealImage, hostRevealImageCredit, null);
       revealAnswerBox.hidden = true;
       specialistRevealBoard.hidden = false;
       revealExplanation.textContent = 'Correct answers for each specialist subject are shown below.';
       renderSpecialistRows(specialistRevealBoard, rows);
+      renderSpecialistDistributions(hostAnswerDistribution);
       renderLeaderboard(revealLeaderboard);
       return;
     }
@@ -1355,14 +1473,17 @@ async function initialiseHostFirebase() {
 
     revealProgressLabel.textContent = `Answer reveal — question ${questionIndex + 1}`;
     revealQuestionText.textContent = liveReveal?.text || packQuestion?.text || 'Question text unavailable';
+    renderImageFrame(hostRevealImageFrame, hostRevealImage, hostRevealImageCredit, liveReveal?.image || packQuestion?.image);
     revealAnswerBox.hidden = false;
     specialistRevealBoard.hidden = true;
     if (Number.isInteger(correctIndex)) {
-      revealCorrectAnswer.textContent = `${answerLetter(correctIndex)} — ${options[correctIndex] || 'Correct answer'}`;
+      revealCorrectAnswer.textContent = `${answerLetter(correctIndex)} — ${options[correctIndex] ? optionText(options[correctIndex]) : 'Correct answer'}`;
     } else {
       revealCorrectAnswer.textContent = 'Correct answer unavailable';
     }
     revealExplanation.textContent = liveReveal?.explanation || packQuestion?.explanation || 'No explanation is available for this question.';
+    const distribution = liveReveal?.distribution || distributionCounts(liveAnswers?.[questionIndex]);
+    renderAnswerDistribution(hostAnswerDistribution, distribution, correctIndex);
     renderLeaderboard(revealLeaderboard);
   }
 
@@ -1558,12 +1679,17 @@ async function initialiseHostFirebase() {
         if (!question || !Number.isInteger(question.correctIndex)) {
           throw new Error(`The correct answer for specialist subject “${subject.title}” could not be loaded from the host-only pack.`);
         }
+        const subjectUids = Object.entries(players)
+          .filter(([, player]) => player?.specialistSubject === subjectId)
+          .map(([uid]) => uid);
         specialistReveals[subjectId] = {
           questionIndex,
           correctIndex: question.correctIndex,
           explanation: question.explanation || '',
           text: question.text,
-          options: [...question.options],
+          options: question.options.map(publicOptionFor),
+          ...(question.image ? { image: { ...question.image } } : {}),
+          distribution: distributionCounts(answers?.[questionIndex], subjectUids),
           title: subject.title,
         };
       });
@@ -1580,7 +1706,9 @@ async function initialiseHostFirebase() {
         correctIndex: question.correctIndex,
         explanation: question.explanation || '',
         text: question.text,
-        options: [...question.options],
+        options: question.options.map(publicOptionFor),
+        ...(question.image ? { image: { ...question.image } } : {}),
+        distribution: distributionCounts(answers?.[questionIndex]),
         round: roundForStandardIndex(standardIndex, sessionMeta),
       };
       updates[`sessions/${activeRoomCode}/specialistReveal`] = null;
@@ -1670,7 +1798,8 @@ async function initialiseHostFirebase() {
           index: questionIndex,
           title: subject.title,
           text: question.text,
-          options: [...question.options],
+          options: question.options.map(publicOptionFor),
+          ...(question.image ? { image: { ...question.image } } : {}),
           timeLimitSeconds: question.timeLimitSeconds,
         };
       });

@@ -1,4 +1,5 @@
 import { createQuizAudio } from './quiz-audio.js';
+import { arrayLikeToArray, optionImage, optionText } from './question-pack.js';
 
 const joinCard = document.querySelector('#join-card');
 const gameCard = document.querySelector('#game-card');
@@ -20,8 +21,12 @@ const specialistSelectCopy = document.querySelector('#specialist-select-copy');
 const specialistSubjectList = document.querySelector('#specialist-subject-list');
 const playerQuestionLabel = document.querySelector('#player-question-label');
 const playerQuestionText = document.querySelector('#player-question-text');
+const playerQuestionImageFrame = document.querySelector('#player-question-image-frame');
+const playerQuestionImage = document.querySelector('#player-question-image');
+const playerQuestionImageCredit = document.querySelector('#player-question-image-credit');
 const playerTimer = document.querySelector('#player-timer');
 const playerOptionLabels = document.querySelectorAll('[data-player-option]');
+const playerOptionImages = document.querySelectorAll('[data-player-option-image]');
 const answerError = document.querySelector('#answer-error');
 const answerChangeNote = document.querySelector('#answer-change-note');
 const submittedScore = document.querySelector('#submitted-score');
@@ -29,6 +34,10 @@ const submittedPosition = document.querySelector('#submitted-position');
 const playerRevealTitle = document.querySelector('#player-reveal-title');
 const playerRevealQuestion = document.querySelector('#player-reveal-question');
 const playerRevealCopy = document.querySelector('#player-reveal-copy');
+const playerRevealImageFrame = document.querySelector('#player-reveal-image-frame');
+const playerRevealImage = document.querySelector('#player-reveal-image');
+const playerRevealImageCredit = document.querySelector('#player-reveal-image-credit');
+const playerAnswerDistribution = document.querySelector('#player-answer-distribution');
 const playerRevealScore = document.querySelector('#player-reveal-score');
 const playerRevealPosition = document.querySelector('#player-reveal-position');
 const playerFinishedCopy = document.querySelector('#player-finished-copy');
@@ -338,6 +347,71 @@ function orderedOptionValues(options) {
   return Object.keys(options).sort((a, b) => Number(a) - Number(b)).map((key) => options[key]);
 }
 
+function renderImageFrame(frame, imageElement, creditElement, image) {
+  if (!image?.url) {
+    frame.hidden = true;
+    imageElement.removeAttribute('src');
+    imageElement.alt = '';
+    creditElement.textContent = '';
+    return;
+  }
+  imageElement.src = image.url;
+  imageElement.alt = image.alt || 'Question image';
+  creditElement.textContent = image.credit || '';
+  creditElement.hidden = !image.credit;
+  frame.hidden = false;
+}
+
+function renderOptionWithImage(label, imageElement, option) {
+  label.textContent = option ? optionText(option) : '—';
+  const image = option ? optionImage(option) : null;
+  if (image?.url) {
+    imageElement.src = image.url;
+    imageElement.alt = image.alt || optionText(option);
+    imageElement.hidden = false;
+  } else {
+    imageElement.removeAttribute('src');
+    imageElement.alt = '';
+    imageElement.hidden = true;
+  }
+}
+
+function renderAnswerDistribution(distribution, correctIndex) {
+  playerAnswerDistribution.innerHTML = '';
+  if (!distribution) {
+    playerAnswerDistribution.hidden = true;
+    return;
+  }
+
+  const counts = arrayLikeToArray(distribution) || [];
+  const total = counts.reduce((sum, count) => sum + (Number(count) || 0), 0);
+  const heading = document.createElement('h3');
+  heading.textContent = 'How players answered';
+  playerAnswerDistribution.append(heading);
+  counts.slice(0, 4).forEach((countValue, index) => {
+    const count = Number(countValue) || 0;
+    const percent = total > 0 ? Math.round((count / total) * 100) : 0;
+    const row = document.createElement('div');
+    row.className = 'distribution-row';
+    row.classList.toggle('is-correct', index === correctIndex);
+    row.setAttribute('aria-label', `${answerLetter(index)}: ${count} answers, ${percent} percent`);
+    const letter = document.createElement('span');
+    letter.textContent = answerLetter(index);
+    const track = document.createElement('div');
+    track.className = 'distribution-track';
+    const fill = document.createElement('div');
+    fill.className = 'distribution-fill';
+    fill.style.width = `${percent}%`;
+    track.append(fill);
+    const countElement = document.createElement('span');
+    countElement.className = 'distribution-count';
+    countElement.textContent = `${count} · ${percent}%`;
+    row.append(letter, track, countElement);
+    playerAnswerDistribution.append(row);
+  });
+  playerAnswerDistribution.hidden = false;
+}
+
 function currentQuestionIndex() {
   return Number.isInteger(liveMeta?.questionIndex) ? liveMeta.questionIndex : 0;
 }
@@ -479,7 +553,7 @@ function ownScorePosition() {
 
 function choiceText(choice, source = currentQuestionSource()) {
   const options = orderedOptionValues(source?.options);
-  return options[choice] || 'your answer';
+  return options[choice] ? optionText(options[choice]) : 'your answer';
 }
 
 function restoreSubmittedAnswer(questionIndex) {
@@ -562,9 +636,10 @@ function renderPlayerQuestion() {
     ? `Specialist round · Question ${questionIndex + 1}`
     : `Round ${round} · Question ${questionIndex + 1}`;
   playerQuestionText.textContent = question?.text || 'Waiting for the question to load…';
+  renderImageFrame(playerQuestionImageFrame, playerQuestionImage, playerQuestionImageCredit, question?.image);
   playerOptionLabels.forEach((label) => {
     const optionIndex = Number(label.dataset.playerOption);
-    label.textContent = options[optionIndex] || '—';
+    renderOptionWithImage(label, playerOptionImages[optionIndex], options[optionIndex]);
   });
   answerButtons.forEach((button) => {
     button.classList.toggle('is-selected', Number(button.dataset.choice) === choice);
@@ -598,6 +673,8 @@ function renderPlayerReveal() {
   const correctLabel = Number.isInteger(correctIndex) ? `${answerLetter(correctIndex)} — ${correctText}` : correctText;
   const lastAwarded = Number(liveScores?.[currentPlayerUser?.uid]?.lastAwarded) || 0;
   playerRevealQuestion.textContent = reveal?.text || 'Question text unavailable';
+  renderImageFrame(playerRevealImageFrame, playerRevealImage, playerRevealImageCredit, reveal?.image);
+  renderAnswerDistribution(reveal?.distribution, correctIndex);
 
   if (!Number.isInteger(correctIndex)) {
     playerRevealTitle.textContent = 'Revealing the answer…';
