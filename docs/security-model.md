@@ -58,7 +58,7 @@ The proposed controls are:
 5. **Controlled answer changing** — players can overwrite only their own answer while the current question remains open.
 6. **Input validation** — names, answer choices, and timestamps are constrained.
 7. **Player cap** — the client enforces the configured seven-player limit. Realtime Database rules cannot count sibling children, so rules focus on per-player write isolation and shape validation.
-8. **Answer read isolation** — the host can read all answers, while a player can read only their own submitted answer for refresh restoration.
+8. **Answer read isolation** — the host can read all answers, while a player can read only their own submitted answer for refresh restoration. Post-reveal answer distributions are host-published aggregate counts and do not expose individual player choices.
 9. **No client access to host allowlist** — `config/hostUids` is not publicly readable or writable.
 10. **Host-only room deletion** — a host can delete only a session whose `meta.hostUid` matches their authenticated UID; players and other hosts cannot delete it.
 11. **Host-private usage memory** — `hostPackUsage/{hostUid}` can be read, written, or reset only by that same allowlisted host, not by players or other hosts.

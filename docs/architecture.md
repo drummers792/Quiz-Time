@@ -155,11 +155,15 @@ sessions/
       index: number
       text: string
       round: number
+      image/
+        url: string
+        alt: string
+        credit: string, optional
       options/
-        0: string
-        1: string
-        2: string
-        3: string
+        0: string or { text?, image? }
+        1: string or { text?, image? }
+        2: string or { text?, image? }
+        3: string or { text?, image? }
 
     specialistSubjects/
       SUBJECT_ID/
@@ -171,21 +175,28 @@ sessions/
         title: string
         text: string
         timeLimitSeconds: number
+        image: object, optional
         options/
-          0: string
-          1: string
-          2: string
-          3: string
+          0: string or { text?, image? }
+          1: string or { text?, image? }
+          2: string or { text?, image? }
+          3: string or { text?, image? }
 
     reveal/
       questionIndex: number
       correctIndex: number
       text: string
+      image: object, optional
       options/
-        0: string
-        1: string
-        2: string
-        3: string
+        0: string or { text?, image? }
+        1: string or { text?, image? }
+        2: string or { text?, image? }
+        3: string or { text?, image? }
+      distribution/
+        0: number
+        1: number
+        2: number
+        3: number
       round: number
       explanation: string, optional
 
@@ -195,11 +206,17 @@ sessions/
         title: string
         correctIndex: number
         text: string
+        image: object, optional
         options/
-          0: string
-          1: string
-          2: string
-          3: string
+          0: string or { text?, image? }
+          1: string or { text?, image? }
+          2: string or { text?, image? }
+          3: string or { text?, image? }
+        distribution/
+          0: number
+          1: number
+          2: number
+          3: number
         explanation: string, optional
 
     players/
@@ -222,7 +239,7 @@ sessions/
         lastResponseMs: number, optional
 ```
 
-Correct answers remain in `questionPacks`, which is readable only by approved host identities. The detailed validation contract is documented in `docs/question-pack-schema.md` and implemented by `js/question-pack.js`. At room creation the host browser shuffles unused standard questions without replacement and stores their stable IDs in `meta.questionOrder`; the selected order is split dynamically using `meta.roundSize`. The host copies only the selected question's text, options, dynamic round number, and time limit into `publicQuestion`. When a question or batch of questions closes, the host writes the reviewed question's `correctIndex`, text, options, and explanation into `reveal`. Host-level usage memory is written to `hostPackUsage` only when a question is publicly shown, never when a lobby is merely created.
+Correct answers remain in `questionPacks`, which is readable only by approved host identities. The detailed validation contract is documented in `docs/question-pack-schema.md` and implemented by `js/question-pack.js`. At room creation the host browser shuffles unused standard questions without replacement and stores their stable IDs in `meta.questionOrder`; the selected order is split dynamically using `meta.roundSize`. The host copies only the selected question's text, optional image metadata, public options, dynamic round number, and time limit into `publicQuestion`. When a question or batch of questions closes, the host writes the reviewed question's `correctIndex`, text, optional image, options, explanation, and aggregate answer distribution into `reveal`. Host-level usage memory is written to `hostPackUsage` only when a question is publicly shown, never when a lobby is merely created.
 
 ## Room codes
 

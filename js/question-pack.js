@@ -3,6 +3,8 @@ const MAX_SPECIALIST_QUESTIONS = 50;
 const MAX_TEXT_LENGTH = 500;
 const MAX_OPTION_LENGTH = 160;
 const MAX_SPECIALIST_SUBJECTS = 8;
+const MAX_IMAGE_URL_LENGTH = 1000;
+const MAX_IMAGE_TEXT_LENGTH = 240;
 
 function isPlainObject(value) {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -106,6 +108,39 @@ function validateString(value, field, errors, { maxLength, optional = false }) {
   }
 }
 
+function validateImage(image, prefix, errors) {
+  if (!isPlainObject(image)) {
+    errors.push(`${prefix} must be an object.`);
+    return;
+  }
+
+  validateString(image.url, `${prefix}.url`, errors, { maxLength: MAX_IMAGE_URL_LENGTH });
+  if (typeof image.url === 'string' && !/^(https:\/\/|assets\/|images\/)/.test(image.url)) {
+    errors.push(`${prefix}.url must be an https URL or an assets/images relative path.`);
+  }
+  validateString(image.alt, `${prefix}.alt`, errors, { maxLength: MAX_IMAGE_TEXT_LENGTH });
+  validateString(image.credit, `${prefix}.credit`, errors, { maxLength: MAX_IMAGE_TEXT_LENGTH, optional: true });
+}
+
+function validateOption(option, prefix, errors) {
+  if (typeof option === 'string') {
+    validateString(option, prefix, errors, { maxLength: MAX_OPTION_LENGTH });
+    return;
+  }
+  if (!isPlainObject(option)) {
+    errors.push(`${prefix} must be a string or an object.`);
+    return;
+  }
+
+  validateString(option.text, `${prefix}.text`, errors, { maxLength: MAX_OPTION_LENGTH, optional: true });
+  if (option.image !== undefined) {
+    validateImage(option.image, `${prefix}.image`, errors);
+  }
+  if (!option.text && !option.image) {
+    errors.push(`${prefix} must contain text, an image, or both.`);
+  }
+}
+
 function validateQuestion(question, prefix, errors) {
   if (!isPlainObject(question)) {
     errors.push(`${prefix} must be an object.`);
@@ -123,8 +158,12 @@ function validateQuestion(question, prefix, errors) {
     errors.push(`${prefix}.options must contain exactly four answers.`);
   } else {
     question.options.forEach((option, optionIndex) => {
-      validateString(option, `${prefix}.options[${optionIndex}]`, errors, { maxLength: MAX_OPTION_LENGTH });
+      validateOption(option, `${prefix}.options[${optionIndex}]`, errors);
     });
+  }
+
+  if (question.image !== undefined) {
+    validateImage(question.image, `${prefix}.image`, errors);
   }
 
   if (!Number.isInteger(question.correctIndex) || question.correctIndex < 0 || question.correctIndex > 3) {
@@ -248,6 +287,43 @@ export function validateQuestionPack(rawPack) {
   return { valid: errors.length === 0, errors, pack };
 }
 
+function publicImageFor(image) {
+  if (!isPlainObject(image)) {
+    return null;
+  }
+  return {
+    url: image.url,
+    alt: image.alt,
+    ...(image.credit ? { credit: image.credit } : {}),
+  };
+}
+
+export function optionText(option) {
+  if (typeof option === 'string') {
+    return option;
+  }
+  return option?.text || option?.image?.alt || 'Image answer';
+}
+
+export function optionImage(option) {
+  return isPlainObject(option?.image) ? publicImageFor(option.image) : null;
+}
+
+export function publicOptionFor(option) {
+  if (typeof option === 'string') {
+    return option;
+  }
+  const publicOption = {};
+  if (typeof option?.text === 'string') {
+    publicOption.text = option.text;
+  }
+  const image = optionImage(option);
+  if (image) {
+    publicOption.image = image;
+  }
+  return publicOption;
+}
+
 export function publicQuestionFor(pack, questionIndex) {
   const question = normalizeQuestionPack(pack).questions?.[questionIndex];
   if (!question) {
@@ -257,7 +333,8 @@ export function publicQuestionFor(pack, questionIndex) {
   return {
     index: questionIndex,
     text: question.text,
-    options: [...question.options],
+    options: question.options.map(publicOptionFor),
+    ...(question.image ? { image: publicImageFor(question.image) } : {}),
     timeLimitSeconds: question.timeLimitSeconds,
     round: Number.isInteger(question.round) ? question.round : 1,
   };

@@ -230,6 +230,23 @@ Recommended MVP decisions:
 - Legacy packs without explicit IDs validate through deterministic migration IDs.
 - Players cannot read or write host usage memory.
 
+## Milestone 7C — picture questions and answer distributions
+
+### Tasks
+
+- Extend the question-pack schema with optional question images and image-capable answer options.
+- Render picture clues and answer images responsively on the TV host screen and phones.
+- Publish aggregate answer-distribution counts with each standard or specialist reveal.
+- Show distributions after reveal without exposing individual player choices.
+
+### Acceptance criteria
+
+- Packs validate image URL/alt/credit fields and reject malformed image options.
+- Text-only packs and randomized question ordering continue to work unchanged.
+- Picture clues and image answer options render on host and player screens, including reveal review.
+- Distribution counts match submitted answers and specialist distributions are filtered per subject.
+- Players cannot infer which individual chose which answer from public reveal state.
+
 ## Milestone 8 — game completion
 
 ### Tasks
