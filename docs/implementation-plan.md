@@ -209,6 +209,27 @@ Recommended MVP decisions:
 - TV progress remains readable with seven players.
 - Scoring treats all subjects equally and remains deterministic.
 
+## Milestone 7B — randomized large-pack selection
+
+### Tasks
+
+- Raise the standard pack capacity to 200 questions and support stable unique question IDs.
+- Let the host choose the number of standard questions and the number of questions per dynamically generated round.
+- Shuffle all currently unused standard questions without replacement when creating a room and store the selected ID order in session metadata.
+- Maintain host-level usage memory under `hostPackUsage/{hostUid}/{packId}`, writing each question only when it is publicly shown.
+- Show total/used/unused counts and cap the selectable question count at the unused count.
+- Provide an explicit host-controlled usage reset for the selected pack.
+- Keep specialist-subject streams unchanged in the first pass.
+
+### Acceptance criteria
+
+- Questions never repeat within a randomized session.
+- Previously shown questions are excluded from later rooms for the same host until usage is reset.
+- Abandoned lobbies do not consume questions.
+- Dynamic round boundaries work with per-round reveal.
+- Legacy packs without explicit IDs validate through deterministic migration IDs.
+- Players cannot read or write host usage memory.
+
 ## Milestone 8 — game completion
 
 ### Tasks

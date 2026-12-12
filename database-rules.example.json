@@ -10,6 +10,12 @@
       ".read": "auth != null && root.child('config').child('hostUids').child(auth.uid).exists()",
       ".write": "auth != null && root.child('config').child('hostUids').child(auth.uid).exists()"
     },
+    "hostPackUsage": {
+      "$hostUid": {
+        ".read": "auth != null && auth.uid === $hostUid && root.child('config').child('hostUids').child(auth.uid).exists()",
+        ".write": "auth != null && auth.uid === $hostUid && root.child('config').child('hostUids').child(auth.uid).exists()"
+      }
+    },
     "sessions": {
       "$sessionId": {
         ".write": "auth != null && root.child('config').child('hostUids').child(auth.uid).exists() && ((!data.exists() && newData.child('meta').child('hostUid').val() === auth.uid) || (!newData.exists() && data.child('meta').child('hostUid').val() === auth.uid))",
