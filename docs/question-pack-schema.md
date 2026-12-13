@@ -2,6 +2,8 @@
 
 A question pack is the host-only source material for a quiz. It is stored in the Realtime Database under `questionPacks/{packId}` and must never be copied wholesale into public session state. Only the current public question text, answer input metadata, index, and time limit are copied into `sessions/{roomCode}/publicQuestion`; `correctIndex`, `correctNumber`, and `explanation` remain host-only until reveal.
 
+A machine-readable JSON Schema for authoring tools lives at `question-packs/question-pack.schema.json`, with generation notes in `question-packs/README.md`. JSON Schema checks the structure, while the application validator in `js/question-pack.js` remains authoritative for cross-field rules such as unique question IDs, specialist step timing equality, and numeric range consistency.
+
 ## Top-level object
 
 ```json
