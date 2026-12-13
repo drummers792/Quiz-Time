@@ -1114,6 +1114,9 @@ async function initialiseHostFirebase() {
         if (!validation.pack.id) {
           throw new Error(`“${file.name}” needs an id before it can be imported.`);
         }
+        if (validatedPacks.some(([packId]) => packId === validation.pack.id)) {
+          throw new Error(`Two selected files use the question-pack id “${validation.pack.id}”.`);
+        }
         validatedPacks.push([validation.pack.id, validation.pack]);
       }
 
