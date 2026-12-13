@@ -1,5 +1,6 @@
 import { createQuizAudio } from './quiz-audio.js';
 import { arrayLikeToArray, isClosestNumberQuestion, optionImage, optionText } from './question-pack.js';
+import { buildRoundTimeline, questionLocationFor } from './round-timeline.js';
 
 const joinCard = document.querySelector('#join-card');
 const gameCard = document.querySelector('#game-card');
@@ -522,6 +523,20 @@ function currentQuestionIndex() {
   return Number.isInteger(liveMeta?.questionIndex) ? liveMeta.questionIndex : 0;
 }
 
+function currentRoundTimeline() {
+  const roundCount = Number.isInteger(liveMeta?.roundCount) ? liveMeta.roundCount : 0;
+  return buildRoundTimeline({
+    roundCount,
+    roundTypes: liveMeta?.roundTypes,
+    standardQuestionCount: Number.isInteger(liveMeta?.questionCount) ? liveMeta.questionCount : 0,
+    specialistQuestionCount: Number.isInteger(liveMeta?.specialistQuestionCount) ? liveMeta.specialistQuestionCount : 0,
+  });
+}
+
+function questionLocation(questionIndex) {
+  return questionLocationFor(currentRoundTimeline(), questionIndex);
+}
+
 function orderedSpecialistSubjectEntries() {
   return Object.entries(liveSpecialistSubjects || {})
     .sort(([, a], [, b]) => String(a?.title || '').localeCompare(String(b?.title || '')));
@@ -548,6 +563,9 @@ function roundTypeCopy(round) {
   if (type === 'double-points') {
     return ' · Double Points';
   }
+  if (type === 'specialist') {
+    return ' · Specialist';
+  }
   return '';
 }
 
@@ -564,6 +582,13 @@ function roundIntroContent(round, type) {
       title: 'Double Points round!',
       typeLabel: 'Double points',
       copy: 'Correct answers are worth twice as much in this round.',
+    };
+  }
+  if (type === 'specialist') {
+    return {
+      title: 'Specialist subject round!',
+      typeLabel: 'Chosen subjects',
+      copy: 'Answer questions from the specialist subject you chose.',
     };
   }
   return {
@@ -805,9 +830,10 @@ function renderPlayerCountdown() {
 function renderPlayerRoundIntro() {
   const round = Number.isInteger(liveMeta?.roundIntroRound) ? liveMeta.roundIntroRound : 1;
   const roundTypes = arrayLikeToArray(liveMeta?.roundTypes) || [];
-  const type = ['lightning', 'double-points'].includes(liveMeta?.roundIntroType)
+  const supportedTypes = ['lightning', 'double-points', 'specialist'];
+  const type = supportedTypes.includes(liveMeta?.roundIntroType)
     ? liveMeta.roundIntroType
-    : roundTypes[round - 1] === 'lightning' || roundTypes[round - 1] === 'double-points'
+    : supportedTypes.includes(roundTypes[round - 1])
       ? roundTypes[round - 1]
       : 'standard';
   const content = roundIntroContent(round, type);
@@ -834,8 +860,11 @@ function renderPlayerQuestion() {
   const submittedAnswer = currentSubmittedAnswer(questionIndex);
   const choice = submittedAnswer?.choice ?? null;
   const round = Number.isInteger(question?.round) ? question.round : 1;
+  const location = questionLocation(questionIndex);
+  const specialistStep = (location?.specialistStepIndex ?? 0) + 1;
+  const specialistRoundPrefix = location?.round > 0 ? `Round ${location.round} · ` : '';
   playerQuestionLabel.textContent = specialistQuestionMode()
-    ? `Specialist round · Question ${questionIndex + 1}`
+    ? `${specialistRoundPrefix}Specialist · Question ${specialistStep}`
     : `Round ${round}${roundTypeCopy(round)} · Question ${questionIndex + 1}`;
   playerQuestionText.textContent = question?.text || 'Waiting for the question to load…';
   renderImageFrame(playerQuestionImageFrame, playerQuestionImage, playerQuestionImageCredit, question?.image);
@@ -994,13 +1023,15 @@ function scoreBreakdownRoundEntries(breakdown) {
 }
 
 function scoreBreakdownQuestionEntries(breakdown) {
-  const specialistCount = Number.isInteger(liveMeta?.specialistQuestionCount) ? liveMeta.specialistQuestionCount : 0;
   return Object.keys(breakdown?.questions || {})
     .sort((a, b) => Number(a) - Number(b))
     .map((key) => {
       const questionIndex = Number(key);
+      const location = questionLocation(questionIndex);
       return {
-        label: questionIndex < specialistCount ? `S${questionIndex + 1}` : `Q${questionIndex - specialistCount + 1}`,
+        label: location?.mode === 'specialist'
+          ? `S${location.specialistStepIndex + 1}`
+          : `Q${(location?.standardIndex ?? questionIndex) + 1}`,
         points: Number(breakdown.questions[key]) || 0,
       };
     });
