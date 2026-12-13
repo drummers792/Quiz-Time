@@ -131,7 +131,7 @@ The optional specialist round is not randomized in this version.
 
 ## Optional specialist round
 
-A pack may include one optional specialist round. It is additional host-only source material and is independent from the standard `questions` list. The host can include or skip it when starting a session.
+A pack may include one optional specialist round. It is additional host-only source material and is independent from the standard `questions` list. The host can include it by choosing Specialist subject for one round when starting a session.
 
 ```json
 {
