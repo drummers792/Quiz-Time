@@ -284,6 +284,22 @@ Recommended MVP decisions:
 - Final host and player results summarize points by round, with question-level detail available.
 - Legacy rooms using `roundSize` remain playable.
 
+## Milestone 7F — theatrical round transitions
+
+### Tasks
+
+- Introduce each standard round with a short synchronized TV-and-phone transition before the first question.
+- Give Standard, Lightning, and Double Points rounds distinct presentation copy, motion, and colour treatment.
+- Let Buzz announce the round and its rules on the TV.
+- Let the host skip the transition with a **Start round** control without weakening answer timing rules.
+
+### Acceptance criteria
+
+- Round transitions occur at the start of every standard round, including after per-round and end-of-game review batches.
+- Answers are not accepted while `round-intro` is active.
+- Manual and automatic rooms complete each transition reliably, including after host or player refresh.
+- Specialist-round behaviour remains unchanged.
+
 ## Milestone 8 — game completion
 
 ### Tasks
