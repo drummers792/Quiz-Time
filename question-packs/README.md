@@ -23,4 +23,16 @@ npx ajv-cli validate --spec=draft2020 \
 
 The application validator in `js/question-pack.js` remains authoritative because it also checks the cross-field rules above.
 
+## Adding packs to the quiz
+
+Real packs are imported directly into the host-only Firebase database rather than added to the static site:
+
+1. Give the file a top-level `"id"`; this becomes the `questionPacks/{packId}` database key.
+2. Sign in on `host.html` with an approved host account.
+3. In **Question pack**, choose **Import pack files** and select one or more `.json` files.
+4. Quiz-Time validates every selected file before writing anything. A JSON syntax or validation failure is shown on the host page.
+5. After import, select the pack in **Available packs** and create the room as normal.
+
+The local files are read by the host browser and written to Firebase; they are not uploaded to GitHub. Re-importing an existing `id` overwrites that pack, so do not replace a pack while a live room is using it. For revised quiz content, either keep every existing question `id` stable or use a new pack `id` so usage history starts cleanly.
+
 Do not commit real quiz packs with answers to this public/static repository unless you are comfortable with players reading the answers. Import real host-only packs into Firebase instead; files in this directory are examples and authoring aids.
