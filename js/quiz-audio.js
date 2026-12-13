@@ -96,6 +96,46 @@ export function createQuizAudio({
     return !muted && context?.state === 'running';
   }
 
+  function decodeAudioData(audioContext, data) {
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      const succeed = (buffer) => {
+        if (!settled) {
+          settled = true;
+          resolve(buffer);
+        }
+      };
+      const fail = (error) => {
+        if (!settled) {
+          settled = true;
+          reject(error);
+        }
+      };
+
+      try {
+        const promise = audioContext.decodeAudioData(data, succeed, fail);
+        if (promise?.then) {
+          promise.then(succeed, fail);
+        }
+      } catch (error) {
+        fail(error);
+      }
+    });
+  }
+
+  function primeContextOutput(audioContext) {
+    try {
+      const silentBuffer = audioContext.createBuffer(1, 1, 22050);
+      const source = audioContext.createBufferSource();
+      source.buffer = silentBuffer;
+      source.connect(audioContext.destination);
+      source.onended = () => source.disconnect();
+      source.start(0);
+    } catch (error) {
+      // Some browsers do not need or allow the silent-priming workaround.
+    }
+  }
+
   async function loadBuffer(url) {
     if (buffers.has(url)) {
       return buffers.get(url);
@@ -110,7 +150,7 @@ export function createQuizAudio({
         }
         return response.arrayBuffer();
       })
-      .then((data) => context.decodeAudioData(data))
+      .then((data) => decodeAudioData(context, data))
       .then((buffer) => {
         buffers.set(url, buffer);
         bufferPromises.delete(url);
@@ -143,6 +183,7 @@ export function createQuizAudio({
         if (resumeAttempt?.catch) {
           resumeAttempt.catch(() => {});
         }
+        primeContextOutput(audioContext);
       } catch (error) {
         // A non-activation event can fail; a later tap retries.
       }
