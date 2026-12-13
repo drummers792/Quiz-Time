@@ -344,10 +344,11 @@ export function createQuizAudio({
       return null;
     }
     const voices = window.speechSynthesis.getVoices();
-    return voices.find((voice) => /natural|neural|aria|andrew|brian|guy|sonia|libby/i.test(voice.name) && /^en/i.test(voice.lang))
+    return voices.find((voice) => /natural|neural|ryan|sonia|libby|connor|mitchell/i.test(voice.name) && /^en[-_](GB|IE|AU|NZ)/i.test(voice.lang))
+      || voices.find((voice) => /^en[-_](GB|IE|AU|NZ)/i.test(voice.lang) && /daniel|george|arthur|brian|male|ryan/i.test(voice.name))
+      || voices.find((voice) => /^en[-_](GB|IE|AU|NZ)/i.test(voice.lang))
+      || voices.find((voice) => /natural|neural|aria|andrew|brian|guy/i.test(voice.name) && /^en/i.test(voice.lang))
       || voices.find((voice) => /google.*english/i.test(voice.name))
-      || voices.find((voice) => /en[-_]GB/i.test(voice.lang) && /daniel|george|arthur|brian|male/i.test(voice.name))
-      || voices.find((voice) => /en[-_]GB/i.test(voice.lang))
       || voices.find((voice) => /^en/i.test(voice.lang))
       || voices[0]
       || null;

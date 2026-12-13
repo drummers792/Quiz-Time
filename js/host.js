@@ -761,27 +761,31 @@ async function initialiseHostFirebase() {
     return 'Standard';
   }
 
+  function roundIntroAudioPath(round, type) {
+    return `assets/audio/buzz-round-${round}-${type}.mp3`;
+  }
+
   function roundIntroContent(round, type) {
     if (type === 'lightning') {
       return {
         title: 'Lightning round!',
         copy: 'Timers are halved. Trust your first instinct and answer fast.',
-        quip: `Round ${round} is a Lightning round! Timers are halved, so answer fast and trust your first instinct!`,
+        quip: `Round ${round}: Lightning! Trust your first instinct!`,
       };
     }
     if (type === 'double-points') {
       return {
         title: 'Double Points round!',
         copy: 'Correct answers are worth twice as much in this round.',
-        quip: `Round ${round} is a Double Points round! Every correct answer is worth twice as much. Fortune favours the fast and accurate!`,
+        quip: `Round ${round}: Double Points! Answers score double!`,
       };
     }
     return {
       title: `Round ${round}`,
       copy: 'Standard scoring and the full question timer. Settle in — but not too comfortably.',
       quip: round === 1
-        ? 'Round one! Standard scoring, full thinking time. Let the brain games begin!'
-        : `Round ${round}! Back to standard scoring. Steady minds, sharp fingers!`,
+        ? 'Round one! Let the brain games begin!'
+        : `Round ${round}! Steady minds, sharp fingers!`,
     };
   }
 
@@ -1712,7 +1716,11 @@ async function initialiseHostFirebase() {
       hostRoundIntroAnnouncementKey = announcementKey;
       setQuip(content.quip);
       hostAudio.play('start');
-      hostAudio.speak(content.quip, { rate: 1.02, pitch: 0.95 });
+      void hostAudio.playVoiceClip(roundIntroAudioPath(round, type)).then((speaking) => {
+        if (!speaking && liveMeta?.state === 'round-intro' && hostRoundIntroAnnouncementKey === announcementKey) {
+          hostAudio.speak(content.quip, { rate: 1.02, pitch: 0.95 });
+        }
+      });
     }
   }
 
@@ -2330,6 +2338,8 @@ async function initialiseHostFirebase() {
       const revealThrough = Number.isInteger(meta.revealThrough) ? meta.revealThrough : questionIndex;
       if (revealIndex < revealThrough) {
         await revealQuestionAt(revealIndex + 1, revealThrough);
+      } else if (questionIndex >= totalQuestionCount(meta) - 1) {
+        await finishGame();
       } else {
         await startStandardQuestionFlow(questionIndex + 1);
       }
