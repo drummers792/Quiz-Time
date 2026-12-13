@@ -1,69 +1,62 @@
 # Quiz-Time
 
-Quiz-Time is a planned browser-based multiplayer quiz game. A quizmaster displays the host screen on a TV, while up to seven contestants join and answer from their phone browsers. No phone app installation is required.
+Quiz-Time is a live browser-based multiplayer party quiz. A quizmaster displays the host screen on a TV while up to seven contestants join and answer from their phone browsers; no phone app installation is required.
 
-## Project status
+## Current status
 
-This repository contains the proposed architecture, Firebase configuration, security model, implementation roadmap, static application shell, animated Buzz host presentation, Firebase client authentication integration, host-only question-pack validation/import/listing, the live room lobby implementation, realtime question flow, changeable answers, configurable reveal timing and question timers, selectable question-flow automation, fixed or speed-bonus scoring, concurrent specialist-subject rounds, randomized large-pack selection with host-level usage memory, live final results, and host-confirmed room-data cleanup.
+The Firebase-backed game is implemented and emulator-tested, including:
 
-## High-level design
+- secure host sign-in and anonymous player sign-in;
+- room codes, QR joining, live lobbies, rejoining, and room cleanup;
+- multiple-choice, picture, and closest-number questions;
+- optional concurrent specialist-subject rounds;
+- configurable rounds with Standard, Lightning, and Double Points types;
+- theatrical round transitions with Buzz, the animated virtual host;
+- changeable answers, configurable reveal timing, automation, and question timer overrides;
+- fixed or speed-bonus scoring with final round/question breakdowns;
+- randomized selection from large question packs with host-level usage memory;
+- host and player sound controls;
+- an audience presentation mode that hides host controls on the TV display.
 
-- **GitHub Pages** hosts the static HTML, CSS, and JavaScript.
+## Architecture
+
+- **GitHub Pages** hosts the static HTML, CSS, JavaScript, images, and audio.
 - **Firebase Realtime Database** synchronizes room state, players, answers, and scores.
 - **Firebase Anonymous Authentication** identifies contestants without requiring player accounts.
-- **Firebase Email/Password sign-in** identifies the quiz host on the TV browser, with Google sign-in available as a secondary option.
-- **Firebase Security Rules** ensure that only the approved host account can create/control games and that players cannot alter scores or read hidden answers.
-- A TV browser displays the lobby, questions, answer progress, and leaderboard.
-- Phones act as answer controllers using a room code or QR code.
+- **Firebase Email/Password sign-in** identifies the quiz host, with Google sign-in available as a secondary option.
+- **Firebase Security Rules** ensure that only approved host users can control games and that players cannot alter scores or read hidden answers.
 
-The initial target is one host display plus up to seven simultaneous players, comfortably within the free Firebase Spark-plan connection allowance.
+The initial target is one host display plus up to seven simultaneous players, comfortably within normal small-party usage.
+
+## GitHub Pages deployment checklist
+
+1. Merge the current release branch into `main`.
+2. Publish `database-rules.example.json` to the Firebase Realtime Database rules.
+3. Enable GitHub Pages for the repository root or chosen publishing branch.
+4. Add the GitHub Pages hostname to Firebase Authentication authorized domains.
+5. Confirm Anonymous Authentication, Email/Password sign-in, and the host account exist in Firebase.
+6. Import or create a validated host-only question pack.
+7. Smoke-test hosting, phone joining, answering, reveal, scoring, sound unlock, and room cleanup from the public HTTPS URL.
+
+## Local development
+
+Serve the repository root over HTTP, then open `index.html` through that server:
+
+```sh
+python3 -m http.server 8081
+```
+
+Use the Firebase emulator suite for repeatable end-to-end testing. Do not use production player data or the real host password in emulator tests.
 
 ## Documentation
 
-- [Proposed architecture](docs/architecture.md)
+- [Architecture](docs/architecture.md)
 - [Security and abuse-control model](docs/security-model.md)
 - [Firebase setup guide](docs/firebase-setup.md)
 - [Question-pack schema](docs/question-pack-schema.md)
 - [Implementation roadmap](docs/implementation-plan.md)
 - [Example Realtime Database rules](database-rules.example.json)
 
-## Important security principle
+## Security principle
 
 The public website must never contain a database master key, Firebase service-account credential, embedded host password, or hidden correct answers. The Firebase web configuration object is public by design, but authorization must be enforced by Firebase Authentication and Security Rules.
-
-A password prompt in client-side JavaScript is not sufficient protection because anyone can inspect a public web page. Host access will therefore be based on a real Firebase-authenticated identity.
-
-## MVP scope
-
-Included:
-
-- one quiz host;
-- up to seven simultaneous players;
-- multiple-choice questions;
-- room creation and joining;
-- question timer;
-- answer changes until the question timer closes;
-- host-controlled progression;
-- scoring and final leaderboard;
-- free-tier hosting and database operation.
-
-Deferred until after the MVP:
-
-- teams;
-- player accounts;
-- multiple simultaneous rooms at scale;
-- server-authoritative scoring;
-- App Check enforcement;
-- advanced anti-cheating measures;
-- question-pack editing UI;
-- automated cleanup of old sessions.
-
-## Immediate next steps
-
-1. Create and configure the Firebase project.
-2. Enable Anonymous Authentication and Email/Password sign-in, with Google sign-in optional.
-3. Create the Realtime Database in locked mode.
-4. Review and adapt the example security rules.
-5. Implement the static host/player frontend.
-6. Test locally using the Firebase emulator suite.
-7. Deploy the static site through GitHub Pages.

@@ -2,7 +2,16 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#07101f">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Quiz-Time">
+  <link rel="icon" href="assets/icons/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+  <link rel="manifest" href="site.webmanifest">
   <title>Host — Quiz-Time</title>
   <meta name="description" content="Quiz-Time TV host display.">
   <link rel="stylesheet" href="css/styles.css">
@@ -15,7 +24,8 @@
     </a>
     <div class="header-actions">
       <button class="button button--ghost button--small sound-toggle" type="button" id="sound-toggle" aria-pressed="false">Enable sound</button>
-      <span class="status-pill">Static shell preview</span>
+      <span class="status-pill">Live host console</span>
+      <button class="button button--ghost button--small" type="button" id="presentation-toggle" aria-pressed="false" title="Hide host controls for the TV display. Press Escape to exit.">Present</button>
       <a class="button button--ghost button--small" href="index.html">Back home</a>
     </div>
   </header>
@@ -148,17 +158,6 @@
       </section>
 
       <aside class="host-sidebar" aria-label="Host controls">
-        <section class="control-card" id="preview-states-card">
-          <h2>Preview states</h2>
-          <p>Switch the TV display through the planned game states.</p>
-          <div class="preview-tabs" role="group" aria-label="Preview host screen state">
-            <button class="preview-tab" type="button" data-state-button="lobby" aria-pressed="true">Lobby</button>
-            <button class="preview-tab" type="button" data-state-button="question" aria-pressed="false">Question</button>
-            <button class="preview-tab" type="button" data-state-button="reveal" aria-pressed="false">Reveal</button>
-            <button class="preview-tab" type="button" data-state-button="finished" aria-pressed="false">Final</button>
-          </div>
-        </section>
-
         <section class="control-card" id="host-auth-card">
           <h2>Host sign-in</h2>
           <p>Use the host email and password created in Firebase Authentication. Google sign-in remains available as an optional secondary method.</p>
@@ -178,12 +177,6 @@
 
           <p class="form-error" id="host-auth-error" role="alert" hidden></p>
 
-          <dl class="diagnostic-list" aria-label="Development diagnostics">
-            <div><dt>Authentication</dt><dd id="auth-diagnostic">Starting</dd></div>
-            <div><dt>Network</dt><dd id="network-diagnostic">Checking</dd></div>
-            <div><dt>Database</dt><dd id="database-diagnostic">Not connected</dd></div>
-            <div><dt>Host UID</dt><dd id="uid-diagnostic">None</dd></div>
-          </dl>
         </section>
 
         <section class="control-card" id="question-pack-card">
@@ -263,22 +256,11 @@
           <p class="pack-status" id="room-status">No live room.</p>
           <p class="form-error" id="room-error" role="alert" hidden></p>
         </section>
-
-        <section class="control-card">
-          <h3>Integration checklist</h3>
-          <ul class="check-list">
-            <li>Configure Firebase project</li>
-            <li>Add public web config</li>
-            <li>Enable email/password and anonymous auth</li>
-            <li>Create host user in Firebase Authentication</li>
-            <li>Import or create a validated question pack</li>
-            <li>Connect realtime room state</li>
-            <li>Validate security rules in emulator</li>
-          </ul>
-        </section>
       </aside>
     </div>
   </main>
+
+  <button class="button button--primary button--small presentation-exit" type="button" id="presentation-exit-button" hidden title="Return to host controls">Exit presentation</button>
 
   <script src="js/vendor/qrcode-generator.js"></script>
   <script type="module" src="js/host.js"></script>
