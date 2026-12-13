@@ -1,0 +1,88 @@
+{
+  "frameCount": 8,
+  "frameWidth": 356,
+  "frameHeight": 503,
+  "sheetColumns": 4,
+  "sheetRows": 2,
+  "durationMs": 140,
+  "loopingPreview": "buzz-motion-sequence.webp",
+  "spriteSheet": "buzz-motion-sprite-sheet.webp",
+  "anchor": {
+    "x": 0.5,
+    "y": 1.0
+  },
+  "frames": [
+    {
+      "index": 1,
+      "label": "standing-neutral",
+      "file": "buzz-motion-frame-01.webp",
+      "sheetCell": {
+        "column": 0,
+        "row": 0
+      }
+    },
+    {
+      "index": 2,
+      "label": "raising-right-arm",
+      "file": "buzz-motion-frame-02.webp",
+      "sheetCell": {
+        "column": 1,
+        "row": 0
+      }
+    },
+    {
+      "index": 3,
+      "label": "right-arm-high-wave",
+      "file": "buzz-motion-frame-03.webp",
+      "sheetCell": {
+        "column": 2,
+        "row": 0
+      }
+    },
+    {
+      "index": 4,
+      "label": "right-arm-sweeping-sideways",
+      "file": "buzz-motion-frame-04.webp",
+      "sheetCell": {
+        "column": 3,
+        "row": 0
+      }
+    },
+    {
+      "index": 5,
+      "label": "pointing-at-viewer",
+      "file": "buzz-motion-frame-05.webp",
+      "sheetCell": {
+        "column": 0,
+        "row": 1
+      }
+    },
+    {
+      "index": 6,
+      "label": "leaning-forward-presenting",
+      "file": "buzz-motion-frame-06.webp",
+      "sheetCell": {
+        "column": 1,
+        "row": 1
+      }
+    },
+    {
+      "index": 7,
+      "label": "celebratory-jump-start",
+      "file": "buzz-motion-frame-07.webp",
+      "sheetCell": {
+        "column": 2,
+        "row": 1
+      }
+    },
+    {
+      "index": 8,
+      "label": "mid-air-celebration",
+      "file": "buzz-motion-frame-08.webp",
+      "sheetCell": {
+        "column": 3,
+        "row": 1
+      }
+    }
+  ]
+}
