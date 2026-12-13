@@ -302,6 +302,7 @@ const networkDiagnostic = document.querySelector('#network-diagnostic');
 const databaseDiagnostic = document.querySelector('#database-diagnostic');
 const uidDiagnostic = document.querySelector('#uid-diagnostic');
 const packSelect = document.querySelector('#pack-select');
+const specialistPackSelect = document.querySelector('#specialist-pack-select');
 const importSamplePackButton = document.querySelector('#import-sample-pack-button');
 const importPackFileButton = document.querySelector('#import-pack-file-button');
 const importPackFileInput = document.querySelector('#import-pack-file-input');
@@ -510,6 +511,11 @@ function resetQuestionPackUi(message = 'Sign in to load packs.') {
   option.textContent = 'Sign in to load packs';
   packSelect.append(option);
   packSelect.disabled = true;
+  specialistPackSelect.innerHTML = '';
+  const specialistOption = document.createElement('option');
+  specialistOption.textContent = 'Sign in to load packs';
+  specialistPackSelect.append(specialistOption);
+  specialistPackSelect.disabled = true;
   importSamplePackButton.disabled = true;
   importPackFileButton.disabled = true;
   refreshPacksButton.disabled = true;
@@ -595,6 +601,8 @@ async function initialiseHostFirebase() {
   let activeHostUser = null;
   let selectedPackId = '';
   let selectedPack = null;
+  let selectedSpecialistPackId = '';
+  let selectedSpecialistPack = null;
   let selectedPackUsage = {};
   let usageLoadToken = 0;
   let usageLoadedForPack = '';
@@ -648,12 +656,20 @@ async function initialiseHostFirebase() {
     return selectedPack;
   }
 
+  function specialistPackForActiveRoom(meta = liveMeta) {
+    const packId = meta?.specialistPackId || meta?.packId;
+    if (packId && loadedPacks.has(packId)) {
+      return loadedPacks.get(packId);
+    }
+    return selectedSpecialistPack || selectedPack;
+  }
+
   function packHasSpecialistRound(pack) {
     return specialistQuestionCount(pack) > 0;
   }
 
   function roomHasSpecialistRound(meta = liveMeta) {
-    return meta?.specialistEnabled === true && packHasSpecialistRound(packForActiveRoom());
+    return meta?.specialistEnabled === true && packHasSpecialistRound(specialistPackForActiveRoom(meta));
   }
 
   function specialistStepCount(meta = liveMeta) {
@@ -662,7 +678,7 @@ async function initialiseHostFirebase() {
     }
     return Number.isInteger(meta?.specialistQuestionCount) && meta.specialistQuestionCount > 0
       ? meta.specialistQuestionCount
-      : specialistQuestionCount(packForActiveRoom());
+      : specialistQuestionCount(specialistPackForActiveRoom(meta));
   }
 
   function roundTimelineFor(meta = liveMeta) {
@@ -758,10 +774,10 @@ async function initialiseHostFirebase() {
     if (!isSpecialistQuestionIndex(questionIndex, meta)) {
       return selectedQuestionEntryAt(pack, standardQuestionIndexFor(questionIndex, meta), meta)?.question || null;
     }
-    return specialistQuestionFor(pack, player?.specialistSubject, specialistStepIndexFor(questionIndex, meta));
+    return specialistQuestionFor(specialistPackForActiveRoom(meta), player?.specialistSubject, specialistStepIndexFor(questionIndex, meta));
   }
 
-  function playerHasValidSpecialistSubject(player, pack = packForActiveRoom()) {
+  function playerHasValidSpecialistSubject(player, pack = specialistPackForActiveRoom()) {
     return specialistSubjectEntries(pack).some(([subjectId]) => subjectId === player?.specialistSubject);
   }
 
@@ -770,7 +786,7 @@ async function initialiseHostFirebase() {
     return entries.length > 0 && entries.every(([, player]) => playerHasValidSpecialistSubject(player));
   }
 
-  function specialistTitle(subjectId, pack = packForActiveRoom()) {
+  function specialistTitle(subjectId, pack = specialistPackForActiveRoom()) {
     return specialistSubjectEntries(pack).find(([id]) => id === subjectId)?.[1]?.title || 'Not chosen';
   }
 
@@ -908,8 +924,8 @@ async function initialiseHostFirebase() {
     if (specialistRoundCount > 1) {
       return { error: 'Choose Specialist subject for only one round.', stats };
     }
-    if (specialistRoundCount === 1 && !packHasSpecialistRound(selectedPack)) {
-      return { error: 'The selected pack does not contain a specialist subject round.', stats };
+    if (specialistRoundCount === 1 && !packHasSpecialistRound(selectedSpecialistPack)) {
+      return { error: 'Select a specialist subject pack containing a specialist round.', stats };
     }
 
     const standardRoundCount = roundCount - specialistRoundCount;
@@ -973,11 +989,15 @@ async function initialiseHostFirebase() {
     automationModeSelect.disabled = Boolean(activeRoomCode);
     questionTimeLimitInput.disabled = Boolean(activeRoomCode);
     scoringModeSelect.disabled = Boolean(activeRoomCode);
-    questionCountInput.disabled = Boolean(activeRoomCode);
+    const configuredTypes = configuredRoundTypes(Number(roundCountInput.value));
+    const configuredStandardRoundCount = configuredTypes.filter((type) => type !== 'specialist').length;
+    questionCountInput.disabled = Boolean(activeRoomCode) || configuredStandardRoundCount === 0;
     roundCountInput.disabled = Boolean(activeRoomCode);
     roundTypeSelectElements().forEach((select) => {
       select.disabled = Boolean(activeRoomCode);
     });
+    const hasSpecialistPacks = [...loadedPacks.values()].some((pack) => packHasSpecialistRound(pack));
+    specialistPackSelect.disabled = !activeHostUser || Boolean(activeRoomCode) || !hasSpecialistPacks;
     resetUsageButton.disabled = Boolean(activeRoomCode) || !selectedPack || usageLoadedForPack !== selectedPackId || usageStatsForSelectedPack().used === 0;
     renderPackUsageStatus();
     updateGameControls();
@@ -1033,12 +1053,19 @@ async function initialiseHostFirebase() {
       return;
     }
     const specialistCount = specialistQuestionCount(selectedPack);
+    const standardCount = selectedPack.questions?.length || 0;
     packStatus.textContent = specialistCount > 0
-      ? `Selected “${selectedPack.title}” — ${selectedPack.questions.length} standard questions plus a ${specialistCount}-step specialist round. Correct answers remain host-only.`
-      : `Selected “${selectedPack.title}” — ${selectedPack.questions.length} questions. Correct answers remain host-only.`;
-    questionCountInput.max = String(Math.min(MAX_QUESTIONS_PER_ROUND, selectedPack.questions.length));
-    questionCountInput.value = String(Math.min(5, selectedPack.questions.length));
+      ? `Selected “${selectedPack.title}” — ${standardCount} standard questions plus a ${specialistCount}-step specialist round. Correct answers remain host-only.`
+      : `Selected “${selectedPack.title}” — ${standardCount} questions. Correct answers remain host-only.`;
+    questionCountInput.max = String(Math.min(MAX_QUESTIONS_PER_ROUND, Math.max(1, standardCount)));
+    questionCountInput.value = String(Math.min(5, Math.max(1, standardCount)));
     void loadSelectedPackUsage();
+  }
+
+  function updateSelectedSpecialistPackStatus() {
+    selectedSpecialistPackId = specialistPackSelect.value;
+    selectedSpecialistPack = loadedPacks.get(selectedSpecialistPackId) || null;
+    updateCreateRoomButton();
   }
 
   async function resetSelectedPackUsage() {
@@ -1104,15 +1131,22 @@ async function initialiseHostFirebase() {
 
       validPacks.sort(([, a], [, b]) => a.title.localeCompare(b.title));
       packSelect.innerHTML = '';
+      specialistPackSelect.innerHTML = '';
 
       if (validPacks.length === 0) {
         selectedPackId = '';
         selectedPack = null;
+        selectedSpecialistPackId = '';
+        selectedSpecialistPack = null;
         updateCreateRoomButton();
         const option = document.createElement('option');
         option.textContent = invalidPacks.length > 0 ? 'No valid packs' : 'No packs found';
         packSelect.append(option);
         packSelect.disabled = true;
+        const specialistOption = document.createElement('option');
+        specialistOption.textContent = invalidPacks.length > 0 ? 'No valid packs' : 'No packs found';
+        specialistPackSelect.append(specialistOption);
+        specialistPackSelect.disabled = true;
         packStatus.textContent = invalidPacks.length > 0
           ? 'Question packs were found but failed validation.'
           : 'No question packs exist yet. Import the sample pack or add one in Firebase.';
@@ -1120,14 +1154,40 @@ async function initialiseHostFirebase() {
         validPacks.forEach(([key, pack]) => {
           const option = document.createElement('option');
           option.value = key;
-          option.textContent = `${pack.title} (${pack.questions.length})`;
+          option.textContent = `${pack.title} (${pack.questions?.length || 0} standard)`;
           packSelect.append(option);
         });
         packSelect.disabled = false;
         if (activeRoomCode && liveMeta?.packId && loadedPacks.has(liveMeta.packId)) {
           packSelect.value = liveMeta.packId;
         }
+
+        const specialistPacks = validPacks.filter(([, pack]) => packHasSpecialistRound(pack));
+        specialistPacks.forEach(([key, pack]) => {
+          const option = document.createElement('option');
+          option.value = key;
+          option.textContent = `${pack.title} (${specialistSubjectEntries(pack).length} subjects)`;
+          specialistPackSelect.append(option);
+        });
+        specialistPackSelect.disabled = specialistPacks.length === 0;
+        if (specialistPacks.length === 0) {
+          const option = document.createElement('option');
+          option.textContent = 'No specialist-capable packs';
+          specialistPackSelect.append(option);
+          selectedSpecialistPackId = '';
+          selectedSpecialistPack = null;
+        } else {
+          const preferredIds = [
+            selectedSpecialistPackId,
+            liveMeta?.specialistPackId,
+            liveMeta?.specialistEnabled ? liveMeta?.packId : '',
+            selectedPackId,
+          ];
+          specialistPackSelect.value = preferredIds.find((packId) => packId && specialistPacks.some(([key]) => key === packId)) || specialistPacks[0][0];
+        }
+
         updateSelectedPackStatus();
+        updateSelectedSpecialistPackStatus();
       }
 
       if (invalidPacks.length > 0) {
@@ -1662,7 +1722,7 @@ async function initialiseHostFirebase() {
     heading.textContent = 'How players answered by subject';
     target.append(heading);
     let rendered = false;
-    specialistSubjectEntries(packForActiveRoom()).forEach(([subjectId, subject]) => {
+    specialistSubjectEntries(specialistPackForActiveRoom()).forEach(([subjectId, subject]) => {
       const reveal = liveSpecialistReveal?.[subjectId];
       if (!reveal?.distribution) {
         return;
@@ -1679,7 +1739,7 @@ async function initialiseHostFirebase() {
   function renderSpecialistNumericRevealLists(target) {
     target.innerHTML = '';
     let rendered = false;
-    specialistSubjectEntries(packForActiveRoom()).forEach(([subjectId, subject]) => {
+    specialistSubjectEntries(specialistPackForActiveRoom()).forEach(([subjectId, subject]) => {
       const reveal = liveSpecialistReveal?.[subjectId];
       if (!reveal?.numericAnswers) {
         return;
@@ -2016,7 +2076,7 @@ async function initialiseHostFirebase() {
         : currentQuestionIndex();
 
     if (isSpecialistQuestionIndex(questionIndex)) {
-      const rows = specialistSubjectEntries(packForActiveRoom()).map(([subjectId, subject]) => {
+      const rows = specialistSubjectEntries(specialistPackForActiveRoom()).map(([subjectId, subject]) => {
         const subjectReveal = liveSpecialistReveal?.[subjectId];
         const numericReveal = isClosestNumberQuestion(subjectReveal);
         const correctIndex = Number.isInteger(subjectReveal?.correctIndex) ? subjectReveal.correctIndex : null;
@@ -2315,7 +2375,7 @@ async function initialiseHostFirebase() {
     if (specialistRevealItem) {
       const specialistReveals = {};
       const specialistStepIndex = specialistStepIndexFor(questionIndex, sessionMeta);
-      specialistSubjectEntries(pack).forEach(([subjectId, subject]) => {
+      specialistSubjectEntries(specialistPackForActiveRoom(sessionMeta)).forEach(([subjectId, subject]) => {
         const question = subject.questions?.[specialistStepIndex];
         const subjectUids = Object.entries(players)
           .filter(([, player]) => player?.specialistSubject === subjectId)
@@ -2480,7 +2540,7 @@ async function initialiseHostFirebase() {
       specialistPublicQuestions = {};
       let stepTimeLimitSeconds = null;
       const specialistStepIndex = specialistStepIndexFor(questionIndex);
-      specialistSubjectEntries(pack).forEach(([subjectId, subject]) => {
+      specialistSubjectEntries(specialistPackForActiveRoom()).forEach(([subjectId, subject]) => {
         const question = subject.questions?.[specialistStepIndex];
         if (!question) {
           throw new Error(`The specialist question for “${subject.title}” could not be loaded from the host-only pack.`);
@@ -2570,7 +2630,7 @@ async function initialiseHostFirebase() {
     }
 
     const subjects = Object.fromEntries(
-      specialistSubjectEntries(packForActiveRoom()).map(([subjectId, subject]) => [
+      specialistSubjectEntries(specialistPackForActiveRoom()).map(([subjectId, subject]) => [
         subjectId,
         { title: subject.title },
       ]),
@@ -2728,8 +2788,7 @@ async function initialiseHostFirebase() {
       return;
     }
 
-    const packQuestions = packForActiveRoom()?.questions || [];
-    if (packQuestions.length === 0) {
+    if (totalQuestionCount() === 0) {
       return;
     }
 
@@ -3132,7 +3191,7 @@ async function initialiseHostFirebase() {
 
     const selectedEntries = shuffledEntries(selection.stats.unusedEntries).slice(0, selection.questionCount);
     const questionOrder = selectedEntries.map((entry) => entry.id);
-    const includeSpecialistRound = selection.roundTypes.includes('specialist') && packHasSpecialistRound(selectedPack);
+    const includeSpecialistRound = selection.roundTypes.includes('specialist') && packHasSpecialistRound(selectedSpecialistPack);
     showRoomError('');
     createRoomButton.disabled = true;
     createRoomButton.textContent = 'Creating…';
@@ -3161,7 +3220,8 @@ async function initialiseHostFirebase() {
               roundCount: selection.roundCount,
               roundTypes: selection.roundTypes,
               specialistEnabled: includeSpecialistRound,
-              specialistQuestionCount: includeSpecialistRound ? specialistQuestionCount(selectedPack) : 0,
+              ...(includeSpecialistRound ? { specialistPackId: selectedSpecialistPackId } : {}),
+              specialistQuestionCount: includeSpecialistRound ? specialistQuestionCount(selectedSpecialistPack) : 0,
               ...(timerConfig.seconds === null ? {} : { questionTimeLimitSeconds: timerConfig.seconds }),
               nextRevealIndex: 0,
               maxPlayers,
@@ -3228,6 +3288,7 @@ async function initialiseHostFirebase() {
   }, 250);
 
   packSelect.addEventListener('change', updateSelectedPackStatus);
+  specialistPackSelect.addEventListener('change', updateSelectedSpecialistPackStatus);
   refreshPacksButton.addEventListener('click', () => {
     void loadQuestionPacks();
   });
@@ -3269,6 +3330,8 @@ async function initialiseHostFirebase() {
       usageLoadToken += 1;
       selectedPackId = '';
       selectedPack = null;
+      selectedSpecialistPackId = '';
+      selectedSpecialistPack = null;
       selectedPackUsage = {};
       usageLoadedForPack = '';
       resetRoomUi();

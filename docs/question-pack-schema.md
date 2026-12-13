@@ -22,11 +22,11 @@ A machine-readable JSON Schema for authoring tools lives at `question-packs/ques
 
 | Field | Required | Type | Rules |
 | --- | --- | --- | --- |
-| `id` | recommended | string | letters, numbers, and hyphens; should match the database key |
+| `id` | yes | string | letters, numbers, and hyphens; becomes the database key |
 | `title` | yes | non-empty string | maximum 120 characters |
 | `description` | no | string | maximum 240 characters |
 | `version` | no | integer | positive integer |
-| `questions` | yes | array | 1–200 question objects |
+| `questions` | standard packs | array | 1–200 question objects; omit or empty only for a specialist-only pack |
 | `specialistRound` | no | object | optional specialist-subject round, described below |
 
 Firebase may represent contiguous numeric arrays as objects internally. The validator accepts either arrays or contiguous numeric-keyed objects for `questions` and `options`.
@@ -131,7 +131,7 @@ The optional specialist round is not randomized in this version.
 
 ## Optional specialist round
 
-A pack may include one optional specialist round. It is additional host-only source material and is independent from the standard `questions` list. The host can include it by choosing Specialist subject for one round when starting a session.
+A pack may include one optional specialist round. It is additional host-only source material and is independent from the standard `questions` list. The host can include it by choosing Specialist subject for one round when starting a session. Room setup selects the standard question pack and specialist subject pack independently, so a specialist-only pack may omit `questions` or leave it empty while a separate main pack supplies standard questions.
 
 ```json
 {

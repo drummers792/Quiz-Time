@@ -183,8 +183,12 @@
           <h2>Question pack</h2>
           <p>Sign in as host to list, validate, import, and select host-only question packs.</p>
 
-          <label class="pack-label" for="pack-select">Available packs</label>
+          <label class="pack-label" for="pack-select">Standard question pack</label>
           <select class="pack-select" id="pack-select" disabled>
+            <option>Sign in to load packs</option>
+          </select>
+          <label class="pack-label" for="specialist-pack-select">Specialist subject pack</label>
+          <select class="pack-select" id="specialist-pack-select" disabled>
             <option>Sign in to load packs</option>
           </select>
 
@@ -201,7 +205,7 @@
 
         <section class="control-card">
           <h2>Room controls</h2>
-          <p>Select a valid question pack, choose when answers are revealed, then create a live lobby room.</p>
+          <p>Select standard and optional specialist packs, choose when answers are revealed, then create a live lobby room.</p>
           <label class="pack-label" for="reveal-mode-select">Reveal answers</label>
           <select class="pack-select" id="reveal-mode-select">
             <option value="question">After each question</option>
@@ -228,7 +232,7 @@
           <fieldset class="round-type-settings" id="round-type-settings">
             <legend>Round types</legend>
             <div class="round-type-list" id="round-type-list"></div>
-            <p class="round-type-note">Each standard round uses the chosen number of questions. Lightning halves the question timer (minimum five seconds). Double Points doubles scores for that round. Specialist subject uses the pack’s specialist questions and can be chosen for one round.</p>
+            <p class="round-type-note">Each standard round uses the chosen number of questions. Lightning halves the question timer (minimum five seconds). Double Points doubles scores for that round. Specialist subject uses the selected specialist pack and can be chosen for one round.</p>
           </fieldset>
           <p class="pack-status" id="question-usage-status">Pack usage loads after sign-in.</p>
           <button class="button button--ghost button--small" type="button" id="reset-usage-button" disabled>Reset usage for selected pack</button>

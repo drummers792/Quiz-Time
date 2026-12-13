@@ -236,12 +236,20 @@ function validateQuestion(question, prefix, errors) {
 }
 
 function validateStandardQuestions(pack, errors) {
+  const specialistRoundPresent = isPlainObject(pack.specialistRound);
+  if (pack.questions === undefined && specialistRoundPresent) {
+    pack.questions = [];
+    return;
+  }
   if (!Array.isArray(pack.questions)) {
     errors.push('questions must be an array or contiguous numeric-keyed object.');
     return;
   }
   if (pack.questions.length === 0) {
-    errors.push('questions must contain at least one question.');
+    if (specialistRoundPresent) {
+      return;
+    }
+    errors.push('questions must contain at least one question unless the pack provides a specialist round.');
     return;
   }
   if (pack.questions.length > MAX_STANDARD_QUESTIONS) {

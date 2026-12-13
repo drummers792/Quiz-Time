@@ -4,7 +4,7 @@
 
 Key generation rules:
 
-- Standard packs contain 1–200 questions. Give every question a stable unique `id` using letters, numbers, and hyphens so host-level usage memory remains accurate.
+- Standard packs contain 1–200 questions. Give every question a stable unique `id` using letters, numbers, and hyphens so host-level usage memory remains accurate. Specialist-only packs may omit `questions` or leave it empty.
 - Multiple-choice questions have exactly four `options` and a zero-based host-only `correctIndex`.
 - Standard questions may instead use `type: "closest-number"` with `correctNumber` and optional range/precision/unit hints.
 - Optional `specialistRound.subjects` contains 2–8 subjects. Every subject must have the same number of questions, and matching question steps must use the same `timeLimitSeconds`. Specialist questions are currently multiple-choice only.
@@ -31,7 +31,7 @@ Real packs are imported directly into the host-only Firebase database rather tha
 2. Sign in on `host.html` with an approved host account.
 3. In **Question pack**, choose **Import pack files** and select one or more `.json` files.
 4. Quiz-Time validates every selected file before writing anything. A JSON syntax or validation failure is shown on the host page.
-5. After import, select the pack in **Available packs** and create the room as normal.
+5. After import, choose the main pack in **Standard question pack**. If a round uses **Specialist subject**, independently choose the source in **Specialist subject pack**; this can be a specialist-only pack or a mixed pack containing a `specialistRound`.
 
 The local files are read by the host browser and written to Firebase; they are not uploaded to GitHub. Re-importing an existing `id` overwrites that pack, so do not replace a pack while a live room is using it. For revised quiz content, either keep every existing question `id` stable or use a new pack `id` so usage history starts cleanly.
 

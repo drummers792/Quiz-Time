@@ -5,7 +5,7 @@
   "description": "Host-only source material for a Quiz-Time pack. Some cross-field rules are enforced by the application validator but cannot be represented completely in JSON Schema; see docs/question-pack-schema.md.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["id", "title", "questions"],
+  "required": ["id", "title"],
   "properties": {
     "id": {
       "type": "string",
@@ -27,12 +27,31 @@
     },
     "questions": {
       "type": "array",
-      "minItems": 1,
+      "minItems": 0,
       "maxItems": 200,
+      "description": "Standard-round questions. Omit or leave empty for a specialist-only pack; required to be non-empty when no specialistRound is present.",
       "items": { "$ref": "#/$defs/standardQuestion" }
     },
     "specialistRound": { "$ref": "#/$defs/specialistRound" }
   },
+  "allOf": [
+    {
+      "anyOf": [
+        { "required": ["questions"] },
+        { "required": ["specialistRound"] }
+      ]
+    },
+    {
+      "if": {
+        "not": { "required": ["specialistRound"] }
+      },
+      "then": {
+        "properties": {
+          "questions": { "type": "array", "minItems": 1 }
+        }
+      }
+    }
+  ],
   "$defs": {
     "image": {
       "type": "object",
