@@ -14,6 +14,7 @@ import { createQuizAudio } from './quiz-audio.js';
 
 const AUTOMATION_QUESTION_GAP_MS = 2000;
 const AUTOMATION_REVIEW_PAUSE_MS = 4000;
+const ROUND_INTRO_MS = 4200;
 
 const panels = document.querySelectorAll('[data-state-panel]');
 const buttons = document.querySelectorAll('[data-state-button]');
@@ -236,7 +237,7 @@ function scheduleFinished() {
 
 function scheduleHost(state) {
   if (Date.now() < buzzAnnouncementUntil) {
-    const moment = state === 'question' ? 'question' : state === 'reveal' ? 'correct' : state === 'finished' ? 'finale' : 'idle';
+    const moment = state === 'question' || state === 'round-intro' ? 'question' : state === 'reveal' ? 'correct' : state === 'finished' ? 'finale' : 'idle';
     const config = moments[moment];
     activeMoment = moment;
     presenter.dataset.pose = config.pose;
@@ -248,7 +249,7 @@ function scheduleHost(state) {
 
   clearHostTimers();
 
-  if (state === 'question') {
+  if (state === 'question' || state === 'round-intro') {
     scheduleQuestion();
   } else if (state === 'reveal') {
     scheduleReveal();
@@ -352,6 +353,11 @@ const revealLeaderboard = document.querySelector('#reveal-leaderboard');
 const finishedTitle = document.querySelector('#finished-title');
 const finishedCopy = document.querySelector('#finished-copy');
 const finishedLeaderboard = document.querySelector('#finished-leaderboard');
+const roundIntroPanel = document.querySelector('.round-intro-panel');
+const roundIntroKicker = document.querySelector('#round-intro-kicker');
+const roundIntroTitle = document.querySelector('#round-intro-title');
+const roundIntroType = document.querySelector('#round-intro-type');
+const roundIntroCopy = document.querySelector('#round-intro-copy');
 const soundToggle = document.querySelector('#sound-toggle');
 
 function renderSoundToggle() {
@@ -573,7 +579,9 @@ async function initialiseHostFirebase() {
   let automationActionInFlight = false;
   let automationRetryAt = 0;
   let automationLastStepKey = '';
+  let roundIntroActionInFlight = false;
   let hostSoundSignature = '';
+  let hostRoundIntroAnnouncementKey = '';
   let hostCountdownSoundKey = '';
   let hostCountdownSecond = null;
   hostHasActiveRoom = () => Boolean(activeRoomCode);
@@ -751,6 +759,30 @@ async function initialiseHostFirebase() {
       return 'Double Points';
     }
     return 'Standard';
+  }
+
+  function roundIntroContent(round, type) {
+    if (type === 'lightning') {
+      return {
+        title: 'Lightning round!',
+        copy: 'Timers are halved. Trust your first instinct and answer fast.',
+        quip: `Round ${round} is a Lightning round! Timers are halved, so answer fast and trust your first instinct!`,
+      };
+    }
+    if (type === 'double-points') {
+      return {
+        title: 'Double Points round!',
+        copy: 'Correct answers are worth twice as much in this round.',
+        quip: `Round ${round} is a Double Points round! Every correct answer is worth twice as much. Fortune favours the fast and accurate!`,
+      };
+    }
+    return {
+      title: `Round ${round}`,
+      copy: 'Standard scoring and the full question timer. Settle in — but not too comfortably.',
+      quip: round === 1
+        ? 'Round one! Standard scoring, full thinking time. Let the brain games begin!'
+        : `Round ${round}! Back to standard scoring. Steady minds, sharp fingers!`,
+    };
   }
 
   function roundTypeSelectElements() {
@@ -1623,6 +1655,8 @@ async function initialiseHostFirebase() {
     } else if (state === 'specialist-select') {
       const selected = connectedPlayerEntries().filter(([, player]) => playerHasValidSpecialistSubject(player)).length;
       roomStatus.textContent = `Specialist selection — ${selected}/${connectedPlayerCount()} connected players ready.`;
+    } else if (state === 'round-intro') {
+      roomStatus.textContent = `Round ${liveMeta?.roundIntroRound || ''} introduction is playing.`;
     } else if (state === 'reveal') {
       roomStatus.textContent = `Room ${activeRoomCode} is revealing answers.`;
     } else if (state === 'finished') {
@@ -1659,6 +1693,26 @@ async function initialiseHostFirebase() {
         hostAudio.play('timeup');
       }
       hostCountdownSecond = remaining;
+    }
+  }
+
+  function renderHostRoundIntro() {
+    const round = Number.isInteger(liveMeta?.roundIntroRound) ? liveMeta.roundIntroRound : 1;
+    const type = normalizeRoundType(liveMeta?.roundIntroType || roundTypeForRound(round));
+    const content = roundIntroContent(round, type);
+    const roundCount = configuredRoundCount();
+    roundIntroKicker.textContent = roundCount > 0 ? `Round ${round} of ${roundCount}` : `Round ${round}`;
+    roundIntroTitle.textContent = content.title;
+    roundIntroType.textContent = type === 'standard' ? 'Standard scoring' : `${roundTypeLabel(type)} rules`;
+    roundIntroCopy.textContent = content.copy;
+    roundIntroPanel.dataset.roundType = type;
+
+    const announcementKey = `${activeRoomCode}:${currentQuestionIndex()}:${liveMeta?.roundIntroEndsAt || ''}`;
+    if (hostRoundIntroAnnouncementKey !== announcementKey) {
+      hostRoundIntroAnnouncementKey = announcementKey;
+      setQuip(content.quip);
+      hostAudio.play('start');
+      hostAudio.speak(content.quip, { rate: 1.02, pitch: 0.95 });
     }
   }
 
@@ -1957,6 +2011,9 @@ async function initialiseHostFirebase() {
     if (state === 'question') {
       showState('question');
       renderHostQuestion();
+    } else if (state === 'round-intro') {
+      showState('round-intro');
+      renderHostRoundIntro();
     } else if (state === 'specialist-select') {
       showState('specialist-select');
       renderSpecialistSelectionBoard();
@@ -1991,6 +2048,7 @@ async function initialiseHostFirebase() {
     );
     const inQuestion = Boolean(activeRoomCode && state === 'question');
     const inReveal = Boolean(activeRoomCode && state === 'reveal');
+    const inRoundIntro = Boolean(activeRoomCode && state === 'round-intro');
     const mustRevealNow = inQuestion && shouldRevealAfterQuestion(questionIndex);
     const revealIndex = Number.isInteger(liveMeta?.revealIndex) ? liveMeta.revealIndex : questionIndex;
     const revealThrough = Number.isInteger(liveMeta?.revealThrough) ? liveMeta.revealThrough : questionIndex;
@@ -1999,13 +2057,15 @@ async function initialiseHostFirebase() {
     startGameButton.textContent = state === 'specialist-select' ? 'Start specialist round' : 'Start game';
     revealAnswerButton.disabled = !mustRevealNow;
     revealAnswerButton.textContent = activeRevealMode() === 'question' ? 'Reveal answer' : 'Reveal answers';
-    nextQuestionButton.disabled = !((inQuestion && !mustRevealNow) || inReveal);
+    nextQuestionButton.disabled = !(inRoundIntro || (inQuestion && !mustRevealNow) || inReveal);
     automationPauseButton.disabled = !(activeRoomCode && activeAutomationMode() !== 'manual' && state !== 'finished');
     automationPauseButton.textContent = liveMeta?.automationPaused === true ? 'Resume auto-flow' : 'Pause auto-flow';
     endSessionButton.disabled = !activeRoomCode;
     deleteSessionButton.disabled = !activeRoomCode;
 
-    if (inReveal && revealIndex < revealThrough) {
+    if (inRoundIntro) {
+      nextQuestionButton.textContent = 'Start round';
+    } else if (inReveal && revealIndex < revealThrough) {
       nextQuestionButton.textContent = 'Next answer';
     } else if (totalQuestions > 0 && questionIndex >= totalQuestions - 1) {
       nextQuestionButton.textContent = 'Finish game';
@@ -2025,6 +2085,9 @@ async function initialiseHostFirebase() {
       [`sessions/${activeRoomCode}/meta/questionEndsAt`]: null,
       [`sessions/${activeRoomCode}/meta/revealIndex`]: null,
       [`sessions/${activeRoomCode}/meta/revealThrough`]: null,
+      [`sessions/${activeRoomCode}/meta/roundIntroRound`]: null,
+      [`sessions/${activeRoomCode}/meta/roundIntroType`]: null,
+      [`sessions/${activeRoomCode}/meta/roundIntroEndsAt`]: null,
       [`sessions/${activeRoomCode}/meta/updatedAt`]: now,
     });
   }
@@ -2184,6 +2247,56 @@ async function initialiseHostFirebase() {
     await revealQuestionAt(firstRevealIndex, revealThrough);
   }
 
+  function shouldIntroduceStandardQuestion(questionIndex) {
+    if (isSpecialistQuestionIndex(questionIndex)) {
+      return false;
+    }
+    const standardIndex = standardQuestionIndexFor(questionIndex);
+    if (standardIndex < 0 || standardIndex >= standardQuestionCount()) {
+      return false;
+    }
+    if (standardIndex === 0) {
+      return true;
+    }
+    return roundForStandardIndex(standardIndex) !== roundForStandardIndex(standardIndex - 1);
+  }
+
+  async function startRoundIntro(questionIndex) {
+    if (!activeRoomCode) {
+      return;
+    }
+
+    const standardIndex = standardQuestionIndexFor(questionIndex);
+    const round = roundForStandardIndex(standardIndex);
+    const roundType = roundTypeForQuestionIndex(questionIndex);
+    const now = serverNow();
+    await update(ref(firebaseDatabase), {
+      [`sessions/${activeRoomCode}/publicQuestion`]: null,
+      [`sessions/${activeRoomCode}/specialistPublicQuestions`]: null,
+      [`sessions/${activeRoomCode}/reveal`]: null,
+      [`sessions/${activeRoomCode}/specialistReveal`]: null,
+      [`sessions/${activeRoomCode}/meta/state`]: 'round-intro',
+      [`sessions/${activeRoomCode}/meta/questionMode`]: 'standard',
+      [`sessions/${activeRoomCode}/meta/questionIndex`]: questionIndex,
+      [`sessions/${activeRoomCode}/meta/questionKey`]: null,
+      [`sessions/${activeRoomCode}/meta/questionEndsAt`]: null,
+      [`sessions/${activeRoomCode}/meta/roundIntroRound`]: round,
+      [`sessions/${activeRoomCode}/meta/roundIntroType`]: roundType,
+      [`sessions/${activeRoomCode}/meta/roundIntroEndsAt`]: now + ROUND_INTRO_MS,
+      [`sessions/${activeRoomCode}/meta/revealIndex`]: null,
+      [`sessions/${activeRoomCode}/meta/revealThrough`]: null,
+      [`sessions/${activeRoomCode}/meta/updatedAt`]: now,
+    });
+  }
+
+  async function startStandardQuestionFlow(questionIndex) {
+    if (shouldIntroduceStandardQuestion(questionIndex)) {
+      await startRoundIntro(questionIndex);
+      return;
+    }
+    await startQuestion(questionIndex);
+  }
+
   async function advanceGame(meta = liveMeta) {
     if (!activeRoomCode || !meta) {
       return;
@@ -2198,11 +2311,16 @@ async function initialiseHostFirebase() {
       return;
     }
 
+    if (state === 'round-intro') {
+      await startQuestion(questionIndex);
+      return;
+    }
+
     if (state === 'question') {
       if (shouldRevealAfterQuestion(questionIndex)) {
         await startRevealBatch(meta);
       } else {
-        await startQuestion(questionIndex + 1);
+        await startStandardQuestionFlow(questionIndex + 1);
       }
       return;
     }
@@ -2213,7 +2331,7 @@ async function initialiseHostFirebase() {
       if (revealIndex < revealThrough) {
         await revealQuestionAt(revealIndex + 1, revealThrough);
       } else {
-        await startQuestion(questionIndex + 1);
+        await startStandardQuestionFlow(questionIndex + 1);
       }
     }
   }
@@ -2293,6 +2411,9 @@ async function initialiseHostFirebase() {
       },
       [`sessions/${activeRoomCode}/meta/revealIndex`]: null,
       [`sessions/${activeRoomCode}/meta/revealThrough`]: null,
+      [`sessions/${activeRoomCode}/meta/roundIntroRound`]: null,
+      [`sessions/${activeRoomCode}/meta/roundIntroType`]: null,
+      [`sessions/${activeRoomCode}/meta/roundIntroEndsAt`]: null,
       [`sessions/${activeRoomCode}/meta/updatedAt`]: now,
     };
 
@@ -2338,6 +2459,9 @@ async function initialiseHostFirebase() {
       [`sessions/${activeRoomCode}/meta/questionEndsAt`]: null,
       [`sessions/${activeRoomCode}/meta/revealIndex`]: null,
       [`sessions/${activeRoomCode}/meta/revealThrough`]: null,
+      [`sessions/${activeRoomCode}/meta/roundIntroRound`]: null,
+      [`sessions/${activeRoomCode}/meta/roundIntroType`]: null,
+      [`sessions/${activeRoomCode}/meta/roundIntroEndsAt`]: null,
       [`sessions/${activeRoomCode}/meta/updatedAt`]: now,
     });
   }
@@ -2347,7 +2471,7 @@ async function initialiseHostFirebase() {
       await startSpecialistSelection();
       return;
     }
-    await startQuestion(0);
+    await startStandardQuestionFlow(0);
   }
 
   async function endActiveSession() {
@@ -2390,6 +2514,7 @@ async function initialiseHostFirebase() {
       meta.revealIndex ?? '',
       meta.revealThrough ?? '',
       meta.questionEndsAt ?? '',
+      meta.roundIntroEndsAt ?? '',
     ].join(':');
   }
 
@@ -2417,7 +2542,53 @@ async function initialiseHostFirebase() {
     }
   }
 
+  function roundIntroStepKey(meta) {
+    if (!meta) {
+      return '';
+    }
+    return [meta.state || '', meta.questionIndex ?? 0, meta.roundIntroEndsAt ?? ''].join(':');
+  }
+
+  async function completeRoundIntro(stepKey) {
+    if (!activeRoomCode || roundIntroActionInFlight) {
+      return;
+    }
+
+    roundIntroActionInFlight = true;
+    try {
+      const snapshot = await get(ref(firebaseDatabase, `sessions/${activeRoomCode}/meta`));
+      const meta = snapshot.val();
+      if (roundIntroStepKey(meta) !== stepKey) {
+        return;
+      }
+      await startQuestion(Number.isInteger(meta.questionIndex) ? meta.questionIndex : 0);
+    } catch (error) {
+      showRoomError(packOperationError(error));
+    } finally {
+      roundIntroActionInFlight = false;
+    }
+  }
+
+  function maybeCompleteRoundIntro() {
+    if (
+      !activeRoomCode
+      || !liveMeta
+      || liveMeta.state !== 'round-intro'
+      || liveMeta.automationPaused === true
+      || roundIntroActionInFlight
+    ) {
+      return;
+    }
+
+    const endsAt = Number(liveMeta.roundIntroEndsAt);
+    if (!Number.isFinite(endsAt) || serverNow() < endsAt) {
+      return;
+    }
+    void completeRoundIntro(roundIntroStepKey(liveMeta));
+  }
+
   function maybeAutomateGame() {
+    maybeCompleteRoundIntro();
     const mode = activeAutomationMode();
     if (
       !activeRoomCode
@@ -2727,6 +2898,7 @@ async function initialiseHostFirebase() {
 
     activeRoomCode = '';
     hostSoundSignature = '';
+    hostRoundIntroAnnouncementKey = '';
     hostCountdownSoundKey = '';
     hostCountdownSecond = null;
     liveMeta = null;
@@ -2740,6 +2912,7 @@ async function initialiseHostFirebase() {
     automationActionInFlight = false;
     automationRetryAt = 0;
     automationLastStepKey = '';
+    roundIntroActionInFlight = false;
     revealOutcomeProvider = () => 'suspense';
     previewStatesCard.hidden = false;
     localStorage.removeItem('quiz-time-active-room');
@@ -2889,19 +3062,19 @@ async function initialiseHostFirebase() {
     void createRoom();
   });
   startGameButton.addEventListener('click', () => {
+    const specialistSelection = (liveMeta?.state || 'lobby') === 'specialist-select';
+    const specialistRound = specialistSelection || roomHasSpecialistRound();
     void unlockHostSound().then((unlocked) => {
-      if (unlocked) {
+      if (unlocked && specialistRound) {
         hostAudio.play('start');
       }
     });
-    const specialistSelection = (liveMeta?.state || 'lobby') === 'specialist-select';
-    const specialistRound = specialistSelection || roomHasSpecialistRound();
-    const introduction = specialistSelection
-      ? BUZZ_INTRODUCTIONS.specialistStart
-      : specialistRound
-        ? BUZZ_INTRODUCTIONS.specialistChoice
-        : BUZZ_INTRODUCTIONS.standardStart;
-    void announceBuzz(introduction.text, introduction.audio);
+    if (specialistRound) {
+      const introduction = specialistSelection
+        ? BUZZ_INTRODUCTIONS.specialistStart
+        : BUZZ_INTRODUCTIONS.specialistChoice;
+      void announceBuzz(introduction.text, introduction.audio);
+    }
     const action = specialistSelection ? advanceGame : startGameFlow;
     void runQuestionAction(startGameButton, 'Starting…', action);
   });

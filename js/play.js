@@ -50,6 +50,11 @@ const playerRevealScore = document.querySelector('#player-reveal-score');
 const playerRevealPosition = document.querySelector('#player-reveal-position');
 const playerFinishedCopy = document.querySelector('#player-finished-copy');
 const playerScoreBreakdown = document.querySelector('#player-score-breakdown');
+const playerRoundIntroPanel = document.querySelector('.round-intro-phone');
+const playerRoundIntroKicker = document.querySelector('#player-round-intro-kicker');
+const playerRoundIntroTitle = document.querySelector('#player-round-intro-title');
+const playerRoundIntroType = document.querySelector('#player-round-intro-type');
+const playerRoundIntroCopy = document.querySelector('#player-round-intro-copy');
 const leaveRoomButton = document.querySelector('#leave-room-button');
 const soundToggle = document.querySelector('#sound-toggle');
 
@@ -327,6 +332,7 @@ let answerWriteInProgress = false;
 let numberInputQuestionIndex = null;
 let specialistSelectionInProgress = false;
 let playerQuestionSoundKey = '';
+let playerRoundIntroSoundKey = '';
 let playerSelectionSoundKey = '';
 let playerFinishedSoundKey = '';
 let playerRevealSoundKey = '';
@@ -540,6 +546,28 @@ function roundTypeCopy(round) {
     return ' · Double Points';
   }
   return '';
+}
+
+function roundIntroContent(round, type) {
+  if (type === 'lightning') {
+    return {
+      title: 'Lightning round!',
+      typeLabel: 'Half time',
+      copy: 'Timers are halved. Trust your first instinct and answer fast.',
+    };
+  }
+  if (type === 'double-points') {
+    return {
+      title: 'Double Points round!',
+      typeLabel: 'Double points',
+      copy: 'Correct answers are worth twice as much in this round.',
+    };
+  }
+  return {
+    title: `Round ${round}`,
+    typeLabel: 'Standard scoring',
+    copy: 'Standard scoring and the full question timer. Get ready.',
+  };
 }
 
 function currentQuestionSource() {
@@ -768,6 +796,30 @@ function renderPlayerCountdown() {
       playerAudio.play('timeup');
     }
     playerCountdownSecond = remaining;
+  }
+}
+
+function renderPlayerRoundIntro() {
+  const round = Number.isInteger(liveMeta?.roundIntroRound) ? liveMeta.roundIntroRound : 1;
+  const roundTypes = arrayLikeToArray(liveMeta?.roundTypes) || [];
+  const type = ['lightning', 'double-points'].includes(liveMeta?.roundIntroType)
+    ? liveMeta.roundIntroType
+    : roundTypes[round - 1] === 'lightning' || roundTypes[round - 1] === 'double-points'
+      ? roundTypes[round - 1]
+      : 'standard';
+  const content = roundIntroContent(round, type);
+  const roundCount = Number.isInteger(liveMeta?.roundCount) ? liveMeta.roundCount : 0;
+  playerRoundIntroKicker.textContent = roundCount > 0 ? `Round ${round} of ${roundCount}` : `Round ${round}`;
+  playerRoundIntroTitle.textContent = content.title;
+  playerRoundIntroType.textContent = content.typeLabel;
+  playerRoundIntroCopy.textContent = content.copy;
+  playerRoundIntroPanel.dataset.roundType = type;
+
+  const soundKey = `${activeLiveRoomCode}:round-intro:${currentQuestionIndex()}:${liveMeta?.roundIntroEndsAt || ''}`;
+  if (playerRoundIntroSoundKey !== soundKey) {
+    playerRoundIntroSoundKey = soundKey;
+    playerAudio.startMusic();
+    playerAudio.play('start');
   }
 }
 
@@ -1012,6 +1064,13 @@ function renderLivePlayerState() {
     return;
   }
 
+  if (state === 'round-intro') {
+    renderedQuestionIndex = null;
+    renderPlayerRoundIntro();
+    showPlayerState('round-intro');
+    return;
+  }
+
   if (state === 'question') {
     const questionIndex = currentQuestionIndex();
     const question = currentQuestionSource();
@@ -1213,6 +1272,7 @@ function watchPlayerRoom(roomCode) {
   liveScores = {};
   renderedQuestionIndex = null;
   playerQuestionSoundKey = '';
+  playerRoundIntroSoundKey = '';
   playerSelectionSoundKey = '';
   playerFinishedSoundKey = '';
   playerRevealSoundKey = '';

@@ -78,9 +78,10 @@ Recommended states stored under `sessions/{roomCode}/meta/state`:
 
 1. `lobby` — players may join; host can start the game.
 2. `specialist-select` — players independently choose a specialist subject when that optional round is enabled.
-3. `question` — public question is visible and answers are accepted.
-4. `reveal` — correct answer and scoring outcome are shown.
-5. `finished` — final leaderboard is shown.
+3. `round-intro` — a synchronized theatrical transition introduces the next standard round while answers are closed.
+4. `question` — public question is visible and answers are accepted.
+5. `reveal` — correct answer and scoring outcome are shown.
+6. `finished` — final leaderboard is shown.
 
 The host is the only client allowed to transition these states.
 
@@ -125,11 +126,14 @@ sessions/
     meta/
       hostUid: string
       packId: string
-      state: lobby | specialist-select | question | reveal | finished
+      state: lobby | specialist-select | round-intro | question | reveal | finished
       questionMode: standard | specialist, optional
       questionIndex: number
       questionKey: string, optional
       questionEndsAt: timestamp, optional
+      roundIntroRound: number, optional
+      roundIntroType: standard | lightning | double-points, optional
+      roundIntroEndsAt: timestamp, optional
       revealMode: question | round | game
       automationMode: manual | questions | full
       automationPaused: boolean
@@ -290,9 +294,10 @@ Because only approved hosts can create sessions, room-code guessing mainly expos
 ### Asking a question
 
 1. Host reads the question and hidden correct answer from the host-only question pack.
-2. Host writes the question text/options to `publicQuestion`.
-3. Host updates `meta/state` to `question` and writes `questionIndex`, string `questionKey`, and `questionEndsAt`. `questionEndsAt` uses the room-level `questionTimeLimitSeconds` override when present, otherwise the question's pack-defined `timeLimitSeconds`.
-4. Player clients subscribe to these public nodes and render either multiple-choice buttons or the closest-number input.
+2. Before the first standard question of each round, the host writes `round-intro` metadata naming the upcoming question index, round, type, and `roundIntroEndsAt`. The TV and phones show synchronized transition presentation while answer writes remain closed.
+3. After the short intro pause (or when the host chooses **Start round**), the host writes the question text/options to `publicQuestion`.
+4. Host updates `meta/state` to `question` and writes `questionIndex`, string `questionKey`, and `questionEndsAt`. `questionEndsAt` uses the room-level `questionTimeLimitSeconds` override when present, otherwise the question's pack-defined `timeLimitSeconds`.
+5. Player clients subscribe to these public nodes and render either multiple-choice buttons or the closest-number input.
 
 ### Running a specialist-subject round
 
