@@ -265,6 +265,25 @@ Recommended MVP decisions:
 - Host/player reveals show the correct number, differences, and winners without exposing raw answer UIDs.
 - Rules accept the correct answer shape and reject wrong-shape or out-of-range submissions.
 
+## Milestone 7E — configurable round types
+
+### Tasks
+
+- Let the host choose the number of rounds and the number of standard questions in each round.
+- Multiply questions-per-round by round count to determine the randomized selection size.
+- Let the host independently mark each round Standard, Lightning, or Double Points.
+- Apply Lightning as half the applicable question timer with a five-second minimum.
+- Apply Double Points as a two-times multiplier on fixed or speed-bonus awards.
+- Persist per-question and per-round score breakdowns for final results.
+
+### Acceptance criteria
+
+- Per-round reveal boundaries follow the configured equal round lengths.
+- Round type labels are visible to host and players during questions.
+- Lightning and Double Points apply only to their configured rounds and work for multiple-choice and closest-number questions.
+- Final host and player results summarize points by round, with question-level detail available.
+- Legacy rooms using `roundSize` remain playable.
+
 ## Milestone 8 — game completion
 
 ### Tasks

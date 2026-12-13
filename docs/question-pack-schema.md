@@ -117,11 +117,11 @@ Images are public once the question is shown. Do not place secret answer-reveali
 
 When creating a room, the host chooses:
 
-- how many standard questions to use;
-- how many selected questions form a round;
+- how many standard questions each round should use;
+- how many rounds the game should have and what type each round uses;
 - whether to reset usage history for the selected pack.
 
-The app shuffles all currently unused standard questions without replacement and stores the selected question IDs in `sessions/{roomCode}/meta.questionOrder`. The room then uses that order instead of the pack's original ordering. Dynamic rounds are calculated from the host-selected round size, so per-round reveal still has meaningful boundaries.
+The total standard-question count is questions-per-round multiplied by round count. The app shuffles all currently unused standard questions without replacement and stores the selected question IDs in `sessions/{roomCode}/meta.questionOrder`. The room then uses that order instead of the pack's original ordering. Dynamic rounds are calculated from the configured round count, so per-round reveal still has meaningful boundaries. Each round can be Standard, Lightning, or Double Points.
 
 Usage memory is host-level and stored under `hostPackUsage/{hostUid}/{packId}/{questionId}`. A question is written there only after it is publicly shown in a room. Abandoned lobbies therefore do not consume questions. The host can delete the pack's usage node through the reset control when they want the full pack available again.
 
