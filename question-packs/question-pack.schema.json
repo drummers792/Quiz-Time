@@ -5,12 +5,12 @@
   "description": "Host-only source material for a Quiz-Time pack. Some cross-field rules are enforced by the application validator but cannot be represented completely in JSON Schema; see docs/question-pack-schema.md.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["title", "questions"],
+  "required": ["id", "title", "questions"],
   "properties": {
     "id": {
       "type": "string",
       "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,63}$",
-      "description": "Recommended stable pack ID using letters, numbers, and hyphens. It should match the Realtime Database key."
+      "description": "Required stable pack ID using letters, numbers, and hyphens. It becomes the Realtime Database key under questionPacks."
     },
     "title": {
       "type": "string",
