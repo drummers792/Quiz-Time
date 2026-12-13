@@ -196,6 +196,8 @@ if (roomInput) {
 
   roomInput.addEventListener('input', () => {
     roomInput.value = normaliseRoomCode(roomInput.value);
+    roomInput.removeAttribute('aria-invalid');
+    joinError.hidden = true;
   });
 }
 
@@ -213,6 +215,7 @@ if (joinForm) {
     if (!/^[A-Z0-9]{6}$/.test(roomCode)) {
       joinError.textContent = 'Enter the six-character room code from the TV.';
       joinError.hidden = false;
+      roomInput.setAttribute('aria-invalid', 'true');
       roomInput.focus();
       return;
     }

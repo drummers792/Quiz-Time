@@ -2,7 +2,16 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#07101f">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Quiz-Time">
+  <link rel="icon" href="assets/icons/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+  <link rel="manifest" href="site.webmanifest">
   <title>Play — Quiz-Time</title>
   <meta name="description" content="Join and play Quiz-Time from a phone browser.">
   <link rel="stylesheet" href="css/styles.css">
@@ -17,7 +26,7 @@
       <form class="nickname-form" id="player-join-form">
         <div>
           <label for="room-code">Room code</label>
-          <input id="room-code" name="room" type="text" inputmode="latin" autocomplete="off" maxlength="6" placeholder="K7P2Q9" required>
+          <input id="room-code" name="room" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="6" pattern="[A-Za-z0-9]{6}" placeholder="K7P2Q9" required>
         </div>
         <div>
           <label for="nickname">Nickname</label>
@@ -27,14 +36,6 @@
         <p class="form-error" id="join-error" role="alert" hidden></p>
       </form>
 
-      <dl class="diagnostic-list player-diagnostics" aria-label="Development diagnostics">
-        <div><dt>Authentication</dt><dd id="player-auth-diagnostic">Starting</dd></div>
-        <div><dt>Network</dt><dd id="player-network-diagnostic">Checking</dd></div>
-        <div><dt>Database</dt><dd id="player-database-diagnostic">Not connected</dd></div>
-        <div><dt>Player UID</dt><dd id="player-uid-diagnostic">None</dd></div>
-      </dl>
-
-      <p class="demo-note">Anonymous sign-in, live lobby joining, realtime questions, specialist rounds, reveal, and fixed or speed-bonus scoring are active.</p>
     </section>
 
     <section class="phone-card" id="game-card" hidden aria-live="polite">

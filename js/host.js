@@ -361,6 +361,38 @@ const roundIntroTitle = document.querySelector('#round-intro-title');
 const roundIntroType = document.querySelector('#round-intro-type');
 const roundIntroCopy = document.querySelector('#round-intro-copy');
 const soundToggle = document.querySelector('#sound-toggle');
+const presentationToggle = document.querySelector('#presentation-toggle');
+const presentationExitButton = document.querySelector('#presentation-exit-button');
+
+function setPresentationMode(enabled) {
+  document.body.classList.toggle('presentation-mode', enabled);
+  if (presentationToggle) {
+    presentationToggle.setAttribute('aria-pressed', String(enabled));
+    presentationToggle.textContent = enabled ? 'Exit presentation' : 'Present';
+  }
+  if (presentationExitButton) {
+    presentationExitButton.hidden = !enabled;
+  }
+  if (enabled) {
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+  }
+}
+
+if (presentationToggle) {
+  presentationToggle.addEventListener('click', () => {
+    setPresentationMode(!document.body.classList.contains('presentation-mode'));
+  });
+}
+
+if (presentationExitButton) {
+  presentationExitButton.addEventListener('click', () => setPresentationMode(false));
+}
+
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && document.body.classList.contains('presentation-mode')) {
+    setPresentationMode(false);
+  }
+});
 
 function renderSoundToggle() {
   if (!soundToggle) {
@@ -2774,7 +2806,9 @@ async function initialiseHostFirebase() {
     automationRetryAt = 0;
     automationLastStepKey = '';
     revealOutcomeProvider = calculateRevealOutcome;
-    previewStatesCard.hidden = true;
+    if (previewStatesCard) {
+      previewStatesCard.hidden = true;
+    }
 
     const playerUrl = joinUrlForRoom(roomCode);
     lobbyRoomCode.textContent = roomCode;
@@ -2981,7 +3015,9 @@ async function initialiseHostFirebase() {
     automationLastStepKey = '';
     roundIntroActionInFlight = false;
     revealOutcomeProvider = () => 'suspense';
-    previewStatesCard.hidden = false;
+    if (previewStatesCard) {
+      previewStatesCard.hidden = false;
+    }
     localStorage.removeItem('quiz-time-active-room');
     lobbyRoomCode.textContent = '------';
     joinUrlElement.textContent = 'Create a room to show the join link';
