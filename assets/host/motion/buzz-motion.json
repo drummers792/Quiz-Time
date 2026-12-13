@@ -84,5 +84,15 @@
         "row": 1
       }
     }
-  ]
+  ],
+  "stageSequence": {
+    "file": "buzz-motion-stage.webp",
+    "poster": "buzz-motion-stage-poster.webp",
+    "width": 480,
+    "height": 640,
+    "fps": 15,
+    "frameCount": 49,
+    "background": "dark navy game-show stage with subtle blue and magenta spotlights",
+    "technique": "pose-to-pose cartoon animation with continuous squash-and-stretch, bounce, mouth deformation, and glowing-eye blinks"
+  }
 }
