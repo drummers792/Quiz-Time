@@ -415,7 +415,7 @@ export function publicQuestionFor(pack, questionIndex) {
 }
 
 export function specialistSubjectEntries(pack) {
-  const subjects = normalizeQuestionPack(pack).specialistRound?.subjects;
+  const subjects = normalizeQuestionPack(pack)?.specialistRound?.subjects;
   if (!isPlainObject(subjects)) {
     return [];
   }

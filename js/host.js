@@ -296,6 +296,8 @@ const databaseDiagnostic = document.querySelector('#database-diagnostic');
 const uidDiagnostic = document.querySelector('#uid-diagnostic');
 const packSelect = document.querySelector('#pack-select');
 const importSamplePackButton = document.querySelector('#import-sample-pack-button');
+const importPackFileButton = document.querySelector('#import-pack-file-button');
+const importPackFileInput = document.querySelector('#import-pack-file-input');
 const refreshPacksButton = document.querySelector('#refresh-packs-button');
 const packStatus = document.querySelector('#pack-status');
 const packError = document.querySelector('#pack-error');
@@ -471,6 +473,7 @@ function resetQuestionPackUi(message = 'Sign in to load packs.') {
   packSelect.append(option);
   packSelect.disabled = true;
   importSamplePackButton.disabled = true;
+  importPackFileButton.disabled = true;
   refreshPacksButton.disabled = true;
   packStatus.textContent = message;
   showPackError('');
@@ -1009,6 +1012,7 @@ async function initialiseHostFirebase() {
     packSelect.disabled = true;
     refreshPacksButton.disabled = true;
     importSamplePackButton.disabled = true;
+    importPackFileButton.disabled = true;
 
     try {
       const snapshot = await get(ref(firebaseDatabase, 'questionPacks'));
@@ -1083,6 +1087,7 @@ async function initialiseHostFirebase() {
       if (token === packLoadToken) {
         refreshPacksButton.disabled = false;
         importSamplePackButton.disabled = false;
+        importPackFileButton.disabled = false;
       }
     }
   }
@@ -1115,6 +1120,58 @@ async function initialiseHostFirebase() {
     } finally {
       importSamplePackButton.disabled = false;
       importSamplePackButton.textContent = 'Import sample pack';
+    }
+  }
+
+  async function importPackFiles() {
+    const files = Array.from(importPackFileInput.files || []);
+    if (files.length === 0) {
+      return;
+    }
+
+    showPackError('');
+    importPackFileButton.disabled = true;
+    importPackFileButton.textContent = 'Importing…';
+
+    try {
+      const validatedPacks = [];
+      for (const file of files) {
+        let rawPack;
+        try {
+          rawPack = JSON.parse(await file.text());
+        } catch {
+          throw new Error(`“${file.name}” is not valid JSON.`);
+        }
+
+        const validation = validateQuestionPack(rawPack);
+        if (!validation.valid) {
+          throw new Error(`“${file.name}” is malformed: ${validation.errors[0]}`);
+        }
+        if (!validation.pack.id) {
+          throw new Error(`“${file.name}” needs an id before it can be imported.`);
+        }
+        if (validatedPacks.some(([packId]) => packId === validation.pack.id)) {
+          throw new Error(`Two selected files use the question-pack id “${validation.pack.id}”.`);
+        }
+        validatedPacks.push([validation.pack.id, validation.pack]);
+      }
+
+      for (const [packId, pack] of validatedPacks) {
+        await set(ref(firebaseDatabase, `questionPacks/${packId}`), pack);
+      }
+
+      packStatus.textContent = validatedPacks.length === 1
+        ? `Imported “${validatedPacks[0][1].title}”. Refreshing packs…`
+        : `Imported ${validatedPacks.length} question packs. Refreshing packs…`;
+      await loadQuestionPacks();
+      packSelect.value = validatedPacks[0][0];
+      updateSelectedPackStatus();
+    } catch (error) {
+      showPackError(packOperationError(error));
+    } finally {
+      importPackFileInput.value = '';
+      importPackFileButton.disabled = false;
+      importPackFileButton.textContent = 'Import pack files';
     }
   }
 
@@ -3119,6 +3176,12 @@ async function initialiseHostFirebase() {
   });
   importSamplePackButton.addEventListener('click', () => {
     void importSamplePack();
+  });
+  importPackFileButton.addEventListener('click', () => {
+    importPackFileInput.click();
+  });
+  importPackFileInput.addEventListener('change', () => {
+    void importPackFiles();
   });
   questionCountInput.addEventListener('input', updateCreateRoomButton);
   renderRoundTypeControls();
