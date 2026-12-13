@@ -187,7 +187,9 @@
             <option>Sign in to load packs</option>
           </select>
 
+          <input id="import-pack-file-input" type="file" accept="application/json,.json" multiple hidden>
           <div class="control-stack pack-actions">
+            <button class="button button--secondary" type="button" id="import-pack-file-button" disabled>Import pack files</button>
             <button class="button button--secondary" type="button" id="import-sample-pack-button" disabled>Import sample pack</button>
             <button class="button button--ghost" type="button" id="refresh-packs-button" disabled>Refresh packs</button>
           </div>
