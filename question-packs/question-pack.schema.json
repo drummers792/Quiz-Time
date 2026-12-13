@@ -1,0 +1,289 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/drummers792/Quiz-Time/question-packs/question-pack.schema.json",
+  "title": "Quiz-Time question pack",
+  "description": "Host-only source material for a Quiz-Time pack. Some cross-field rules are enforced by the application validator but cannot be represented completely in JSON Schema; see docs/question-pack-schema.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["title", "questions"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,63}$",
+      "description": "Recommended stable pack ID using letters, numbers, and hyphens. It should match the Realtime Database key."
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 240
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "questions": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 200,
+      "items": { "$ref": "#/$defs/standardQuestion" }
+    },
+    "specialistRound": { "$ref": "#/$defs/specialistRound" }
+  },
+  "$defs": {
+    "image": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["url", "alt"],
+      "properties": {
+        "url": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "pattern": "^(https://|assets/|images/)"
+        },
+        "alt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "credit": {
+          "type": "string",
+          "maxLength": 240
+        }
+      }
+    },
+    "option": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            "image": { "$ref": "#/$defs/image" }
+          },
+          "anyOf": [
+            { "required": ["text"] },
+            { "required": ["image"] }
+          ]
+        }
+      ]
+    },
+    "questionCommon": {
+      "type": "object",
+      "required": ["text", "timeLimitSeconds"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,63}$",
+          "description": "Recommended stable question ID, unique within the pack, for host-level usage memory."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["multiple-choice", "closest-number"],
+          "default": "multiple-choice"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "image": { "$ref": "#/$defs/image" },
+        "timeLimitSeconds": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 120
+        },
+        "explanation": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Host-only explanation revealed after the answer closes."
+        },
+        "round": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20,
+          "description": "Legacy fallback only; ignored for randomized room selection."
+        }
+      }
+    },
+    "multipleChoiceQuestion": {
+      "allOf": [
+        { "$ref": "#/$defs/questionCommon" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["options", "correctIndex"],
+          "properties": {
+            "id": { "type": "string" },
+            "type": { "const": "multiple-choice" },
+            "text": { "type": "string" },
+            "image": { "$ref": "#/$defs/image" },
+            "options": {
+              "type": "array",
+              "minItems": 4,
+              "maxItems": 4,
+              "items": { "$ref": "#/$defs/option" }
+            },
+            "correctIndex": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 3,
+              "description": "Host-only correct option index until reveal."
+            },
+            "timeLimitSeconds": { "type": "integer" },
+            "explanation": { "type": "string" },
+            "round": { "type": "integer" }
+          }
+        }
+      ]
+    },
+    "multipleChoiceQuestionOptionalType": {
+      "allOf": [
+        { "$ref": "#/$defs/questionCommon" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["options", "correctIndex"],
+          "properties": {
+            "id": { "type": "string" },
+            "type": { "enum": ["multiple-choice"] },
+            "text": { "type": "string" },
+            "image": { "$ref": "#/$defs/image" },
+            "options": {
+              "type": "array",
+              "minItems": 4,
+              "maxItems": 4,
+              "items": { "$ref": "#/$defs/option" }
+            },
+            "correctIndex": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 3
+            },
+            "timeLimitSeconds": { "type": "integer" },
+            "explanation": { "type": "string" },
+            "round": { "type": "integer" }
+          }
+        }
+      ]
+    },
+    "closestNumberQuestion": {
+      "allOf": [
+        { "$ref": "#/$defs/questionCommon" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "correctNumber"],
+          "properties": {
+            "id": { "type": "string" },
+            "type": { "const": "closest-number" },
+            "text": { "type": "string" },
+            "image": { "$ref": "#/$defs/image" },
+            "correctNumber": {
+              "type": "number",
+              "minimum": -1000000000000,
+              "maximum": 1000000000000,
+              "description": "Host-only correct value. If minValue/maxValue are supplied, correctNumber must be inside that range; this comparison is enforced by the application validator."
+            },
+            "minValue": {
+              "type": "number",
+              "minimum": -1000000000000,
+              "maximum": 1000000000000,
+              "description": "Public input hint. Must be below maxValue; enforced by the application validator."
+            },
+            "maxValue": {
+              "type": "number",
+              "minimum": -1000000000000,
+              "maximum": 1000000000000
+            },
+            "decimalPlaces": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 3
+            },
+            "unit": {
+              "type": "string",
+              "maxLength": 40
+            },
+            "timeLimitSeconds": { "type": "integer" },
+            "explanation": { "type": "string" },
+            "round": { "type": "integer" }
+          }
+        }
+      ]
+    },
+    "standardQuestion": {
+      "description": "A standard-round multiple-choice or closest-number question. Question IDs must be unique across the pack; enforced by the application validator.",
+      "anyOf": [
+        { "$ref": "#/$defs/multipleChoiceQuestionOptionalType" },
+        { "$ref": "#/$defs/closestNumberQuestion" }
+      ]
+    },
+    "specialistQuestion": {
+      "description": "Specialist subjects currently support multiple-choice questions only.",
+      "allOf": [
+        { "$ref": "#/$defs/multipleChoiceQuestionOptionalType" },
+        {
+          "type": "object",
+          "properties": {
+            "type": { "enum": ["multiple-choice"] }
+          }
+        }
+      ]
+    },
+    "specialistSubject": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "questions"],
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "questions": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 50,
+          "items": { "$ref": "#/$defs/specialistQuestion" },
+          "description": "Every subject must have the same number of questions, and each synchronized step must use the same timeLimitSeconds across subjects; enforced by the application validator."
+        }
+      }
+    },
+    "specialistRound": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "subjects"],
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "subjects": {
+          "type": "object",
+          "minProperties": 2,
+          "maxProperties": 8,
+          "propertyNames": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,39}$"
+          },
+          "additionalProperties": { "$ref": "#/$defs/specialistSubject" }
+        }
+      }
+    }
+  }
+}
