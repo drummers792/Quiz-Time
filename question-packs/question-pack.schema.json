@@ -296,7 +296,7 @@
         "subjects": {
           "type": "object",
           "minProperties": 2,
-          "maxProperties": 8,
+          "maxProperties": 20,
           "propertyNames": {
             "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,39}$"
           },

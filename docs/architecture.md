@@ -146,7 +146,9 @@ sessions/
       roundTypes/
         ROUND_INDEX: standard | lightning | double-points | specialist
       specialistEnabled: boolean
-      specialistPackId: string, optional
+      specialistPackId: string, optional legacy single-source key
+      specialistPackIds/
+        PACK_ID: true
       specialistQuestionCount: number
       questionTiming/
         QUESTION_INDEX/
@@ -278,7 +280,7 @@ Because only approved hosts can create sessions, room-code guessing mainly expos
 ### Creating a session
 
 1. Host signs in with email/password or Google.
-2. Host selects a standard question pack and sees total/used/unused question counts from host-level usage memory. When a specialist round is configured, the host independently selects any specialist-capable pack as the specialist source.
+2. Host selects a standard question pack and sees total/used/unused question counts from host-level usage memory. When a specialist round is configured, the host can use all specialist-capable packs merged together or deliberately choose one source.
 3. Host chooses the standard questions per round, number of rounds, each round type (including at most one specialist-subject round when the specialist pack supports it), reveal timing mode, question-flow automation mode, scoring mode, and optional room-level question timer override.
 4. Client cryptographically shuffles eligible unused questions without replacement.
 5. Client generates a random room code.
@@ -302,7 +304,7 @@ Because only approved hosts can create sessions, room-code guessing mainly expos
 
 ### Running a specialist-subject round
 
-1. If the selected specialist pack contains `specialistRound` and the host chooses **Specialist subject** as a round type, the session moves into `specialist-select` immediately before that round and publishes only subject IDs/titles in `specialistSubjects`. New rooms store the source in `meta.specialistPackId`; legacy mixed-pack rooms fall back to `meta.packId`.
+1. If the selected specialist source contains subjects and the host chooses **Specialist subject** as a round type, the session moves into `specialist-select` immediately before that round and publishes only subject IDs/titles in `specialistSubjects`. New rooms store the contributing source keys in `meta.specialistPackIds`; the host browser merges embedded multi-subject packs and single-subject packs whose `id`/`title` begins `Specialist`. Legacy rooms fall back to `meta.specialistPackId` or `meta.packId`.
 2. Each player chooses one subject on their phone. Duplicate subject choices are allowed, so no reservation transaction is needed.
 3. The player client writes `players/{uid}/specialistSubject`; rules validate that it names a published subject while still preventing writes to other players' entries.
 4. `questionIndex` is global across the whole session in the order rounds are played. Specialist questions occupy the contiguous indexes assigned to their chosen round, while standard question indexes count only the selected standard questions.

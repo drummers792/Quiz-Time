@@ -154,13 +154,19 @@ A pack may include one optional specialist round. It is additional host-only sou
 | Field | Required | Type | Rules |
 | --- | --- | --- | --- |
 | `specialistRound.title` | yes | non-empty string | maximum 120 characters |
-| `specialistRound.subjects` | yes | object | 2–8 subject entries; keys use letters, numbers, and hyphens |
+| `specialistRound.subjects` | yes | object | 2–20 subject entries; keys use letters, numbers, and hyphens |
 | subject `title` | yes | non-empty string | maximum 80 characters |
 | subject `questions` | yes | array | 1–50 question objects using the normal question schema |
 
 Every subject must contain the same number of questions. For each synchronized step, the `timeLimitSeconds` values must match across subjects so all players advance together. Correct answers and explanations remain host-only and use the same reveal rules as standard questions. Closest-number questions are rejected inside specialist subjects in this version.
 
 Players may choose duplicate subjects. A subject is therefore a question stream, not a one-player-only resource.
+
+### Single-subject specialist packs
+
+A simpler authoring form is one pack per specialist topic. Give the pack an `id` or `title` beginning `Specialist` (for example `specialist-films` or `Specialist: Films`) and put the topic questions in the normal top-level `questions` array. Quiz-Time treats those standard multiple-choice questions as one specialist subject stream and can merge multiple such packs at room creation. Players then choose the topic they want; the host does not need to merge the files manually.
+
+All specialist subject streams offered together must still have the same number of questions, matching step timers, and multiple-choice-only questions. Closest-number questions remain unsupported in specialist rounds. A room can offer up to 20 combined subjects.
 
 ## Public/private split
 

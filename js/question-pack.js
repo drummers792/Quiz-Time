@@ -2,7 +2,7 @@ const MAX_STANDARD_QUESTIONS = 200;
 const MAX_SPECIALIST_QUESTIONS = 50;
 const MAX_TEXT_LENGTH = 500;
 const MAX_OPTION_LENGTH = 160;
-const MAX_SPECIALIST_SUBJECTS = 8;
+const MAX_SPECIALIST_SUBJECTS = 20;
 const MAX_IMAGE_URL_LENGTH = 1000;
 const MAX_IMAGE_TEXT_LENGTH = 240;
 const MAX_CLOSEST_NUMBER = 1e12;
@@ -285,7 +285,7 @@ function validateSpecialistRound(pack, errors) {
 
   const entries = Object.entries(subjects);
   if (entries.length < 2 || entries.length > MAX_SPECIALIST_SUBJECTS) {
-    errors.push('specialistRound.subjects must contain between 2 and 8 subjects.');
+    errors.push('specialistRound.subjects must contain between 2 and 20 subjects.');
   }
 
   let expectedQuestionCount = null;
@@ -419,6 +419,106 @@ export function publicQuestionFor(pack, questionIndex) {
   return {
     ...baseQuestion,
     options: question.options.map(publicOptionFor),
+  };
+}
+
+function stableKeyHash(value) {
+  const text = String(value || '');
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < text.length; index += 1) {
+    hash ^= text.charCodeAt(index);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash.toString(16).padStart(8, '0');
+}
+
+function sanitizeSubjectKeyPart(value) {
+  return String(value || 'subject')
+    .replace(/[^A-Za-z0-9-]+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '') || 'subject';
+}
+
+function combinedSubjectIdFor(packKey, subjectId) {
+  const packPart = sanitizeSubjectKeyPart(packKey);
+  const subjectPart = sanitizeSubjectKeyPart(subjectId);
+  const base = packPart === subjectPart ? packPart : `${packPart}-${subjectPart}`;
+  if (base.length <= 39) {
+    return base;
+  }
+  const prefix = base.slice(0, 30).replace(/-+$/g, '');
+  return `${prefix}-${stableKeyHash(base).slice(0, 8)}`;
+}
+
+export function isSpecialistNamedPack(pack, packKey = '') {
+  return [packKey, pack?.id, pack?.title]
+    .some((value) => typeof value === 'string' && /^specialist\b/i.test(value.trim()));
+}
+
+export function specialistSubjectTitleForPack(pack, packKey = '') {
+  const fallback = pack?.title || pack?.id || packKey || 'Specialist subject';
+  const stripped = String(fallback).trim().replace(/^specialist\b\s*[:\-–—]?\s*/i, '').trim();
+  return stripped || fallback;
+}
+
+export function isSingleSubjectSpecialistPack(pack, packKey = '') {
+  return specialistQuestionCount(pack) === 0
+    && isSpecialistNamedPack(pack, packKey)
+    && Array.isArray(normalizeQuestionPack(pack)?.questions)
+    && normalizeQuestionPack(pack).questions.length > 0;
+}
+
+export function combinedSpecialistPack(packEntries) {
+  const subjects = {};
+  const sourcePackIds = [];
+
+  packEntries.forEach(([packKey, rawPack]) => {
+    const pack = normalizeQuestionPack(rawPack);
+    let entries = specialistSubjectEntries(pack);
+    if (entries.length === 0 && isSingleSubjectSpecialistPack(pack, packKey)) {
+      entries = [[
+        sanitizeSubjectKeyPart(packKey),
+        {
+          title: specialistSubjectTitleForPack(pack, packKey),
+          questions: pack.questions,
+        },
+      ]];
+    }
+    if (entries.length === 0) {
+      return;
+    }
+
+    sourcePackIds.push(packKey);
+    entries.forEach(([subjectId, subject]) => {
+      subjects[combinedSubjectIdFor(packKey, subjectId)] = {
+        title: subject.title,
+        questions: subject.questions,
+      };
+    });
+  });
+
+  if (Object.keys(subjects).length === 0) {
+    return {
+      valid: false,
+      errors: ['No specialist subject sources were found.'],
+      pack: null,
+      sourcePackIds,
+    };
+  }
+
+  const validation = validateQuestionPack({
+    id: 'combined-specialist-sources',
+    title: 'Combined specialist subjects',
+    questions: [],
+    specialistRound: {
+      title: 'Specialist subjects',
+      subjects,
+    },
+  });
+
+  return {
+    ...validation,
+    sourcePackIds,
   };
 }
 

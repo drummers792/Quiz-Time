@@ -7,7 +7,7 @@ Key generation rules:
 - Standard packs contain 1–200 questions. Give every question a stable unique `id` using letters, numbers, and hyphens so host-level usage memory remains accurate. Specialist-only packs may omit `questions` or leave it empty.
 - Multiple-choice questions have exactly four `options` and a zero-based host-only `correctIndex`.
 - Standard questions may instead use `type: "closest-number"` with `correctNumber` and optional range/precision/unit hints.
-- Optional `specialistRound.subjects` contains 2–8 subjects. Every subject must have the same number of questions, and matching question steps must use the same `timeLimitSeconds`. Specialist questions are currently multiple-choice only.
+- Optional `specialistRound.subjects` contains 2–20 subjects in one pack. Alternatively, create one single-subject specialist pack per topic with an `id` or `title` beginning `Specialist`; Quiz-Time treats that pack's standard multiple-choice `questions` as its specialist subject stream. Every available subject must have the same number of questions, and matching question steps must use the same `timeLimitSeconds`. Specialist questions are currently multiple-choice only.
 - Image URLs must be HTTPS URLs or local `assets/`/`images/` paths, with meaningful `alt` text and licensing credit where needed.
 - Write plain JSON only: no comments, trailing commas, JavaScript objects, or undefined values.
 
@@ -31,7 +31,7 @@ Real packs are imported directly into the host-only Firebase database rather tha
 2. Sign in on `host.html` with an approved host account.
 3. In **Question pack**, choose **Import pack files** and select one or more `.json` files.
 4. Quiz-Time validates every selected file before writing anything. A JSON syntax or validation failure is shown on the host page.
-5. After import, choose the main pack in **Standard question pack**. If a round uses **Specialist subject**, independently choose the source in **Specialist subject pack**; this can be a specialist-only pack or a mixed pack containing a `specialistRound`.
+5. After import, choose the main pack in **Standard question pack**. If a round uses **Specialist subject**, choose **All specialist packs** in **Specialist subject source** to merge every imported specialist-capable pack for players to pick from, or choose one source pack deliberately. Single-subject source packs must have an `id` or `title` beginning `Specialist`.
 
 The local files are read by the host browser and written to Firebase; they are not uploaded to GitHub. Re-importing an existing `id` overwrites that pack, so do not replace a pack while a live room is using it. For revised quiz content, either keep every existing question `id` stable or use a new pack `id` so usage history starts cleanly.
 
