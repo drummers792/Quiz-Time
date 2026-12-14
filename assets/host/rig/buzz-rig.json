@@ -1,0 +1,656 @@
+{
+  "name": "Buzz rigid-part quiz-host rig",
+  "canvas": {
+    "width": 480,
+    "height": 640,
+    "fps": 15
+  },
+  "hostTransparentCrop": [
+    20,
+    88,
+    440,
+    612
+  ],
+  "frameCount": 64,
+  "durationSeconds": 4.25,
+  "partsDirectory": "parts/",
+  "parts": {
+    "head": {
+      "scale": 0.5,
+      "pivot": [
+        77,
+        224
+      ],
+      "orientation": [
+        0,
+        -1
+      ]
+    },
+    "torso": {
+      "scale": 0.42,
+      "pivot": [
+        145,
+        190
+      ],
+      "end": [
+        145,
+        28
+      ]
+    },
+    "pelvis": {
+      "scale": 0.42,
+      "pivot": [
+        98,
+        20
+      ],
+      "end": [
+        98,
+        92
+      ]
+    },
+    "upper_arm_right": {
+      "scale": 0.45,
+      "pivot": [
+        66,
+        53
+      ],
+      "end": [
+        48,
+        151
+      ]
+    },
+    "upper_arm_left": {
+      "scale": 0.45,
+      "pivot": [
+        56,
+        53
+      ],
+      "end": [
+        75,
+        152
+      ]
+    },
+    "forearm_right": {
+      "scale": 0.45,
+      "pivot": [
+        45,
+        15
+      ],
+      "end": [
+        45,
+        137
+      ]
+    },
+    "forearm_left": {
+      "scale": 0.45,
+      "pivot": [
+        45,
+        15
+      ],
+      "end": [
+        45,
+        137
+      ]
+    },
+    "hand_right": {
+      "scale": 0.43,
+      "pivot": [
+        145,
+        95
+      ],
+      "orientation": [
+        -1,
+        0
+      ]
+    },
+    "hand_left": {
+      "scale": 0.43,
+      "pivot": [
+        32,
+        95
+      ],
+      "orientation": [
+        1,
+        0
+      ]
+    },
+    "hand_point": {
+      "scale": 0.36,
+      "pivot": [
+        289,
+        247
+      ],
+      "orientation": [
+        -0.35,
+        -1
+      ]
+    },
+    "thigh_right": {
+      "scale": 0.42,
+      "pivot": [
+        56,
+        15
+      ],
+      "end": [
+        55,
+        152
+      ]
+    },
+    "thigh_left": {
+      "scale": 0.42,
+      "pivot": [
+        55,
+        15
+      ],
+      "end": [
+        55,
+        152
+      ]
+    },
+    "shin_right": {
+      "scale": 0.42,
+      "pivot": [
+        72,
+        22
+      ],
+      "end": [
+        72,
+        270
+      ]
+    },
+    "shin_left": {
+      "scale": 0.42,
+      "pivot": [
+        68,
+        22
+      ],
+      "end": [
+        68,
+        270
+      ]
+    },
+    "boot_right": {
+      "scale": 0.38,
+      "pivot": [
+        184,
+        62
+      ],
+      "orientation": [
+        -0.65,
+        1
+      ]
+    },
+    "boot_left": {
+      "scale": 0.38,
+      "pivot": [
+        109,
+        62
+      ],
+      "orientation": [
+        0.65,
+        1
+      ]
+    }
+  },
+  "bones": {
+    "spine": [
+      "pelvis",
+      "torso",
+      "head"
+    ],
+    "rightArm": [
+      "shoulder_right",
+      "upper_arm_right",
+      "forearm_right",
+      "hand_right"
+    ],
+    "leftArm": [
+      "shoulder_left",
+      "upper_arm_left",
+      "forearm_left",
+      "hand_left"
+    ],
+    "rightLeg": [
+      "hip_right",
+      "thigh_right",
+      "shin_right",
+      "boot_right"
+    ],
+    "leftLeg": [
+      "hip_left",
+      "thigh_left",
+      "shin_left",
+      "boot_left"
+    ]
+  },
+  "solver": "two-bone analytic inverse kinematics for arms and legs; pivot-centred rigid-part rotation and bounded bone scaling",
+  "face": {
+    "eyeBox": [
+      35,
+      82,
+      125,
+      145
+    ],
+    "mouthRegionOfInterest": [
+      34,
+      132,
+      126,
+      207
+    ],
+    "blinkCentresSeconds": [
+      1.05,
+      2.72
+    ]
+  },
+  "keyframes": [
+    {
+      "time": 0.0,
+      "pose": {
+        "root": [
+          240,
+          355
+        ],
+        "lean": 0,
+        "headtilt": 0,
+        "squash": 1,
+        "wr": [
+          132,
+          410
+        ],
+        "wl": [
+          306,
+          425
+        ],
+        "ar": [
+          190,
+          520
+        ],
+        "al": [
+          292,
+          520
+        ],
+        "far": -123,
+        "fal": -57,
+        "har": 170,
+        "hal": 10,
+        "point": 0,
+        "handscale": 1
+      }
+    },
+    {
+      "time": 0.45,
+      "pose": {
+        "root": [
+          240,
+          355
+        ],
+        "lean": -2,
+        "headtilt": -4,
+        "squash": 1,
+        "wr": [
+          120,
+          335
+        ],
+        "wl": [
+          306,
+          425
+        ],
+        "ar": [
+          190,
+          520
+        ],
+        "al": [
+          292,
+          520
+        ],
+        "far": -123,
+        "fal": -57,
+        "har": 170,
+        "hal": 10,
+        "point": 0,
+        "handscale": 1
+      }
+    },
+    {
+      "time": 0.85,
+      "pose": {
+        "root": [
+          238,
+          352
+        ],
+        "lean": -4,
+        "headtilt": -7,
+        "squash": 1,
+        "wr": [
+          105,
+          235
+        ],
+        "wl": [
+          318,
+          405
+        ],
+        "ar": [
+          190,
+          520
+        ],
+        "al": [
+          292,
+          520
+        ],
+        "far": -123,
+        "fal": -57,
+        "har": 170,
+        "hal": 10,
+        "point": 0,
+        "handscale": 1
+      }
+    },
+    {
+      "time": 1.2,
+      "pose": {
+        "root": [
+          239,
+          353
+        ],
+        "lean": -2,
+        "headtilt": 5,
+        "squash": 1,
+        "wr": [
+          82,
+          290
+        ],
+        "wl": [
+          318,
+          405
+        ],
+        "ar": [
+          190,
+          520
+        ],
+        "al": [
+          292,
+          520
+        ],
+        "far": -123,
+        "fal": -57,
+        "har": 170,
+        "hal": 10,
+        "point": 0,
+        "handscale": 1
+      }
+    },
+    {
+      "time": 1.55,
+      "pose": {
+        "root": [
+          238,
+          352
+        ],
+        "lean": -4,
+        "headtilt": -6,
+        "squash": 1,
+        "wr": [
+          115,
+          235
+        ],
+        "wl": [
+          318,
+          405
+        ],
+        "ar": [
+          190,
+          520
+        ],
+        "al": [
+          292,
+          520
+        ],
+        "far": -123,
+        "fal": -57,
+        "har": 170,
+        "hal": 10,
+        "point": 0,
+        "handscale": 1
+      }
+    },
+    {
+      "time": 1.9,
+      "pose": {
+        "root": [
+          240,
+          355
+        ],
+        "lean": 0,
+        "headtilt": 0,
+        "squash": 1,
+        "wr": [
+          132,
+          410
+        ],
+        "wl": [
+          306,
+          425
+        ],
+        "ar": [
+          190,
+          520
+        ],
+        "al": [
+          292,
+          520
+        ],
+        "far": -123,
+        "fal": -57,
+        "har": 170,
+        "hal": 10,
+        "point": 0,
+        "handscale": 1
+      }
+    },
+    {
+      "time": 2.25,
+      "pose": {
+        "root": [
+          242,
+          354
+        ],
+        "lean": 6,
+        "headtilt": 1,
+        "squash": 1,
+        "wr": [
+          225,
+          340
+        ],
+        "wl": [
+          315,
+          425
+        ],
+        "ar": [
+          190,
+          520
+        ],
+        "al": [
+          292,
+          520
+        ],
+        "far": -123,
+        "fal": -57,
+        "har": 170,
+        "hal": 10,
+        "point": 1,
+        "handscale": 1.28
+      }
+    },
+    {
+      "time": 2.7,
+      "pose": {
+        "root": [
+          240,
+          350
+        ],
+        "lean": -5,
+        "headtilt": -2,
+        "squash": 1,
+        "wr": [
+          150,
+          365
+        ],
+        "wl": [
+          330,
+          365
+        ],
+        "ar": [
+          190,
+          520
+        ],
+        "al": [
+          292,
+          520
+        ],
+        "far": -123,
+        "fal": -57,
+        "har": 195,
+        "hal": -5,
+        "point": 0,
+        "handscale": 1
+      }
+    },
+    {
+      "time": 3.08,
+      "pose": {
+        "root": [
+          240,
+          379
+        ],
+        "lean": 0,
+        "headtilt": 4,
+        "squash": 0.9,
+        "wr": [
+          158,
+          425
+        ],
+        "wl": [
+          320,
+          430
+        ],
+        "ar": [
+          184,
+          520
+        ],
+        "al": [
+          298,
+          520
+        ],
+        "far": -123,
+        "fal": -57,
+        "har": 170,
+        "hal": 10,
+        "point": 0,
+        "handscale": 1
+      }
+    },
+    {
+      "time": 3.48,
+      "pose": {
+        "root": [
+          240,
+          274
+        ],
+        "lean": 0,
+        "headtilt": -5,
+        "squash": 1.07,
+        "wr": [
+          110,
+          130
+        ],
+        "wl": [
+          370,
+          130
+        ],
+        "ar": [
+          207,
+          438
+        ],
+        "al": [
+          273,
+          438
+        ],
+        "far": -100,
+        "fal": -80,
+        "har": 190,
+        "hal": -10,
+        "point": 0,
+        "handscale": 1
+      }
+    },
+    {
+      "time": 3.86,
+      "pose": {
+        "root": [
+          240,
+          379
+        ],
+        "lean": 0,
+        "headtilt": 3,
+        "squash": 0.9,
+        "wr": [
+          140,
+          380
+        ],
+        "wl": [
+          340,
+          380
+        ],
+        "ar": [
+          184,
+          520
+        ],
+        "al": [
+          298,
+          520
+        ],
+        "far": -123,
+        "fal": -57,
+        "har": 170,
+        "hal": 10,
+        "point": 0,
+        "handscale": 1
+      }
+    },
+    {
+      "time": 4.25,
+      "pose": {
+        "root": [
+          240,
+          355
+        ],
+        "lean": 0,
+        "headtilt": 0,
+        "squash": 1,
+        "wr": [
+          132,
+          410
+        ],
+        "wl": [
+          306,
+          425
+        ],
+        "ar": [
+          190,
+          520
+        ],
+        "al": [
+          292,
+          520
+        ],
+        "far": -123,
+        "fal": -57,
+        "har": 170,
+        "hal": 10,
+        "point": 0,
+        "handscale": 1
+      }
+    }
+  ],
+  "technique": "true rigid-part skeletal animation with shoulder, elbow, hip and knee articulation, head tilt, torso lean, weight shift, squash-and-stretch, mouth deformation, eye blinks, viewer-pointing foreshortening and a fixed camera"
+}
