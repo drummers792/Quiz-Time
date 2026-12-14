@@ -7,11 +7,11 @@ Key generation rules:
 - Standard packs contain 1–200 questions. Give every question a stable unique `id` using letters, numbers, and hyphens so host-level usage memory remains accurate. Specialist-only packs may omit `questions` or leave it empty.
 - Multiple-choice questions have exactly four `options` and a zero-based host-only `correctIndex`.
 - Standard questions may instead use `type: "closest-number"` with `correctNumber` and optional range/precision/unit hints.
-- Optional `specialistRound.subjects` contains 2–20 subjects in one pack. Alternatively, create one single-subject specialist pack per topic with an `id` or `title` beginning `Specialist`; Quiz-Time treats that pack's standard multiple-choice `questions` as its specialist subject stream. Every available subject must have the same number of questions, and matching question steps must use the same `timeLimitSeconds`. Specialist questions are currently multiple-choice only.
+- Optional `specialistRound.subjects` contains 2–20 subjects in one pack. Alternatively, create one single-subject specialist pack per topic with an `id` or `title` beginning `Specialist`; Quiz-Time treats that pack's standard multiple-choice `questions` as its specialist subject stream. Every available subject must have the same number of questions. `timeLimitSeconds` may differ across subjects; each synchronized step uses the longest timer so all players share one countdown. Specialist questions are currently multiple-choice only.
 - Image URLs must be HTTPS URLs or local `assets/`/`images/` paths, with meaningful `alt` text and licensing credit where needed.
 - Write plain JSON only: no comments, trailing commas, JavaScript objects, or undefined values.
 
-Some application rules cannot be expressed fully in JSON Schema and must still be checked by generators: unique question IDs, equal specialist question counts/timings, `minValue < maxValue`, `correctNumber` inside the supplied range, and no meaningful duplicate questions.
+Some application rules cannot be expressed fully in JSON Schema and must still be checked by generators: unique question IDs, equal specialist question counts, `minValue < maxValue`, `correctNumber` inside the supplied range, and no meaningful duplicate questions.
 
 Validate a pack structurally with:
 

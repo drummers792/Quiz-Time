@@ -289,7 +289,6 @@ function validateSpecialistRound(pack, errors) {
   }
 
   let expectedQuestionCount = null;
-  const stepTimeLimits = new Map();
   entries.forEach(([subjectId, subject]) => {
     const prefix = `specialistRound.subjects.${subjectId}`;
     if (!/^[A-Za-z0-9][A-Za-z0-9-]{0,39}$/.test(subjectId)) {
@@ -319,11 +318,6 @@ function validateSpecialistRound(pack, errors) {
       validateQuestion(question, `${prefix}.questions[${questionIndex}]`, errors);
       if (isClosestNumberQuestion(question)) {
         errors.push(`${prefix}.questions[${questionIndex}] cannot use closest-number in a specialist round yet.`);
-      }
-      if (!stepTimeLimits.has(questionIndex)) {
-        stepTimeLimits.set(questionIndex, question?.timeLimitSeconds);
-      } else if (stepTimeLimits.get(questionIndex) !== question?.timeLimitSeconds) {
-        errors.push(`specialist question step ${questionIndex + 1} must use the same timeLimitSeconds in every subject.`);
       }
     });
   });
