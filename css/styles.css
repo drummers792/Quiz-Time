@@ -2006,6 +2006,10 @@ input[aria-invalid="true"] {
   animation: hostWrongTremble 1.7s ease-in-out infinite;
 }
 
+.host-presenter[data-motion="animated"] .host-presenter__figure img {
+  animation: none;
+}
+
 .host-confetti {
   position: absolute;
   inset: 0;

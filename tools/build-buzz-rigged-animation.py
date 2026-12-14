@@ -8,7 +8,6 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-PART_DIR=Path('/tmp/buzz-parts-extract')
 CANVAS_WIDTH, CANVAS_HEIGHT = 480, 640
 FPS = 15
 
@@ -187,8 +186,11 @@ def sample_keys(t):
             return out
     return KEYS[-1][1]
 
-def render_pose(p,t,bg):
-    canvas=bg.copy().convert('RGBA')
+def render_pose(p,t,bg,transparent=False):
+    if transparent:
+        canvas=Image.new('RGBA',(CANVAS_WIDTH,CANVAS_HEIGHT),(0,0,0,0))
+    else:
+        canvas=bg.copy().convert('RGBA')
     root=p['root']; lean=p['lean']; squash=p['squash']
     torso_bottom=(root[0],root[1]+3)
     torso_top=(root[0]+lean,root[1]+3-96*squash)
@@ -228,14 +230,14 @@ def render_pose(p,t,bg):
     head=warp_vertical_roi(head,MOUTH_ROI,mouth_scale(t,p['root'][1]<320))
     meta=META['head']; rotation=(90+p['headtilt'])-angle_vec(meta['orientation'])
     paste_pivot(canvas,head,meta['pivot'],neck,rotation,meta['scale'])
-    return canvas.convert('RGB')
+    return canvas.convert('RGBA' if transparent else 'RGB')
 
-def render_all(outdir):
+def render_all(outdir,transparent=False):
     outdir=Path(outdir); outdir.mkdir(parents=True,exist_ok=True)
     bg=make_background(); duration=KEYS[-1][0]; count=int(duration*FPS)+1
     files=[]
     for i in range(count):
-        t=i/FPS; p=sample_keys(t); im=render_pose(p,t,bg)
+        t=i/FPS; p=sample_keys(t); im=render_pose(p,t,bg,transparent)
         path=outdir/f'{i+1:04d}.png'; im.save(path); files.append(path)
     return files,bg
 
@@ -326,6 +328,12 @@ def build(part_dir, output_dir):
         encode_webp(frames_dir, output_dir / 'buzz-rigged-stage.webp')
         frame_count = len(files)
 
+    with tempfile.TemporaryDirectory(prefix='buzz-rig-transparent-frames-') as temp_name:
+        frames_dir = Path(temp_name)
+        files, _background = render_all(frames_dir, transparent=True)
+        Image.open(files[0]).save(output_dir / 'buzz-rigged-transparent-poster.webp', quality=92, method=4)
+        encode_webp(frames_dir, output_dir / 'buzz-rigged-transparent.webp')
+
     (output_dir / 'buzz-rig.json').write_text(
         json.dumps(rig_metadata(frame_count), indent=2) + '\n'
     )
@@ -335,7 +343,9 @@ def build(part_dir, output_dir):
         metadata = json.loads(motion_metadata_path.read_text())
         metadata['riggedStageSequence'] = {
             'file': '../rig/buzz-rigged-stage.webp',
+            'transparentFile': '../rig/buzz-rigged-transparent.webp',
             'poster': '../rig/buzz-rigged-stage-poster.webp',
+            'transparentPoster': '../rig/buzz-rigged-transparent-poster.webp',
             'contactSheet': '../rig/buzz-rigged-contact.webp',
             'rig': '../rig/buzz-rig.json',
             'width': CANVAS_WIDTH,
@@ -354,7 +364,7 @@ def build(part_dir, output_dir):
 def main():
     parser = argparse.ArgumentParser()
     default_rig_dir = Path(__file__).resolve().parent.parent / 'assets' / 'host' / 'rig'
-    parser.add_argument('--part-dir', type=Path, default=default_rig_dir / 'parts')
+    parser.add_argument('--part-dir', type=Path, default=PART_DIR)
     parser.add_argument('--output', type=Path, default=default_rig_dir)
     args = parser.parse_args()
     build(args.part_dir, args.output)

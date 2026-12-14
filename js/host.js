@@ -27,6 +27,8 @@ const panels = document.querySelectorAll('[data-state-panel]');
 const buttons = document.querySelectorAll('[data-state-button]');
 const presenter = document.querySelector('.host-presenter');
 const poseImage = document.querySelector('#host-pose');
+const RIGGED_HOST_ANIMATION = 'assets/host/rig/buzz-rigged-transparent.webp';
+const reducedMotionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
 const speech = document.querySelector('.host-speech');
 const quipText = document.querySelector('#host-quip');
 
@@ -108,6 +110,10 @@ Object.values(moments).forEach(({ pose }) => {
   const image = new Image();
   image.src = `assets/host/buzz-${pose}.webp`;
 });
+if (!reducedMotionQuery?.matches) {
+  const riggedHostImage = new Image();
+  riggedHostImage.src = RIGGED_HOST_ANIMATION;
+}
 
 const hostAudio = createQuizAudio({ musicVolume: 0.16, effectVolume: 0.75, voiceVolume: 0.95 });
 const BUZZ_INTRODUCTIONS = {
@@ -132,6 +138,7 @@ let hostHasActiveRoom = () => false;
 let hostTimers = [];
 let buzzAnnouncementUntil = 0;
 let activeMoment = 'idle';
+let hostVisualState = 'lobby';
 let revealOutcomeProvider = () => 'suspense';
 const quipPositions = {};
 
@@ -194,12 +201,33 @@ function randomQuipIndex(moment) {
   return Math.floor(Math.random() * moments[moment].quips.length);
 }
 
+function shouldUseRiggedAnimation() {
+  if (reducedMotionQuery?.matches) {
+    return false;
+  }
+  return Date.now() < buzzAnnouncementUntil
+    || hostVisualState === 'lobby'
+    || hostVisualState === 'round-intro'
+    || hostVisualState === 'finished';
+}
+
+function setPresenterImage(pose) {
+  const useRigged = shouldUseRiggedAnimation();
+  const src = useRigged ? RIGGED_HOST_ANIMATION : `assets/host/buzz-${pose}.webp`;
+  presenter.dataset.motion = useRigged ? 'animated' : 'pose';
+  if (poseImage.getAttribute('src') !== src) {
+    poseImage.src = src;
+  }
+  poseImage.alt = useRigged
+    ? 'Buzz, the robot quiz host, performing an animated routine'
+    : `Buzz, the robot quiz host — ${pose} pose`;
+}
+
 function setMoment(moment, quipIndex = 0) {
   activeMoment = moment;
   const config = moments[moment];
   presenter.dataset.pose = config.pose;
-  poseImage.src = `assets/host/buzz-${config.pose}.webp`;
-  poseImage.alt = `Buzz, the robot quiz host — ${config.pose} pose`;
+  setPresenterImage(config.pose);
   setQuip(config.quips[quipIndex]);
   restartTransition();
 }
@@ -243,13 +271,13 @@ function scheduleFinished() {
 }
 
 function scheduleHost(state) {
+  hostVisualState = state;
   if (Date.now() < buzzAnnouncementUntil) {
     const moment = state === 'question' || state === 'round-intro' ? 'question' : state === 'reveal' ? 'correct' : state === 'finished' ? 'finale' : 'idle';
     const config = moments[moment];
     activeMoment = moment;
     presenter.dataset.pose = config.pose;
-    poseImage.src = `assets/host/buzz-${config.pose}.webp`;
-    poseImage.alt = `Buzz, the robot quiz host — ${config.pose} pose`;
+    setPresenterImage(config.pose);
     restartTransition();
     return;
   }
@@ -286,6 +314,10 @@ function showState(state) {
 
 buttons.forEach((button) => {
   button.addEventListener('click', () => showState(button.dataset.stateButton));
+});
+
+reducedMotionQuery?.addEventListener?.('change', () => {
+  scheduleHost(displayedStageState || 'lobby');
 });
 
 scheduleHost('lobby');
