@@ -9,6 +9,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 CANVAS_WIDTH, CANVAS_HEIGHT = 480, 640
+HOST_TRANSPARENT_CROP = (20, 88, 440, 612)
 FPS = 15
 
 PART_DIR = Path(__file__).resolve().parent.parent / 'assets' / 'host' / 'rig' / 'parts'
@@ -255,6 +256,7 @@ def rig_metadata(frame_count):
     return {
         'name': 'Buzz rigid-part quiz-host rig',
         'canvas': {'width': CANVAS_WIDTH, 'height': CANVAS_HEIGHT, 'fps': FPS},
+        'hostTransparentCrop': HOST_TRANSPARENT_CROP,
         'frameCount': frame_count,
         'durationSeconds': KEYS[-1][0],
         'partsDirectory': 'parts/',
@@ -331,6 +333,9 @@ def build(part_dir, output_dir):
     with tempfile.TemporaryDirectory(prefix='buzz-rig-transparent-frames-') as temp_name:
         frames_dir = Path(temp_name)
         files, _background = render_all(frames_dir, transparent=True)
+        for path in files:
+            frame = Image.open(path)
+            frame.crop(HOST_TRANSPARENT_CROP).save(path)
         Image.open(files[0]).save(output_dir / 'buzz-rigged-transparent-poster.webp', quality=92, method=4)
         encode_webp(frames_dir, output_dir / 'buzz-rigged-transparent.webp')
 
@@ -346,6 +351,8 @@ def build(part_dir, output_dir):
             'transparentFile': '../rig/buzz-rigged-transparent.webp',
             'poster': '../rig/buzz-rigged-stage-poster.webp',
             'transparentPoster': '../rig/buzz-rigged-transparent-poster.webp',
+            'transparentWidth': HOST_TRANSPARENT_CROP[2] - HOST_TRANSPARENT_CROP[0],
+            'transparentHeight': HOST_TRANSPARENT_CROP[3] - HOST_TRANSPARENT_CROP[1],
             'contactSheet': '../rig/buzz-rigged-contact.webp',
             'rig': '../rig/buzz-rig.json',
             'width': CANVAS_WIDTH,

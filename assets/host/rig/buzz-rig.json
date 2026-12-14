@@ -5,6 +5,12 @@
     "height": 640,
     "fps": 15
   },
+  "hostTransparentCrop": [
+    20,
+    88,
+    440,
+    612
+  ],
   "frameCount": 64,
   "durationSeconds": 4.25,
   "partsDirectory": "parts/",

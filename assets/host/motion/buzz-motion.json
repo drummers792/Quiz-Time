@@ -100,6 +100,8 @@
     "transparentFile": "../rig/buzz-rigged-transparent.webp",
     "poster": "../rig/buzz-rigged-stage-poster.webp",
     "transparentPoster": "../rig/buzz-rigged-transparent-poster.webp",
+    "transparentWidth": 420,
+    "transparentHeight": 524,
     "contactSheet": "../rig/buzz-rigged-contact.webp",
     "rig": "../rig/buzz-rig.json",
     "width": 480,
