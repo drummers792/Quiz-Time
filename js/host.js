@@ -2664,7 +2664,7 @@ async function initialiseHostFirebase() {
         if (!question) {
           throw new Error(`The specialist question for “${subject.title}” could not be loaded from the host-only pack.`);
         }
-        stepTimeLimitSeconds = question.timeLimitSeconds;
+        stepTimeLimitSeconds = Math.max(stepTimeLimitSeconds || 0, question.timeLimitSeconds);
         specialistPublicQuestions[subjectId] = {
           index: questionIndex,
           title: subject.title,

@@ -308,7 +308,7 @@ Because only approved hosts can create sessions, room-code guessing mainly expos
 2. Each player chooses one subject on their phone. Duplicate subject choices are allowed, so no reservation transaction is needed.
 3. The player client writes `players/{uid}/specialistSubject`; rules validate that it names a published subject while still preventing writes to other players' entries.
 4. `questionIndex` is global across the whole session in the order rounds are played. Specialist questions occupy the contiguous indexes assigned to their chosen round, while standard question indexes count only the selected standard questions.
-5. For each synchronized step, the host copies only the public text/options for every subject into `specialistPublicQuestions/{subjectId}` and advances the shared `questionIndex`.
+5. For each synchronized step, the host copies only the public text/options for every subject into `specialistPublicQuestions/{subjectId}` and advances the shared `questionIndex`. If subject timers differ, the longest `timeLimitSeconds` at that step becomes the shared countdown unless a room-level override applies.
 6. Player clients read their own subject choice and subscribe to the matching public question. Correct answers/numbers remain in the host-only pack.
 7. Answers still use `answers/{questionIndex}/{uid}` because all players answer one concurrent question per synchronized step.
 8. On reveal, the host writes `specialistReveal/{subjectId}` and scores each player against the correct answer for that player's chosen subject. The specialist round counts as its numbered round boundary for per-round reveals.
