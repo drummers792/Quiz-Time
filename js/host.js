@@ -357,6 +357,7 @@ const roundCountInput = document.querySelector('#round-count-input');
 const roundTypeList = document.querySelector('#round-type-list');
 const questionUsageStatus = document.querySelector('#question-usage-status');
 const resetUsageButton = document.querySelector('#reset-usage-button');
+const resetSpecialistUsageButton = document.querySelector('#reset-specialist-usage-button');
 const roomStatus = document.querySelector('#room-status');
 const roomError = document.querySelector('#room-error');
 const lobbyRoomCode = document.querySelector('#lobby-room-code');
@@ -641,7 +642,11 @@ async function initialiseHostFirebase() {
   let selectedSpecialistPackId = '';
   let selectedSpecialistPack = null;
   let selectedSpecialistPackErrors = [];
+  let selectedSpecialistSubjectSources = {};
   let selectedPackUsage = {};
+  let specialistPackUsage = {};
+  let specialistUsageLoadToken = 0;
+  let specialistUsageLoadedForKey = '';
   let usageLoadToken = 0;
   let usageLoadedForPack = '';
   let activeRoomCode = '';
@@ -790,7 +795,7 @@ async function initialiseHostFirebase() {
     };
   }
 
-  function sampleSpecialistPackForRoom(pack, questionCount) {
+  function sampleSpecialistPackForRoom(pack, questionCount, subjectSources = {}, fallbackSourceIds = []) {
     const subjects = {};
     const questionOrder = {};
     const entries = specialistSubjectEntries(pack);
@@ -798,14 +803,24 @@ async function initialiseHostFirebase() {
       return null;
     }
 
+    let hasInsufficientSubject = false;
     entries.forEach(([subjectId, subject]) => {
-      const selectedEntries = shuffledEntries(specialistEntriesForSubject(subject)).slice(0, questionCount);
+      const sourcePackId = specialistSourceIdForSubject(subjectId, subjectSources, fallbackSourceIds);
+      const unusedEntries = unusedSpecialistEntriesForSubject(subject, sourcePackId);
+      if (unusedEntries.length < questionCount) {
+        hasInsufficientSubject = true;
+      }
+      const selectedEntries = shuffledEntries(unusedEntries).slice(0, questionCount);
       subjects[subjectId] = {
         ...subject,
         questions: selectedEntries.map((entry) => entry.question),
       };
       questionOrder[subjectId] = selectedEntries.map((entry) => entry.id);
     });
+
+    if (hasInsufficientSubject) {
+      return null;
+    }
 
     return {
       pack: {
@@ -832,6 +847,30 @@ async function initialiseHostFirebase() {
         : selectedSpecialistPack || selectedPack;
     }
     return specialistPackWithQuestionOrder(pack, meta?.specialistQuestionOrder);
+  }
+
+  function specialistSubjectSourcesForActiveRoom(meta = liveMeta) {
+    const sourceIds = specialistSourceIdsFromMeta(meta);
+    if (sourceIds.length > 0) {
+      return combinedSpecialistPackResultForIds(sourceIds).subjectSources || {};
+    }
+
+    const packId = meta?.specialistPackId || meta?.packId;
+    const pack = packId && loadedPacks.has(packId) ? loadedPacks.get(packId) : null;
+    if (!packId || !pack) {
+      return {};
+    }
+    return Object.fromEntries(specialistSubjectEntries(pack).map(([subjectId]) => [subjectId, packId]));
+  }
+
+  function specialistSourceIdForActiveSubject(subjectId, meta = liveMeta) {
+    const sourceIds = specialistSourceIdsFromMeta(meta);
+    const legacyPackId = meta?.specialistPackId || meta?.packId;
+    return specialistSourceIdForSubject(
+      subjectId,
+      specialistSubjectSourcesForActiveRoom(meta),
+      sourceIds.length > 0 ? sourceIds : [legacyPackId].filter(Boolean),
+    );
   }
 
   function roomHasSpecialistRound(meta = liveMeta) {
@@ -967,6 +1006,39 @@ async function initialiseHostFirebase() {
     };
   }
 
+  function specialistUsageKeyForIds(sourceIds) {
+    return [...sourceIds].sort().join('|');
+  }
+
+  function specialistUsageKeyForSelection() {
+    return specialistUsageKeyForIds(specialistSourceIdsForSelection());
+  }
+
+  function specialistUsageLoadedForSelection() {
+    const key = specialistUsageKeyForSelection();
+    return key !== '' && specialistUsageLoadedForKey === key;
+  }
+
+  function specialistSourceIdForSubject(subjectId, subjectSources = {}, fallbackSourceIds = []) {
+    return subjectSources[subjectId] || (fallbackSourceIds.length === 1 ? fallbackSourceIds[0] : null);
+  }
+
+  function unusedSpecialistEntriesForSubject(subject, sourcePackId) {
+    const usage = sourcePackId ? specialistPackUsage[sourcePackId] || {} : {};
+    return specialistEntriesForSubject(subject).filter((entry) => !usage[entry.id]);
+  }
+
+  function specialistUnusedQuestionCount(pack, subjectSources = {}, fallbackSourceIds = []) {
+    const counts = specialistSubjectEntries(pack).map(([subjectId, subject]) => (
+      unusedSpecialistEntriesForSubject(subject, specialistSourceIdForSubject(subjectId, subjectSources, fallbackSourceIds)).length
+    ));
+    return counts.length > 0 ? Math.min(...counts) : 0;
+  }
+
+  function specialistUsedEntryCount(sourceIds = specialistSourceIdsForSelection()) {
+    return sourceIds.reduce((count, packId) => count + Object.keys(specialistPackUsage[packId] || {}).length, 0);
+  }
+
   const MAX_ROUND_COUNT = 10;
   const MAX_QUESTIONS_PER_ROUND = 20;
   function roundTypeLabel(type) {
@@ -1094,6 +1166,9 @@ async function initialiseHostFirebase() {
       const detail = selectedSpecialistPackErrors[0] || 'Select specialist source packs containing at least two compatible subjects.';
       return { error: `Specialist sources are not ready: ${detail}`, stats };
     }
+    if (specialistRoundCount === 1 && !specialistUsageLoadedForSelection()) {
+      return { error: 'Specialist question usage is still loading.', stats };
+    }
 
     const standardRoundCount = roundCount - specialistRoundCount;
     if (standardRoundCount > 0 && stats.unused <= 0) {
@@ -1105,15 +1180,18 @@ async function initialiseHostFirebase() {
       maxQuestionsPerRound = Math.min(maxQuestionsPerRound, Math.floor(stats.unused / standardRoundCount));
     }
     if (specialistRoundCount === 1) {
-      maxQuestionsPerRound = Math.min(maxQuestionsPerRound, specialistQuestionCount(selectedSpecialistPack));
+      maxQuestionsPerRound = Math.min(
+        maxQuestionsPerRound,
+        specialistUnusedQuestionCount(selectedSpecialistPack, selectedSpecialistSubjectSources, specialistSourceIdsForSelection()),
+      );
     }
 
     const questionsPerRound = Number(questionCountInput.value);
     if (maxQuestionsPerRound < 1) {
-      if (standardRoundCount > 0) {
+      if (standardRoundCount > 0 && Math.floor(stats.unused / standardRoundCount) < 1) {
         return { error: `Only ${stats.unused} unused questions remain, so ${standardRoundCount} standard rounds cannot be filled. Lower the round count or reset usage.`, stats };
       }
-      return { error: 'The selected specialist subjects do not contain enough questions.', stats };
+      return { error: 'The selected specialist subjects do not have enough unused questions. Reset specialist source usage or choose fewer questions per round.', stats };
     }
     if (!Number.isInteger(questionsPerRound) || questionsPerRound < 1 || questionsPerRound > maxQuestionsPerRound) {
       return { error: `Choose 1 to ${maxQuestionsPerRound} questions per round.`, stats };
@@ -1145,7 +1223,10 @@ async function initialiseHostFirebase() {
       maxQuestionsPerRound = Math.min(maxQuestionsPerRound, Math.floor(stats.unused / standardRoundCount));
     }
     if (specialistRoundCount === 1) {
-      maxQuestionsPerRound = Math.min(maxQuestionsPerRound, specialistQuestionCount(selectedSpecialistPack));
+      maxQuestionsPerRound = Math.min(
+        maxQuestionsPerRound,
+        specialistUnusedQuestionCount(selectedSpecialistPack, selectedSpecialistSubjectSources, specialistSourceIdsForSelection()),
+      );
     }
     questionCountInput.max = String(Math.max(1, maxQuestionsPerRound));
     questionCountInput.disabled = Boolean(activeRoomCode) || (standardRoundCount === 0 && specialistRoundCount === 0);
@@ -1157,7 +1238,12 @@ async function initialiseHostFirebase() {
       selectionParts.push(`${selection.questionsPerRound} specialist questions per subject`);
     }
     const selectedTotal = selectionParts.length > 0 ? ` Selecting ${selectionParts.join(' and ')}.` : '';
-    questionUsageStatus.textContent = `${stats.total} questions in pack — ${stats.used} used, ${stats.unused} unused.${selectedTotal}${selection.error ? ` ${selection.error}` : ''}`;
+    const specialistUsageText = specialistRoundCount === 1
+      ? specialistUsageLoadedForSelection()
+        ? ` Specialist sources: ${specialistUsedEntryCount()} used; fewest ${specialistUnusedQuestionCount(selectedSpecialistPack, selectedSpecialistSubjectSources, specialistSourceIdsForSelection())} unused in a subject.`
+        : ' Specialist usage is loading.'
+      : '';
+    questionUsageStatus.textContent = `${stats.total} questions in pack — ${stats.used} used, ${stats.unused} unused.${selectedTotal}${specialistUsageText}${selection.error ? ` ${selection.error}` : ''}`;
     resetUsageButton.disabled = Boolean(activeRoomCode) || stats.used === 0;
   }
 
@@ -1179,6 +1265,13 @@ async function initialiseHostFirebase() {
     const hasSpecialistPacks = [...loadedPacks.entries()].some(([packId, pack]) => packContributesSpecialistSubjects(pack, packId));
     specialistPackSelect.disabled = !activeHostUser || Boolean(activeRoomCode) || !hasSpecialistPacks;
     resetUsageButton.disabled = Boolean(activeRoomCode) || !selectedPack || usageLoadedForPack !== selectedPackId || usageStatsForSelectedPack().used === 0;
+    const selectedSpecialistSourceIds = specialistSourceIdsForSelection();
+    const hasSpecialistUsage = specialistUsedEntryCount(selectedSpecialistSourceIds) > 0;
+    resetSpecialistUsageButton.disabled = !activeHostUser
+      || Boolean(activeRoomCode)
+      || selectedSpecialistSourceIds.length === 0
+      || !specialistUsageLoadedForSelection()
+      || !hasSpecialistUsage;
     renderPackUsageStatus();
     updateGameControls();
   }
@@ -1242,11 +1335,46 @@ async function initialiseHostFirebase() {
     void loadSelectedPackUsage();
   }
 
+  async function loadSelectedSpecialistPackUsage() {
+    const token = ++specialistUsageLoadToken;
+    const sourceIds = specialistSourceIdsForSelection();
+    const usageKey = specialistUsageKeyForIds(sourceIds);
+    specialistPackUsage = {};
+    specialistUsageLoadedForKey = '';
+
+    if (!activeHostUser || sourceIds.length === 0) {
+      updateCreateRoomButton();
+      return;
+    }
+
+    try {
+      const snapshots = await Promise.all(sourceIds.map(async (packId) => [
+        packId,
+        (await get(ref(firebaseDatabase, `hostPackUsage/${activeHostUser.uid}/${packId}`))).val() || {},
+      ]));
+      if (token !== specialistUsageLoadToken) {
+        return;
+      }
+      specialistPackUsage = Object.fromEntries(snapshots);
+      specialistUsageLoadedForKey = usageKey;
+    } catch (error) {
+      if (token === specialistUsageLoadToken) {
+        showRoomError(friendlyDatabaseError(error));
+      }
+    } finally {
+      if (token === specialistUsageLoadToken) {
+        updateCreateRoomButton();
+      }
+    }
+  }
+
   function updateSelectedSpecialistPackStatus() {
     selectedSpecialistPackId = specialistPackSelect.value;
     const result = specialistPackResultForSelection(selectedSpecialistPackId);
     selectedSpecialistPack = result.valid ? result.pack : null;
     selectedSpecialistPackErrors = result.errors || [];
+    selectedSpecialistSubjectSources = result.subjectSources || {};
+    void loadSelectedSpecialistPackUsage();
     updateCreateRoomButton();
   }
 
@@ -1270,6 +1398,37 @@ async function initialiseHostFirebase() {
       showRoomError(friendlyDatabaseError(error));
     } finally {
       resetUsageButton.textContent = 'Reset usage for selected pack';
+      updateCreateRoomButton();
+    }
+  }
+
+  async function resetSelectedSpecialistUsage() {
+    const sourceIds = specialistSourceIdsForSelection();
+    if (!activeHostUser || sourceIds.length === 0 || activeRoomCode) {
+      return;
+    }
+    const sourceLabel = sourceIds.length === 1 ? 'the selected specialist source' : `all ${sourceIds.length} selected specialist sources`;
+    if (!window.confirm(`Make all specialist questions in ${sourceLabel} available again?\n\nQuiz-Time will forget which specialist questions you have already used, so players may see questions repeated in future games.`)) {
+      return;
+    }
+
+    resetSpecialistUsageButton.disabled = true;
+    resetSpecialistUsageButton.textContent = 'Resetting…';
+    try {
+      const updates = Object.fromEntries(sourceIds.map((packId) => [
+        `hostPackUsage/${activeHostUser.uid}/${packId}`,
+        null,
+      ]));
+      await update(ref(firebaseDatabase), updates);
+      sourceIds.forEach((packId) => {
+        specialistPackUsage[packId] = {};
+      });
+      specialistUsageLoadedForKey = specialistUsageKeyForIds(sourceIds);
+      showRoomError('');
+    } catch (error) {
+      showRoomError(friendlyDatabaseError(error));
+    } finally {
+      resetSpecialistUsageButton.textContent = 'Reset specialist source usage';
       updateCreateRoomButton();
     }
   }
@@ -1321,6 +1480,10 @@ async function initialiseHostFirebase() {
         selectedSpecialistPackId = '';
         selectedSpecialistPack = null;
         selectedSpecialistPackErrors = [];
+        selectedSpecialistSubjectSources = {};
+        specialistPackUsage = {};
+        specialistUsageLoadedForKey = '';
+        specialistUsageLoadToken += 1;
         updateCreateRoomButton();
         const option = document.createElement('option');
         option.textContent = invalidPacks.length > 0 ? 'No valid packs' : 'No packs found';
@@ -1363,6 +1526,10 @@ async function initialiseHostFirebase() {
           selectedSpecialistPackId = '';
           selectedSpecialistPack = null;
           selectedSpecialistPackErrors = [];
+          selectedSpecialistSubjectSources = {};
+          specialistPackUsage = {};
+          specialistUsageLoadedForKey = '';
+          specialistUsageLoadToken += 1;
         } else {
           const aggregateEntries = (() => {
             const namedEntries = specialistPacks.filter(([key, pack]) => isSpecialistNamedPack(pack, key));
@@ -2572,7 +2739,9 @@ async function initialiseHostFirebase() {
     if (specialistRevealItem) {
       const specialistReveals = {};
       const specialistStepIndex = specialistStepIndexFor(questionIndex, sessionMeta);
-      specialistSubjectEntries(specialistPackForActiveRoom(sessionMeta)).forEach(([subjectId, subject]) => {
+      specialistSubjectEntries(specialistPackForActiveRoom(sessionMeta))
+        .filter(([subjectId]) => Object.values(players).some((player) => player?.specialistSubject === subjectId))
+        .forEach(([subjectId, subject]) => {
         const question = subject.questions?.[specialistStepIndex];
         const subjectUids = Object.entries(players)
           .filter(([, player]) => player?.specialistSubject === subjectId)
@@ -2732,29 +2901,44 @@ async function initialiseHostFirebase() {
     let publicQuestion = null;
     let specialistPublicQuestions = null;
     let selectedEntry = null;
+    const specialistUsageEntries = [];
 
     if (specialistQuestion) {
       specialistPublicQuestions = {};
       let stepTimeLimitSeconds = null;
       const specialistStepIndex = specialistStepIndexFor(questionIndex);
-      specialistSubjectEntries(specialistPackForActiveRoom()).forEach(([subjectId, subject]) => {
-        const question = subject.questions?.[specialistStepIndex];
-        if (!question) {
-          throw new Error(`The specialist question for “${subject.title}” could not be loaded from the host-only pack.`);
-        }
-        stepTimeLimitSeconds = Math.max(stepTimeLimitSeconds || 0, question.timeLimitSeconds);
-        specialistPublicQuestions[subjectId] = {
-          index: questionIndex,
-          title: subject.title,
-          type: isClosestNumberQuestion(question) ? 'closest-number' : 'multiple-choice',
-          text: question.text,
-          ...(isClosestNumberQuestion(question)
-            ? closestNumberFields(question)
-            : { options: question.options.map(publicOptionFor) }),
-          ...(question.image ? { image: { ...question.image } } : {}),
-          timeLimitSeconds: question.timeLimitSeconds,
-        };
-      });
+      const chosenSubjectIds = new Set(
+        Object.values(livePlayers)
+          .map((player) => player?.specialistSubject)
+          .filter(Boolean),
+      );
+      specialistSubjectEntries(specialistPackForActiveRoom())
+        .filter(([subjectId]) => chosenSubjectIds.has(subjectId))
+        .forEach(([subjectId, subject]) => {
+          const question = subject.questions?.[specialistStepIndex];
+          if (!question) {
+            throw new Error(`The specialist question for “${subject.title}” could not be loaded from the host-only pack.`);
+          }
+          stepTimeLimitSeconds = Math.max(stepTimeLimitSeconds || 0, question.timeLimitSeconds);
+          const sourcePackId = specialistSourceIdForActiveSubject(subjectId);
+          if (sourcePackId) {
+            specialistUsageEntries.push({ sourcePackId, questionId: questionIdFor(question) });
+          }
+          specialistPublicQuestions[subjectId] = {
+            index: questionIndex,
+            title: subject.title,
+            type: isClosestNumberQuestion(question) ? 'closest-number' : 'multiple-choice',
+            text: question.text,
+            ...(isClosestNumberQuestion(question)
+              ? closestNumberFields(question)
+              : { options: question.options.map(publicOptionFor) }),
+            ...(question.image ? { image: { ...question.image } } : {}),
+            timeLimitSeconds: question.timeLimitSeconds,
+          };
+        });
+      if (Object.keys(specialistPublicQuestions).length === 0) {
+        throw new Error('No chosen specialist subjects are available for this question.');
+      }
       publicQuestion = { timeLimitSeconds: stepTimeLimitSeconds };
     } else {
       const standardIndex = standardQuestionIndexFor(questionIndex);
@@ -2804,7 +2988,21 @@ async function initialiseHostFirebase() {
       [`sessions/${activeRoomCode}/meta/updatedAt`]: now,
     };
 
-    if (!specialistQuestion && selectedEntry) {
+    if (specialistQuestion) {
+      specialistUsageEntries.forEach(({ sourcePackId, questionId }) => {
+        const existingUsage = specialistPackUsage[sourcePackId]?.[questionId];
+        const usageValue = {
+          firstShownAt: existingUsage?.firstShownAt || now,
+          lastShownAt: now,
+          roomCode: activeRoomCode,
+        };
+        updates[`hostPackUsage/${activeHostUser.uid}/${sourcePackId}/${questionId}`] = usageValue;
+        specialistPackUsage[sourcePackId] = {
+          ...(specialistPackUsage[sourcePackId] || {}),
+          [questionId]: usageValue,
+        };
+      });
+    } else if (selectedEntry) {
       const packId = liveMeta?.packId || selectedPackId;
       const existingUsage = selectedPackUsage[selectedEntry.id];
       const usageValue = {
@@ -3391,7 +3589,12 @@ async function initialiseHostFirebase() {
     const includeSpecialistRound = selection.roundTypes.includes('specialist') && packHasSpecialistRound(selectedSpecialistPack);
     const specialistSourceIds = includeSpecialistRound ? specialistSourceIdsForSelection() : [];
     const specialistSample = includeSpecialistRound
-      ? sampleSpecialistPackForRoom(selectedSpecialistPack, selection.questionsPerRound)
+      ? sampleSpecialistPackForRoom(
+        selectedSpecialistPack,
+        selection.questionsPerRound,
+        selectedSpecialistSubjectSources,
+        specialistSourceIds,
+      )
       : null;
     if (includeSpecialistRound && specialistSourceIds.length === 0) {
       showRoomError('The selected specialist source packs could not be loaded. Refresh packs and try again.');
@@ -3523,6 +3726,9 @@ async function initialiseHostFirebase() {
   resetUsageButton.addEventListener('click', () => {
     void resetSelectedPackUsage();
   });
+  resetSpecialistUsageButton.addEventListener('click', () => {
+    void resetSelectedSpecialistUsage();
+  });
 
   onAuthStateChanged(firebaseAuth, (user) => {
     const signedIn = Boolean(user && !user.isAnonymous);
@@ -3546,7 +3752,11 @@ async function initialiseHostFirebase() {
       selectedSpecialistPackId = '';
       selectedSpecialistPack = null;
       selectedSpecialistPackErrors = [];
+      selectedSpecialistSubjectSources = {};
       selectedPackUsage = {};
+      specialistPackUsage = {};
+      specialistUsageLoadedForKey = '';
+      specialistUsageLoadToken += 1;
       usageLoadedForPack = '';
       resetRoomUi();
       resetQuestionPackUi();

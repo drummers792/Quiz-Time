@@ -235,7 +235,10 @@
             <p class="round-type-note">Each round uses the chosen number of questions; specialist rounds randomly sample that many questions per subject. Lightning halves the question timer (minimum five seconds). Double Points doubles scores for that round. Specialist subject merges the selected specialist sources and can be chosen for one round; choose All specialist packs to let players pick from every imported specialist subject.</p>
           </fieldset>
           <p class="pack-status" id="question-usage-status">Pack usage loads after sign-in.</p>
-          <button class="button button--ghost button--small" type="button" id="reset-usage-button" disabled>Reset usage for selected pack</button>
+          <div class="control-stack">
+            <button class="button button--ghost button--small" type="button" id="reset-usage-button" disabled>Reset usage for selected pack</button>
+            <button class="button button--ghost button--small" type="button" id="reset-specialist-usage-button" disabled>Reset specialist source usage</button>
+          </div>
           <details class="sound-settings">
             <summary>Sound options</summary>
             <label class="pack-check"><input type="checkbox" data-sound-category="music" checked> Background music</label>

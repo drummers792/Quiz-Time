@@ -125,9 +125,9 @@ When creating a room, the host chooses:
 
 The total standard-question count is questions-per-round multiplied by round count. The app shuffles all currently unused standard questions without replacement and stores the selected question IDs in `sessions/{roomCode}/meta.questionOrder`. The room then uses that order instead of the pack's original ordering. Dynamic rounds are calculated from the configured round count, so per-round reveal still has meaningful boundaries. Each round can be Standard, Lightning, or Double Points.
 
-Usage memory is host-level and stored under `hostPackUsage/{hostUid}/{packId}/{questionId}`. A question is written there only after it is publicly shown in a room. Abandoned lobbies therefore do not consume questions. The host can delete the pack's usage node through the reset control when they want the full pack available again.
+Usage memory is host-level and stored under `hostPackUsage/{hostUid}/{packId}/{questionId}`. A question is written there only after it is publicly shown in a room. Abandoned lobbies therefore do not consume questions. The host can delete the standard pack's usage node through the standard reset control, or the selected specialist sources' usage nodes through the specialist reset control, when they want the full pack available again.
 
-The optional specialist round is not randomized in this version.
+Specialist rounds use the same host-level usage memory per source pack: each subject samples unused questions at room creation, and questions are marked used only when the synchronized specialist question is publicly shown for a subject chosen by at least one player.
 
 ## Optional specialist round
 
@@ -166,7 +166,7 @@ Players may choose duplicate subjects. A subject is therefore a question stream,
 
 A simpler authoring form is one pack per specialist topic. Give the pack an `id` or `title` beginning `Specialist` (for example `specialist-films` or `Specialist: Films`) and put the topic questions in the normal top-level `questions` array. Quiz-Time treats those standard multiple-choice questions as one specialist subject stream and can merge multiple such packs at room creation. Players then choose the topic they want; the host does not need to merge the files manually.
 
-All specialist subject streams offered together must still have the same number of questions and use multiple-choice-only questions. At room creation each subject independently randomizes and samples the configured questions-per-round count, so packs may be larger than the round. Timers may differ; each synchronized step uses the longest timer. Closest-number questions remain unsupported in specialist rounds. A room can offer up to 20 combined subjects.
+All specialist subject streams offered together must still have the same number of questions and use multiple-choice-only questions. At room creation each subject independently randomizes and samples the configured questions-per-round count from its unused questions, so packs may be larger than the round and repeated games avoid previously shown specialist questions until usage is reset. Timers may differ; each synchronized step uses the longest timer. Closest-number questions remain unsupported in specialist rounds. A room can offer up to 20 combined subjects.
 
 ## Public/private split
 

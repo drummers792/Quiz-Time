@@ -283,7 +283,7 @@ Because only approved hosts can create sessions, room-code guessing mainly expos
 ### Creating a session
 
 1. Host signs in with email/password or Google.
-2. Host selects a standard question pack and sees total/used/unused question counts from host-level usage memory. When a specialist round is configured, the host can use all specialist-capable packs merged together or deliberately choose one source.
+2. Host selects a standard question pack and sees total/used/unused question counts from host-level usage memory. When a specialist round is configured, the host can use all specialist-capable packs merged together or deliberately choose one source; specialist source usage is loaded from the same host-level memory and can be reset separately.
 3. Host chooses the questions per round, number of rounds, each round type (including at most one specialist-subject round when the specialist pack supports it), reveal timing mode, question-flow automation mode, scoring mode, and optional room-level question timer override.
 4. Client cryptographically shuffles eligible unused questions without replacement.
 5. Client generates a random room code.
@@ -310,11 +310,11 @@ Because only approved hosts can create sessions, room-code guessing mainly expos
 1. If the selected specialist source contains subjects and the host chooses **Specialist subject** as a round type, the session moves into `specialist-select` immediately before that round and publishes only subject IDs/titles in `specialistSubjects`. New rooms store the contributing source keys in `meta.specialistPackIds`; the host browser merges embedded multi-subject packs and single-subject packs whose `id`/`title` begins `Specialist`. Legacy rooms fall back to `meta.specialistPackId` or `meta.packId`.
 2. Each player chooses one subject on their phone. Duplicate subject choices are allowed, so no reservation transaction is needed.
 3. The player client writes `players/{uid}/specialistSubject`; rules validate that it names a published subject while still preventing writes to other players' entries.
-4. `questionIndex` is global across the whole session in the order rounds are played. Specialist questions occupy the contiguous indexes assigned to their chosen round, while standard question indexes count only the selected standard questions. At room creation each subject independently samples the configured questions-per-round count without duplication and stores stable IDs in `meta.specialistQuestionOrder/{subjectId}` so refreshes and later pack imports do not alter the active room.
-5. For each synchronized step, the host copies only the public text/options for every subject into `specialistPublicQuestions/{subjectId}` and advances the shared `questionIndex`. If subject timers differ, the longest `timeLimitSeconds` at that step becomes the shared countdown unless a room-level override applies.
+4. `questionIndex` is global across the whole session in the order rounds are played. Specialist questions occupy the contiguous indexes assigned to their chosen round, while standard question indexes count only the selected standard questions. At room creation each subject independently samples the configured questions-per-round count from its unused questions without duplication and stores stable IDs in `meta.specialistQuestionOrder/{subjectId}` so refreshes and later pack imports do not alter the active room.
+5. For each synchronized step, the host copies only the public text/options for subjects chosen by players into `specialistPublicQuestions/{subjectId}` and advances the shared `questionIndex`. If subject timers differ, the longest `timeLimitSeconds` at that step becomes the shared countdown unless a room-level override applies. Shown specialist questions are written to `hostPackUsage` under their source pack only when the question starts.
 6. Player clients read their own subject choice and subscribe to the matching public question. Correct answers/numbers remain in the host-only pack.
 7. Answers still use `answers/{questionIndex}/{uid}` because all players answer one concurrent question per synchronized step.
-8. On reveal, the host writes `specialistReveal/{subjectId}` and scores each player against the correct answer for that player's chosen subject. The specialist round counts as its numbered round boundary for per-round reveals.
+8. On reveal, the host writes `specialistReveal/{subjectId}` for chosen subjects and scores each player against the correct answer for that player's chosen subject. The specialist round counts as its numbered round boundary for per-round reveals.
 9. The TV shows a compact player-by-subject progress board rather than every full question, keeping seven-player games readable.
 
 ### Submitting answers
