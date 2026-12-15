@@ -408,6 +408,36 @@ const roundIntroCopy = document.querySelector('#round-intro-copy');
 const soundToggle = document.querySelector('#sound-toggle');
 const presentationToggle = document.querySelector('#presentation-toggle');
 const presentationExitButton = document.querySelector('#presentation-exit-button');
+const presentationStartGameButton = document.querySelector('#presentation-start-game-button');
+const presentationNextQuestionButton = document.querySelector('#presentation-next-question-button');
+const presentationRevealAnswerButton = document.querySelector('#presentation-reveal-answer-button');
+const presentationAutomationPauseButton = document.querySelector('#presentation-automation-pause-button');
+const presentationEndSessionButton = document.querySelector('#presentation-end-session-button');
+
+const presentationControlPairs = [
+  [presentationStartGameButton, startGameButton],
+  [presentationNextQuestionButton, nextQuestionButton],
+  [presentationRevealAnswerButton, revealAnswerButton],
+  [presentationAutomationPauseButton, automationPauseButton],
+  [presentationEndSessionButton, endSessionButton],
+];
+
+function syncPresentationControls() {
+  presentationControlPairs.forEach(([presentationButton, sourceButton]) => {
+    if (!presentationButton || !sourceButton) {
+      return;
+    }
+    presentationButton.disabled = sourceButton.disabled;
+    presentationButton.textContent = sourceButton.textContent;
+  });
+}
+
+presentationControlPairs.forEach(([presentationButton, sourceButton]) => {
+  presentationButton?.addEventListener('click', () => {
+    sourceButton?.click();
+    window.setTimeout(syncPresentationControls, 0);
+  });
+});
 
 function setPresentationMode(enabled) {
   document.body.classList.toggle('presentation-mode', enabled);
@@ -2616,6 +2646,8 @@ async function initialiseHostFirebase() {
     } else {
       nextQuestionButton.textContent = 'Next question';
     }
+
+    syncPresentationControls();
   }
 
   async function finishGame() {
