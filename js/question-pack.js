@@ -464,6 +464,7 @@ export function isSingleSubjectSpecialistPack(pack, packKey = '') {
 
 export function combinedSpecialistPack(packEntries) {
   const subjects = {};
+  const subjectSources = {};
   const sourcePackIds = [];
 
   packEntries.forEach(([packKey, rawPack]) => {
@@ -484,10 +485,12 @@ export function combinedSpecialistPack(packEntries) {
 
     sourcePackIds.push(packKey);
     entries.forEach(([subjectId, subject]) => {
-      subjects[combinedSubjectIdFor(packKey, subjectId)] = {
+      const combinedSubjectId = combinedSubjectIdFor(packKey, subjectId);
+      subjects[combinedSubjectId] = {
         title: subject.title,
         questions: subject.questions,
       };
+      subjectSources[combinedSubjectId] = packKey;
     });
   });
 
@@ -497,6 +500,7 @@ export function combinedSpecialistPack(packEntries) {
       errors: ['No specialist subject sources were found.'],
       pack: null,
       sourcePackIds,
+      subjectSources,
     };
   }
 
@@ -513,6 +517,7 @@ export function combinedSpecialistPack(packEntries) {
   return {
     ...validation,
     sourcePackIds,
+    subjectSources,
   };
 }
 
