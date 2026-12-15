@@ -225,14 +225,14 @@
             <option value="speed">Speed bonus — 500 to 1,000 points</option>
             <option value="fixed">Fixed — 500 points per correct answer</option>
           </select>
-          <label class="pack-label" for="question-count-input">Standard questions per round</label>
+          <label class="pack-label" for="question-count-input">Questions per round</label>
           <input class="pack-select" id="question-count-input" type="number" min="1" max="20" step="1" value="5">
           <label class="pack-label" for="round-count-input">Number of rounds</label>
           <input class="pack-select" id="round-count-input" type="number" min="1" max="10" step="1" value="2">
           <fieldset class="round-type-settings" id="round-type-settings">
             <legend>Round types</legend>
             <div class="round-type-list" id="round-type-list"></div>
-            <p class="round-type-note">Each standard round uses the chosen number of questions. Lightning halves the question timer (minimum five seconds). Double Points doubles scores for that round. Specialist subject merges the selected specialist sources and can be chosen for one round; choose All specialist packs to let players pick from every imported specialist subject.</p>
+            <p class="round-type-note">Each round uses the chosen number of questions; specialist rounds randomly sample that many questions per subject. Lightning halves the question timer (minimum five seconds). Double Points doubles scores for that round. Specialist subject merges the selected specialist sources and can be chosen for one round; choose All specialist packs to let players pick from every imported specialist subject.</p>
           </fieldset>
           <p class="pack-status" id="question-usage-status">Pack usage loads after sign-in.</p>
           <button class="button button--ghost button--small" type="button" id="reset-usage-button" disabled>Reset usage for selected pack</button>

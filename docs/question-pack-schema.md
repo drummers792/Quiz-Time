@@ -166,7 +166,7 @@ Players may choose duplicate subjects. A subject is therefore a question stream,
 
 A simpler authoring form is one pack per specialist topic. Give the pack an `id` or `title` beginning `Specialist` (for example `specialist-films` or `Specialist: Films`) and put the topic questions in the normal top-level `questions` array. Quiz-Time treats those standard multiple-choice questions as one specialist subject stream and can merge multiple such packs at room creation. Players then choose the topic they want; the host does not need to merge the files manually.
 
-All specialist subject streams offered together must still have the same number of questions and use multiple-choice-only questions. Timers may differ; each synchronized step uses the longest timer. Closest-number questions remain unsupported in specialist rounds. A room can offer up to 20 combined subjects.
+All specialist subject streams offered together must still have the same number of questions and use multiple-choice-only questions. At room creation each subject independently randomizes and samples the configured questions-per-round count, so packs may be larger than the round. Timers may differ; each synchronized step uses the longest timer. Closest-number questions remain unsupported in specialist rounds. A room can offer up to 20 combined subjects.
 
 ## Public/private split
 
