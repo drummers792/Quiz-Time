@@ -1814,10 +1814,46 @@ input[aria-invalid="true"] {
 /* Audience presentation mode */
 .presentation-exit {
   position: fixed;
+  top: max(1rem, env(safe-area-inset-top));
   right: max(1rem, env(safe-area-inset-right));
-  bottom: max(1rem, env(safe-area-inset-bottom));
   z-index: 80;
   box-shadow: 0 0.7rem 2rem rgba(0, 0, 0, 0.35);
+}
+
+.presentation-controls {
+  position: fixed;
+  bottom: max(0.7rem, env(safe-area-inset-bottom));
+  left: 50%;
+  z-index: 70;
+  display: none;
+  align-items: center;
+  gap: 0.45rem;
+  max-width: calc(100vw - 1.4rem);
+  padding: 0.55rem;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  background: rgba(7, 16, 31, 0.86);
+  box-shadow: 0 0.8rem 2.4rem rgba(0, 0, 0, 0.4);
+  transform: translateX(-50%);
+  backdrop-filter: blur(12px);
+}
+
+.presentation-controls .button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.presentation-mode .presentation-controls {
+  display: flex;
+}
+
+@media (max-width: 760px) {
+  .presentation-controls {
+    width: calc(100vw - 1.4rem);
+    justify-content: flex-start;
+    overflow-x: auto;
+    border-radius: 1.1rem;
+  }
 }
 
 .presentation-mode {
@@ -1831,7 +1867,7 @@ input[aria-invalid="true"] {
 
 .presentation-mode .host-main {
   width: min(100% - 1rem, 1800px);
-  padding: 0.5rem 0;
+  padding: 0.5rem 0 5rem;
 }
 
 .presentation-mode .host-grid {
