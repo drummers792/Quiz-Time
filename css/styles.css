@@ -1840,6 +1840,9 @@ input[aria-invalid="true"] {
 
 .presentation-controls .button {
   flex: 0 0 auto;
+  min-height: 2.9rem;
+  padding: 0.65rem 1rem;
+  font-size: 0.98rem;
   white-space: nowrap;
 }
 
