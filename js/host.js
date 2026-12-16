@@ -432,13 +432,6 @@ function syncPresentationControls() {
   });
 }
 
-presentationControlPairs.forEach(([presentationButton, sourceButton]) => {
-  presentationButton?.addEventListener('click', () => {
-    sourceButton?.click();
-    window.setTimeout(syncPresentationControls, 0);
-  });
-});
-
 function setPresentationMode(enabled) {
   document.body.classList.toggle('presentation-mode', enabled);
   if (presentationToggle) {
@@ -3695,11 +3688,16 @@ async function initialiseHostFirebase() {
     }
   }
 
+  function bindGameControls(sourceButton, presentationButton, handler) {
+    sourceButton.addEventListener('click', () => handler(sourceButton));
+    presentationButton?.addEventListener('click', () => handler(presentationButton));
+  }
+
   createRoomButton.addEventListener('click', () => {
     void unlockHostSound();
     void createRoom();
   });
-  startGameButton.addEventListener('click', () => {
+  bindGameControls(startGameButton, presentationStartGameButton, (controlButton) => {
     const specialistSelection = (liveMeta?.state || 'lobby') === 'specialist-select';
     const specialistRound = specialistSelection || questionLocationForIndex(0)?.mode === 'specialist';
     void unlockHostSound().then((unlocked) => {
@@ -3708,20 +3706,20 @@ async function initialiseHostFirebase() {
       }
     });
     const action = specialistSelection ? advanceGame : startGameFlow;
-    void runQuestionAction(startGameButton, 'Starting…', action);
+    void runQuestionAction(controlButton, 'Starting…', action);
   });
-  nextQuestionButton.addEventListener('click', () => {
-    void runQuestionAction(nextQuestionButton, 'Advancing…', advanceGame);
+  bindGameControls(nextQuestionButton, presentationNextQuestionButton, (controlButton) => {
+    void runQuestionAction(controlButton, 'Advancing…', advanceGame);
   });
-  revealAnswerButton.addEventListener('click', () => {
-    void runQuestionAction(revealAnswerButton, 'Revealing…', startRevealBatch);
+  bindGameControls(revealAnswerButton, presentationRevealAnswerButton, (controlButton) => {
+    void runQuestionAction(controlButton, 'Revealing…', startRevealBatch);
   });
-  automationPauseButton.addEventListener('click', () => {
+  bindGameControls(automationPauseButton, presentationAutomationPauseButton, (controlButton) => {
     const busyLabel = liveMeta?.automationPaused === true ? 'Resuming…' : 'Pausing…';
-    void runQuestionAction(automationPauseButton, busyLabel, toggleAutomationPaused);
+    void runQuestionAction(controlButton, busyLabel, toggleAutomationPaused);
   });
-  endSessionButton.addEventListener('click', () => {
-    void runQuestionAction(endSessionButton, 'Ending…', endActiveSession);
+  bindGameControls(endSessionButton, presentationEndSessionButton, (controlButton) => {
+    void runQuestionAction(controlButton, 'Ending…', endActiveSession);
   });
   deleteSessionButton.addEventListener('click', () => {
     if (!activeRoomCode || !window.confirm(`Delete all data for room ${activeRoomCode}? Players will lose this room and its results. This cannot be undone.`)) {
