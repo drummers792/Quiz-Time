@@ -112,7 +112,7 @@
         },
         "type": {
           "type": "string",
-          "enum": ["multiple-choice", "closest-number"],
+          "enum": ["multiple-choice", "closest-number", "true-false"],
           "default": "multiple-choice"
         },
         "text": {
@@ -200,6 +200,29 @@
         }
       ]
     },
+    "trueFalseQuestion": {
+      "allOf": [
+        { "$ref": "#/$defs/questionCommon" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "correctBoolean"],
+          "properties": {
+            "id": { "type": "string" },
+            "type": { "const": "true-false" },
+            "text": { "type": "string" },
+            "image": { "$ref": "#/$defs/image" },
+            "correctBoolean": {
+              "type": "boolean",
+              "description": "Host-only correct answer. Players see only public True and False options until reveal."
+            },
+            "timeLimitSeconds": { "type": "integer" },
+            "explanation": { "type": "string" },
+            "round": { "type": "integer" }
+          }
+        }
+      ]
+    },
     "closestNumberQuestion": {
       "allOf": [
         { "$ref": "#/$defs/questionCommon" },
@@ -246,22 +269,18 @@
       ]
     },
     "standardQuestion": {
-      "description": "A standard-round multiple-choice or closest-number question. Question IDs must be unique across the pack; enforced by the application validator.",
+      "description": "A standard-round multiple-choice, true/false, or closest-number question. Question IDs must be unique across the pack; enforced by the application validator.",
       "anyOf": [
         { "$ref": "#/$defs/multipleChoiceQuestionOptionalType" },
+        { "$ref": "#/$defs/trueFalseQuestion" },
         { "$ref": "#/$defs/closestNumberQuestion" }
       ]
     },
     "specialistQuestion": {
-      "description": "Specialist subjects currently support multiple-choice questions only.",
-      "allOf": [
+      "description": "Specialist subjects support multiple-choice and true/false questions; closest-number remains unsupported.",
+      "anyOf": [
         { "$ref": "#/$defs/multipleChoiceQuestionOptionalType" },
-        {
-          "type": "object",
-          "properties": {
-            "type": { "enum": ["multiple-choice"] }
-          }
-        }
+        { "$ref": "#/$defs/trueFalseQuestion" }
       ]
     },
     "specialistSubject": {
@@ -279,7 +298,7 @@
           "minItems": 1,
           "maxItems": 50,
           "items": { "$ref": "#/$defs/specialistQuestion" },
-          "description": "Every subject must have the same number of questions, and each synchronized step must use the same timeLimitSeconds across subjects; enforced by the application validator."
+          "description": "Every subject must have the same number of questions; the app synchronizes differing step timers by using the longest timeLimitSeconds across subjects."
         }
       }
     },

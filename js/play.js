@@ -1,5 +1,5 @@
 import { createQuizAudio } from './quiz-audio.js';
-import { arrayLikeToArray, isClosestNumberQuestion, optionImage, optionText } from './question-pack.js';
+import { arrayLikeToArray, isClosestNumberQuestion, optionImage, optionText, questionType } from './question-pack.js';
 import { buildRoundTimeline, questionLocationFor } from './round-timeline.js';
 import { AVATARS, AVATAR_COLORS, DEFAULT_AVATAR_ID, avatarById, createAvatarImage, normalizeAvatarColor, normalizeAvatarId } from './avatars.js';
 
@@ -489,7 +489,7 @@ function renderOptionWithImage(label, imageElement, option) {
   }
 }
 
-function renderAnswerDistribution(distribution, correctIndex) {
+function renderAnswerDistribution(distribution, correctIndex, binaryLabels = false) {
   playerAnswerDistribution.innerHTML = '';
   if (!distribution) {
     playerAnswerDistribution.hidden = true;
@@ -501,15 +501,16 @@ function renderAnswerDistribution(distribution, correctIndex) {
   const heading = document.createElement('h3');
   heading.textContent = 'How players answered';
   playerAnswerDistribution.append(heading);
-  counts.slice(0, 4).forEach((countValue, index) => {
+  counts.slice(0, counts.length || 4).forEach((countValue, index) => {
     const count = Number(countValue) || 0;
     const percent = total > 0 ? Math.round((count / total) * 100) : 0;
     const row = document.createElement('div');
     row.className = 'distribution-row';
     row.classList.toggle('is-correct', index === correctIndex);
-    row.setAttribute('aria-label', `${answerLetter(index)}: ${count} answers, ${percent} percent`);
+    const choiceLabel = binaryLabels ? ['T', 'F'][index] || answerLetter(index) : answerLetter(index);
+    row.setAttribute('aria-label', `${choiceLabel}: ${count} answers, ${percent} percent`);
     const letter = document.createElement('span');
-    letter.textContent = answerLetter(index);
+    letter.textContent = choiceLabel;
     const track = document.createElement('div');
     track.className = 'distribution-track';
     const fill = document.createElement('div');
@@ -609,6 +610,7 @@ function currentRoundTimeline() {
   return buildRoundTimeline({
     roundCount,
     roundTypes: liveMeta?.roundTypes,
+    roundConfigs: liveMeta?.roundConfigs,
     standardQuestionCount: Number.isInteger(liveMeta?.questionCount) ? liveMeta.questionCount : 0,
     specialistQuestionCount: Number.isInteger(liveMeta?.specialistQuestionCount) ? liveMeta.specialistQuestionCount : 0,
   });
@@ -647,10 +649,20 @@ function roundTypeCopy(round) {
   if (type === 'specialist') {
     return ' · Specialist';
   }
+  if (type === 'true-false') {
+    return ' · True/False';
+  }
   return '';
 }
 
 function roundIntroContent(round, type) {
+  if (type === 'true-false') {
+    return {
+      title: 'True or false round!',
+      typeLabel: 'True or false',
+      copy: 'Every question is a binary decision. Trust your judgement.',
+    };
+  }
   if (type === 'lightning') {
     return {
       title: 'Lightning round!',
@@ -911,7 +923,7 @@ function renderPlayerCountdown() {
 function renderPlayerRoundIntro() {
   const round = Number.isInteger(liveMeta?.roundIntroRound) ? liveMeta.roundIntroRound : 1;
   const roundTypes = arrayLikeToArray(liveMeta?.roundTypes) || [];
-  const supportedTypes = ['lightning', 'double-points', 'specialist'];
+  const supportedTypes = ['lightning', 'double-points', 'specialist', 'true-false'];
   const type = supportedTypes.includes(liveMeta?.roundIntroType)
     ? liveMeta.roundIntroType
     : supportedTypes.includes(roundTypes[round - 1])
@@ -950,11 +962,22 @@ function renderPlayerQuestion() {
   playerQuestionText.textContent = question?.text || 'Waiting for the question to load…';
   renderImageFrame(playerQuestionImageFrame, playerQuestionImage, playerQuestionImageCredit, question?.image);
 
+  const binaryQuestion = !numericQuestion && (questionType(question) === 'true-false' || options.length === 2);
   phoneAnswerButtons.hidden = numericQuestion;
+  phoneAnswerButtons.classList.toggle('phone-answers--binary', binaryQuestion);
   numberAnswerPanel.hidden = !numericQuestion;
   playerOptionLabels.forEach((label) => {
     const optionIndex = Number(label.dataset.playerOption);
-    renderOptionWithImage(label, playerOptionImages[optionIndex], numericQuestion ? null : options[optionIndex]);
+    const option = numericQuestion ? null : options[optionIndex];
+    const button = label.closest('.phone-answer');
+    if (button) {
+      button.hidden = !numericQuestion && !option;
+      const letter = button.querySelector('.answer-letter');
+      if (letter) {
+        letter.textContent = binaryQuestion ? ['T', 'F'][optionIndex] || '' : answerLetter(optionIndex);
+      }
+    }
+    renderOptionWithImage(label, playerOptionImages[optionIndex], option);
   });
   answerButtons.forEach((button) => {
     button.classList.toggle('is-selected', !numericQuestion && Number(button.dataset.choice) === choice);
@@ -1050,8 +1073,12 @@ function renderPlayerReveal() {
     }
   } else {
     const correctText = Number.isInteger(correctIndex) ? choiceText(correctIndex, reveal) : 'the correct answer';
-    const correctLabel = Number.isInteger(correctIndex) ? `${answerLetter(correctIndex)} — ${correctText}` : correctText;
-    renderAnswerDistribution(reveal?.distribution, correctIndex);
+    const correctLabel = Number.isInteger(correctIndex)
+      ? questionType(reveal) === 'true-false'
+        ? correctText
+        : `${answerLetter(correctIndex)} — ${correctText}`
+      : correctText;
+    renderAnswerDistribution(reveal?.distribution, correctIndex, questionType(reveal) === 'true-false');
     renderNumericRevealList(null, reveal);
 
     if (!Number.isInteger(correctIndex)) {

@@ -1,8 +1,8 @@
 {
   "id": "sample-brain-burst",
   "title": "Sample Brain Burst",
-  "description": "A fifteen-question mixed sample pack plus specialist subjects for development and emulator testing.",
-  "version": 1,
+  "description": "A twenty-three-question mixed sample pack plus specialist subjects for development and emulator testing.",
+  "version": 2,
   "questions": [
     {
       "text": "Which planet is known as the Red Planet?",
@@ -242,6 +242,70 @@
       "unit": "keys",
       "timeLimitSeconds": 20,
       "explanation": "A standard modern piano has 88 keys."
+    },
+    {
+      "id": "sample-q16",
+      "type": "true-false",
+      "text": "The Great Wall of China is visible from the Moon with the naked eye.",
+      "correctBoolean": false,
+      "timeLimitSeconds": 12,
+      "explanation": "It is a popular myth; the wall is far too narrow to see unaided from the Moon."
+    },
+    {
+      "id": "sample-q17",
+      "type": "true-false",
+      "text": "Venus is the hottest planet in our solar system.",
+      "correctBoolean": true,
+      "timeLimitSeconds": 12,
+      "explanation": "Venus traps heat with a thick carbon-dioxide atmosphere and runaway greenhouse effect."
+    },
+    {
+      "id": "sample-q18",
+      "type": "true-false",
+      "text": "An adult human skeleton normally has 206 bones.",
+      "correctBoolean": true,
+      "timeLimitSeconds": 12,
+      "explanation": "The exact number can vary slightly, but 206 is the standard adult count."
+    },
+    {
+      "id": "sample-q19",
+      "type": "true-false",
+      "text": "Lightning never strikes the same place twice.",
+      "correctBoolean": false,
+      "timeLimitSeconds": 12,
+      "explanation": "Lightning often strikes tall or exposed objects repeatedly."
+    },
+    {
+      "id": "sample-q20",
+      "type": "true-false",
+      "text": "An octopus has three hearts.",
+      "correctBoolean": true,
+      "timeLimitSeconds": 12,
+      "explanation": "Two pump blood through the gills and one pumps it around the body."
+    },
+    {
+      "id": "sample-q21",
+      "type": "true-false",
+      "text": "Sydney is the capital of Australia.",
+      "correctBoolean": false,
+      "timeLimitSeconds": 12,
+      "explanation": "The capital of Australia is Canberra."
+    },
+    {
+      "id": "sample-q22",
+      "type": "true-false",
+      "text": "At standard atmospheric pressure, pure water boils at 100 degrees Celsius.",
+      "correctBoolean": true,
+      "timeLimitSeconds": 12,
+      "explanation": "Altitude and pressure change the boiling point, but 100°C is the standard reference."
+    },
+    {
+      "id": "sample-q23",
+      "type": "true-false",
+      "text": "A leap year occurs every four years without exception.",
+      "correctBoolean": false,
+      "timeLimitSeconds": 12,
+      "explanation": "Century years are skipped unless divisible by 400, so 1900 was not a leap year but 2000 was."
     }
   ],
   "specialistRound": {
@@ -251,16 +315,11 @@
         "title": "Science",
         "questions": [
           {
-            "text": "Which chemical element has the symbol O?",
-            "options": [
-              "Osmium",
-              "Oxygen",
-              "Gold",
-              "Iron"
-            ],
-            "correctIndex": 1,
+            "type": "true-false",
+            "text": "The chemical symbol for oxygen is O.",
+            "correctBoolean": true,
             "timeLimitSeconds": 15,
-            "explanation": "Oxygen is represented by the chemical symbol O."
+            "explanation": "Oxygen is represented by the single letter O in the periodic table."
           },
           {
             "text": "What force pulls objects towards the centre of the Earth?",

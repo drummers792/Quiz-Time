@@ -1,13 +1,13 @@
 # Question packs
 
-`question-pack.schema.json` is the machine-readable Quiz-Time pack definition for authoring and validation. `sample-brain-burst.json` is a compact working example covering standard multiple-choice, picture, closest-number, and specialist-subject questions.
+`question-pack.schema.json` is the machine-readable Quiz-Time pack definition for authoring and validation. `sample-brain-burst.json` is a compact working example covering standard multiple-choice, picture, true/false, closest-number, and specialist-subject questions.
 
 Key generation rules:
 
 - Standard packs contain 1–200 questions. Give every question a stable unique `id` using letters, numbers, and hyphens so host-level usage memory remains accurate. Specialist-only packs may omit `questions` or leave it empty.
 - Multiple-choice questions have exactly four `options` and a zero-based host-only `correctIndex`.
-- Standard questions may instead use `type: "closest-number"` with `correctNumber` and optional range/precision/unit hints.
-- Optional `specialistRound.subjects` contains 2–20 subjects in one pack. Alternatively, create one single-subject specialist pack per topic with an `id` or `title` beginning `Specialist`; Quiz-Time treats that pack's standard multiple-choice `questions` as its specialist subject stream. Every available subject must have the same number of questions. At room creation each subject independently randomizes and samples the configured questions-per-round count from its unused questions, so specialist packs can be larger than one round and repeated games avoid previously shown specialist questions until the host resets specialist source usage. `timeLimitSeconds` may differ across subjects; each synchronized step uses the longest timer so all players share one countdown. Specialist questions are currently multiple-choice only.
+- Standard questions may instead use `type: "true-false"` with host-only `correctBoolean` (omit `options` and `correctIndex`), or `type: "closest-number"` with `correctNumber` and optional range/precision/unit hints.
+- Optional `specialistRound.subjects` contains 2–20 subjects in one pack. Alternatively, create one single-subject specialist pack per topic with an `id` or `title` beginning `Specialist`; Quiz-Time treats that pack's standard multiple-choice or true/false `questions` as its specialist subject stream. Every available subject must have the same number of questions. At room creation each subject independently randomizes and samples the configured questions-per-round count from its unused questions, so specialist packs can be larger than one round and repeated games avoid previously shown specialist questions until the host resets specialist source usage. `timeLimitSeconds` may differ across subjects; each synchronized step uses the longest timer so all players share one countdown. Specialist questions may be multiple-choice or true/false; closest-number questions remain unsupported in specialist rounds.
 - Image URLs must be HTTPS URLs or local `assets/`/`images/` paths, with meaningful `alt` text and licensing credit where needed.
 - Write plain JSON only: no comments, trailing commas, JavaScript objects, or undefined values.
 

@@ -9,9 +9,9 @@ The Firebase-backed game is implemented and emulator-tested, including:
 - secure host sign-in and anonymous player sign-in;
 - room codes, QR joining, live lobbies, rejoining, and room cleanup;
 - player-selectable comic avatar medallions and colour identities;
-- multiple-choice, picture, and closest-number questions;
+- multiple-choice, picture, true/false, and closest-number questions;
 - optional concurrent specialist-subject rounds;
-- configurable rounds with Standard, Lightning, and Double Points types;
+- configurable rounds with per-round question counts and Standard, Lightning, Double Points, True/False, and Specialist types;
 - theatrical round transitions with Buzz, the animated virtual host;
 - context-aware Buzz voice commentary for answer patterns, streaks, close games, and final results;
 - changeable answers, configurable reveal timing, automation, and question timer overrides;

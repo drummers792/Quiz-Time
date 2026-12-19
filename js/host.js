@@ -4,11 +4,13 @@ import {
   isClosestNumberQuestion,
   isSingleSubjectSpecialistPack,
   isSpecialistNamedPack,
+  isTrueFalseQuestion,
   optionImage,
   optionText,
   publicOptionFor,
   publicQuestionFor,
   questionEntries,
+  questionType,
   questionIdFor,
   specialistQuestionCount,
   specialistSubjectEntries,
@@ -458,7 +460,6 @@ const automationModeSelect = document.querySelector('#automation-mode-select');
 const automationPauseButton = document.querySelector('#automation-pause-button');
 const questionTimeLimitInput = document.querySelector('#question-time-limit-input');
 const scoringModeSelect = document.querySelector('#scoring-mode-select');
-const questionCountInput = document.querySelector('#question-count-input');
 const roundCountInput = document.querySelector('#round-count-input');
 const roundTypeList = document.querySelector('#round-type-list');
 const questionUsageStatus = document.querySelector('#question-usage-status');
@@ -1020,6 +1021,7 @@ async function initialiseHostFirebase() {
     return buildRoundTimeline({
       roundCount: configuredRoundCount(meta),
       roundTypes: meta?.roundTypes,
+      roundConfigs: meta?.roundConfigs,
       standardQuestionCount: standardQuestionCount(meta),
       specialistQuestionCount: specialistStepCount(meta),
     });
@@ -1172,6 +1174,9 @@ async function initialiseHostFirebase() {
   const MAX_ROUND_COUNT = 10;
   const MAX_QUESTIONS_PER_ROUND = 20;
   function roundTypeLabel(type) {
+    if (type === 'true-false') {
+      return 'True/False';
+    }
     if (type === 'lightning') {
       return 'Lightning';
     }
@@ -1191,6 +1196,13 @@ async function initialiseHostFirebase() {
   }
 
   function roundIntroContent(round, type) {
+    if (type === 'true-false') {
+      return {
+        title: 'True or false round!',
+        copy: 'Every answer is either true or false. Commit quickly and trust your judgement.',
+        quip: `Round ${round}: True or False! Fifty-fifty never felt this dangerous!`,
+      };
+    }
     if (type === 'lightning') {
       return {
         title: 'Lightning round!',
@@ -1225,20 +1237,40 @@ async function initialiseHostFirebase() {
     return [...roundTypeList.querySelectorAll('.round-type-select')];
   }
 
+  function roundQuestionCountInputElements() {
+    return [...roundTypeList.querySelectorAll('.round-question-count-input')];
+  }
+
+  function defaultQuestionCountForRoundType(type) {
+    if (type === 'lightning') {
+      return 8;
+    }
+    if (type === 'true-false') {
+      return 10;
+    }
+    if (type === 'specialist') {
+      return 4;
+    }
+    return 5;
+  }
+
   function renderRoundTypeControls() {
     const requestedCount = Number(roundCountInput.value);
     if (!Number.isInteger(requestedCount)) {
       return;
     }
     const count = Math.max(1, Math.min(MAX_ROUND_COUNT, requestedCount));
-    const existingValues = roundTypeSelectElements().map((select) => select.value);
+    const existingConfigs = roundTypeSelectElements().map((select, index) => ({
+      type: select.value,
+      questionCount: Number(roundQuestionCountInputElements()[index]?.value),
+    }));
     if (roundTypeSelectElements().length === count) {
       return;
     }
 
     roundTypeList.innerHTML = '';
     for (let round = 1; round <= count; round += 1) {
-      const row = document.createElement('label');
+      const row = document.createElement('div');
       row.className = 'round-type-row';
       const label = document.createElement('span');
       label.textContent = `Round ${round}`;
@@ -1249,6 +1281,7 @@ async function initialiseHostFirebase() {
         ['standard', 'Standard'],
         ['lightning', 'Lightning — half time'],
         ['double-points', 'Double Points'],
+        ['true-false', 'True/False'],
         ['specialist', 'Specialist subject'],
       ].forEach(([value, text]) => {
         const option = document.createElement('option');
@@ -1256,17 +1289,54 @@ async function initialiseHostFirebase() {
         option.textContent = text;
         select.append(option);
       });
-      select.value = normalizeRoundType(existingValues[round - 1]);
-      select.addEventListener('input', updateCreateRoomButton);
-      row.append(label, select);
+      select.value = normalizeRoundType(existingConfigs[round - 1]?.type);
+      select.dataset.previousType = select.value;
+
+      const countInput = document.createElement('input');
+      countInput.className = 'pack-select round-question-count-input';
+      countInput.type = 'number';
+      countInput.min = '1';
+      countInput.max = String(MAX_QUESTIONS_PER_ROUND);
+      countInput.step = '1';
+      countInput.setAttribute('aria-label', `Round ${round} question count`);
+      const existingQuestionCount = Number(existingConfigs[round - 1]?.questionCount);
+      countInput.value = String(
+        Number.isInteger(existingQuestionCount) && existingQuestionCount >= 1 && existingQuestionCount <= MAX_QUESTIONS_PER_ROUND
+          ? existingQuestionCount
+          : defaultQuestionCountForRoundType(select.value),
+      );
+
+      select.addEventListener('input', () => {
+        const previousType = select.dataset.previousType || 'standard';
+        const previousDefault = defaultQuestionCountForRoundType(previousType);
+        const countWasDefault = Number(countInput.value) === previousDefault;
+        if (countInput.dataset.touched !== 'true' || countWasDefault) {
+          countInput.value = String(defaultQuestionCountForRoundType(select.value));
+        }
+        select.dataset.previousType = select.value;
+        updateCreateRoomButton();
+      });
+      countInput.addEventListener('input', () => {
+        countInput.dataset.touched = 'true';
+        updateCreateRoomButton();
+      });
+      row.append(label, select, countInput);
       roundTypeList.append(row);
     }
   }
 
-  function configuredRoundTypes(roundCount) {
+  function configuredRoundConfigs(roundCount) {
+    const countInputs = roundQuestionCountInputElements();
     return roundTypeSelectElements()
       .slice(0, roundCount)
-      .map((select) => normalizeRoundType(select.value));
+      .map((select, index) => ({
+        type: normalizeRoundType(select.value),
+        questionCount: Number(countInputs[index]?.value),
+      }));
+  }
+
+  function configuredRoundTypes(roundCount) {
+    return configuredRoundConfigs(roundCount).map((config) => config.type);
   }
 
   function questionSelectionConfig() {
@@ -1283,11 +1353,18 @@ async function initialiseHostFirebase() {
       return { error: `Choose 1 to ${MAX_ROUND_COUNT} rounds for this game.`, stats };
     }
 
-    const roundTypes = configuredRoundTypes(roundCount);
-    if (roundTypes.length !== roundCount) {
+    const roundConfigs = configuredRoundConfigs(roundCount);
+    if (roundConfigs.length !== roundCount) {
       return { error: 'Round types are still loading.', stats };
     }
+    const invalidRoundIndex = roundConfigs.findIndex((config) => (
+      !Number.isInteger(config.questionCount) || config.questionCount < 1 || config.questionCount > MAX_QUESTIONS_PER_ROUND
+    ));
+    if (invalidRoundIndex >= 0) {
+      return { error: `Round ${invalidRoundIndex + 1} needs 1 to ${MAX_QUESTIONS_PER_ROUND} questions.`, stats };
+    }
 
+    const roundTypes = roundConfigs.map((config) => config.type);
     const specialistRoundCount = roundTypes.filter((type) => type === 'specialist').length;
     if (specialistRoundCount > 1) {
       return { error: 'Choose Specialist subject for only one round.', stats };
@@ -1300,35 +1377,48 @@ async function initialiseHostFirebase() {
       return { error: 'Specialist question usage is still loading.', stats };
     }
 
-    const standardRoundCount = roundCount - specialistRoundCount;
-    if (standardRoundCount > 0 && stats.unused <= 0) {
+    const packRoundConfigs = roundConfigs.filter((config) => config.type !== 'specialist');
+    const trueFalseQuestionCount = packRoundConfigs
+      .filter((config) => config.type === 'true-false')
+      .reduce((total, config) => total + config.questionCount, 0);
+    const generalQuestionCount = packRoundConfigs
+      .filter((config) => config.type !== 'true-false')
+      .reduce((total, config) => total + config.questionCount, 0);
+    const questionCount = trueFalseQuestionCount + generalQuestionCount;
+    const unusedTrueFalseCount = stats.unusedEntries.filter((entry) => isTrueFalseQuestion(entry.question)).length;
+
+    if (questionCount > 0 && stats.unused <= 0) {
       return { error: 'No unused questions remain in this pack. Reset usage or choose another pack.', stats };
     }
-
-    let maxQuestionsPerRound = MAX_QUESTIONS_PER_ROUND;
-    if (standardRoundCount > 0) {
-      maxQuestionsPerRound = Math.min(maxQuestionsPerRound, Math.floor(stats.unused / standardRoundCount));
+    if (trueFalseQuestionCount > unusedTrueFalseCount) {
+      return { error: `True/False rounds need ${trueFalseQuestionCount} unused true/false questions, but only ${unusedTrueFalseCount} remain. Lower those round counts or reset usage.`, stats };
     }
-    if (specialistRoundCount === 1) {
-      maxQuestionsPerRound = Math.min(
-        maxQuestionsPerRound,
-        specialistUnusedQuestionCount(selectedSpecialistPack, selectedSpecialistSubjectSources, specialistSourceIdsForSelection()),
+    if (questionCount > stats.unused) {
+      return { error: `Round counts need ${questionCount} unused pack questions, but only ${stats.unused} remain. Lower the round counts or reset usage.`, stats };
+    }
+
+    const specialistConfig = roundConfigs.find((config) => config.type === 'specialist');
+    const specialistQuestionCount = specialistConfig?.questionCount || 0;
+    if (specialistConfig) {
+      const unusedSpecialistCount = specialistUnusedQuestionCount(
+        selectedSpecialistPack,
+        selectedSpecialistSubjectSources,
+        specialistSourceIdsForSelection(),
       );
-    }
-
-    const questionsPerRound = Number(questionCountInput.value);
-    if (maxQuestionsPerRound < 1) {
-      if (standardRoundCount > 0 && Math.floor(stats.unused / standardRoundCount) < 1) {
-        return { error: `Only ${stats.unused} unused questions remain, so ${standardRoundCount} standard rounds cannot be filled. Lower the round count or reset usage.`, stats };
+      if (specialistQuestionCount > unusedSpecialistCount) {
+        return { error: `The specialist round needs ${specialistQuestionCount} unused questions per subject, but the fewest remaining is ${unusedSpecialistCount}. Lower the round count or reset specialist usage.`, stats };
       }
-      return { error: 'The selected specialist subjects do not have enough unused questions. Reset specialist source usage or choose fewer questions per round.', stats };
-    }
-    if (!Number.isInteger(questionsPerRound) || questionsPerRound < 1 || questionsPerRound > maxQuestionsPerRound) {
-      return { error: `Choose 1 to ${maxQuestionsPerRound} questions per round.`, stats };
     }
 
-    const questionCount = questionsPerRound * standardRoundCount;
-    return { questionCount, questionsPerRound, roundCount, roundTypes, stats, error: '' };
+    return {
+      questionCount,
+      specialistQuestionCount,
+      roundCount,
+      roundConfigs,
+      roundTypes,
+      stats,
+      error: '',
+    };
   }
 
   function renderPackUsageStatus() {
@@ -1344,30 +1434,19 @@ async function initialiseHostFirebase() {
 
     const stats = usageStatsForSelectedPack();
     const selection = questionSelectionConfig();
-    const roundCount = Number(roundCountInput.value);
-    const roundTypes = Number.isInteger(roundCount) && roundCount >= 1 ? configuredRoundTypes(roundCount) : [];
+    const roundTypes = selection.roundTypes || [];
     const specialistRoundCount = roundTypes.filter((type) => type === 'specialist').length;
-    const standardRoundCount = roundTypes.length - specialistRoundCount;
-    let maxQuestionsPerRound = MAX_QUESTIONS_PER_ROUND;
-    if (standardRoundCount > 0) {
-      maxQuestionsPerRound = Math.min(maxQuestionsPerRound, Math.floor(stats.unused / standardRoundCount));
-    }
-    if (specialistRoundCount === 1) {
-      maxQuestionsPerRound = Math.min(
-        maxQuestionsPerRound,
-        specialistUnusedQuestionCount(selectedSpecialistPack, selectedSpecialistSubjectSources, specialistSourceIdsForSelection()),
-      );
-    }
-    questionCountInput.max = String(Math.max(1, maxQuestionsPerRound));
-    questionCountInput.disabled = Boolean(activeRoomCode) || (standardRoundCount === 0 && specialistRoundCount === 0);
     const selectionParts = [];
-    if (!selection.error && standardRoundCount > 0) {
-      selectionParts.push(`${selection.questionCount} standard questions`);
+    if (!selection.error && selection.questionCount > 0) {
+      selectionParts.push(`${selection.questionCount} pack questions`);
     }
     if (!selection.error && specialistRoundCount === 1) {
-      selectionParts.push(`${selection.questionsPerRound} specialist questions per subject`);
+      selectionParts.push(`${selection.specialistQuestionCount} specialist questions per subject`);
     }
-    const selectedTotal = selectionParts.length > 0 ? ` Selecting ${selectionParts.join(' and ')}.` : '';
+    const roundSummary = !selection.error && selection.roundConfigs
+      ? selection.roundConfigs.map((config, index) => `R${index + 1} ${config.questionCount} ${roundTypeLabel(config.type)}`).join(' · ')
+      : '';
+    const selectedTotal = selectionParts.length > 0 ? ` Selecting ${selectionParts.join(' and ')}${roundSummary ? ` (${roundSummary})` : ''}.` : '';
     const specialistUsageText = specialistRoundCount === 1
       ? specialistUsageLoadedForSelection()
         ? ` Specialist sources: ${specialistUsedEntryCount()} used; fewest ${specialistUnusedQuestionCount(selectedSpecialistPack, selectedSpecialistSubjectSources, specialistSourceIdsForSelection())} unused in a subject.`
@@ -1384,13 +1463,12 @@ async function initialiseHostFirebase() {
     automationModeSelect.disabled = Boolean(activeRoomCode);
     questionTimeLimitInput.disabled = Boolean(activeRoomCode);
     scoringModeSelect.disabled = Boolean(activeRoomCode);
-    const configuredTypes = configuredRoundTypes(Number(roundCountInput.value));
-    const configuredSpecialistRoundCount = configuredTypes.filter((type) => type === 'specialist').length;
-    const configuredStandardRoundCount = configuredTypes.length - configuredSpecialistRoundCount;
-    questionCountInput.disabled = Boolean(activeRoomCode) || (configuredStandardRoundCount === 0 && configuredSpecialistRoundCount === 0);
     roundCountInput.disabled = Boolean(activeRoomCode);
     roundTypeSelectElements().forEach((select) => {
       select.disabled = Boolean(activeRoomCode);
+    });
+    roundQuestionCountInputElements().forEach((input) => {
+      input.disabled = Boolean(activeRoomCode);
     });
     const hasSpecialistPacks = [...loadedPacks.entries()].some(([packId, pack]) => packContributesSpecialistSubjects(pack, packId));
     specialistPackSelect.disabled = !activeHostUser || Boolean(activeRoomCode) || !hasSpecialistPacks;
@@ -1425,11 +1503,6 @@ async function initialiseHostFirebase() {
       }
       selectedPackUsage = snapshot.val() || {};
       usageLoadedForPack = selectedPackId;
-      const stats = usageStatsForSelectedPack();
-      const currentCount = Number(questionCountInput.value);
-      if (!Number.isInteger(currentCount) || currentCount < 1 || currentCount > stats.unused) {
-        questionCountInput.value = String(Math.min(6, Math.max(1, stats.unused)));
-      }
       renderPackUsageStatus();
     } catch (error) {
       if (token === usageLoadToken) {
@@ -1460,8 +1533,6 @@ async function initialiseHostFirebase() {
     packStatus.textContent = specialistCount > 0
       ? `Selected “${selectedPack.title}” — ${standardCount} standard questions plus a ${specialistCount}-step specialist round. Correct answers remain host-only.`
       : `Selected “${selectedPack.title}” — ${standardCount} questions. Correct answers remain host-only.`;
-    questionCountInput.max = String(Math.min(MAX_QUESTIONS_PER_ROUND, Math.max(1, standardCount)));
-    questionCountInput.value = String(Math.min(5, Math.max(1, standardCount)));
     void loadSelectedPackUsage();
   }
 
@@ -2212,7 +2283,7 @@ async function initialiseHostFirebase() {
     }
 
     const payload = {
-      type: numericQuestion ? 'closest-number' : 'multiple-choice',
+      type: questionType(question),
       explanation: question.explanation || '',
       text: question.text,
       ...(question.image ? { image: { ...question.image } } : {}),
@@ -2231,7 +2302,7 @@ async function initialiseHostFirebase() {
       Object.assign(payload, {
         correctIndex: question.correctIndex,
         options: question.options.map(publicOptionFor),
-        distribution: distributionCounts(answersForQuestion, uids),
+        distribution: distributionCounts(answersForQuestion, uids, question.options.length),
       });
     }
 
@@ -2298,32 +2369,33 @@ async function initialiseHostFirebase() {
     }
   }
 
-  function distributionCounts(answerMap = {}, uids = null) {
-    const counts = [0, 0, 0, 0];
+  function distributionCounts(answerMap = {}, uids = null, optionCount = 4) {
+    const counts = Array.from({ length: optionCount }, () => 0);
     const allowedUids = uids ? new Set(uids) : null;
     Object.entries(answerMap || {}).forEach(([uid, answer]) => {
       if (allowedUids && !allowedUids.has(uid)) {
         return;
       }
-      if (Number.isInteger(answer?.choice) && answer.choice >= 0 && answer.choice <= 3) {
+      if (Number.isInteger(answer?.choice) && answer.choice >= 0 && answer.choice < counts.length) {
         counts[answer.choice] += 1;
       }
     });
     return counts;
   }
 
-  function appendDistributionRows(target, distribution, correctIndex) {
+  function appendDistributionRows(target, distribution, correctIndex, binaryLabels = false) {
     const counts = arrayLikeToArray(distribution) || [];
     const total = counts.reduce((sum, count) => sum + (Number(count) || 0), 0);
-    counts.slice(0, 4).forEach((countValue, index) => {
+    counts.slice(0, counts.length || 4).forEach((countValue, index) => {
       const count = Number(countValue) || 0;
       const percent = total > 0 ? Math.round((count / total) * 100) : 0;
       const row = document.createElement('div');
       row.className = 'distribution-row';
       row.classList.toggle('is-correct', index === correctIndex);
-      row.setAttribute('aria-label', `${answerLetter(index)}: ${count} answers, ${percent} percent`);
+      const choiceLabel = binaryLabels ? ['T', 'F'][index] || answerLetter(index) : answerLetter(index);
+      row.setAttribute('aria-label', `${choiceLabel}: ${count} answers, ${percent} percent`);
       const letter = document.createElement('span');
-      letter.textContent = answerLetter(index);
+      letter.textContent = choiceLabel;
       const track = document.createElement('div');
       track.className = 'distribution-track';
       const fill = document.createElement('div');
@@ -2347,7 +2419,7 @@ async function initialiseHostFirebase() {
     const heading = document.createElement('h2');
     heading.textContent = title;
     target.append(heading);
-    appendDistributionRows(target, distribution, correctIndex);
+    appendDistributionRows(target, distribution, correctIndex, questionType({ type: liveReveal?.type }) === 'true-false');
     target.hidden = false;
   }
 
@@ -2366,7 +2438,7 @@ async function initialiseHostFirebase() {
       const subjectHeading = document.createElement('h3');
       subjectHeading.textContent = subject.title;
       target.append(subjectHeading);
-      appendDistributionRows(target, reveal.distribution, reveal.correctIndex);
+      appendDistributionRows(target, reveal.distribution, reveal.correctIndex, questionType(reveal) === 'true-false');
     });
     target.hidden = !rendered;
   }
@@ -2533,7 +2605,9 @@ async function initialiseHostFirebase() {
       ? 'Standard scoring'
       : type === 'specialist'
         ? 'Chosen subjects'
-        : `${roundTypeLabel(type)} rules`;
+        : type === 'true-false'
+          ? 'Binary answers'
+          : `${roundTypeLabel(type)} rules`;
     roundIntroCopy.textContent = content.copy;
     roundIntroPanel.dataset.roundType = type;
 
@@ -2585,7 +2659,9 @@ async function initialiseHostFirebase() {
       hostQuestionText.textContent = livePublicQuestion?.text || 'Waiting for the question to load…';
       renderImageFrame(hostQuestionImageFrame, hostQuestionImage, hostQuestionImageCredit, livePublicQuestion?.image);
       const numericQuestion = isClosestNumberQuestion(livePublicQuestion);
+      const binaryQuestion = !numericQuestion && (questionType(livePublicQuestion) === 'true-false' || options.length === 2);
       answerGrid.hidden = numericQuestion;
+      answerGrid.classList.toggle('answer-grid--binary', binaryQuestion);
       hostNumberQuestionHint.hidden = !numericQuestion;
       if (numericQuestion) {
         const rangeCopy = Number.isFinite(livePublicQuestion?.minValue) && Number.isFinite(livePublicQuestion?.maxValue)
@@ -2596,7 +2672,16 @@ async function initialiseHostFirebase() {
       specialistQuestionBoard.hidden = true;
       hostOptionLabels.forEach((label) => {
         const optionIndex = Number(label.dataset.hostOption);
-        renderOptionWithImage(label, hostOptionImages[optionIndex], numericQuestion ? null : options[optionIndex]);
+        const option = numericQuestion ? null : options[optionIndex];
+        const tile = label.closest('.answer-tile');
+        if (tile) {
+          tile.hidden = !numericQuestion && !option;
+          const letter = tile.querySelector('.answer-letter');
+          if (letter) {
+            letter.textContent = binaryQuestion ? ['T', 'F'][optionIndex] || '' : answerLetter(optionIndex);
+          }
+        }
+        renderOptionWithImage(label, hostOptionImages[optionIndex], option);
       });
     }
 
@@ -2755,7 +2840,9 @@ async function initialiseHostFirebase() {
               ? formatNumberWithUnit(correctNumber, subjectReveal)
               : 'Revealing…'
             : Number.isInteger(correctIndex)
-              ? `${answerLetter(correctIndex)} — ${options[correctIndex] ? optionText(options[correctIndex]) : 'Correct answer'}`
+              ? questionType(subjectReveal) === 'true-false'
+                ? options[correctIndex] ? optionText(options[correctIndex]) : 'Correct answer'
+                : `${answerLetter(correctIndex)} — ${options[correctIndex] ? optionText(options[correctIndex]) : 'Correct answer'}`
               : 'Revealing…',
           complete: numericReveal ? correctNumber !== null : Number.isInteger(correctIndex),
         };
@@ -2799,11 +2886,13 @@ async function initialiseHostFirebase() {
       renderNumericRevealList(hostNumericRevealList, liveReveal?.numericAnswers, liveReveal || packQuestion);
     } else {
       if (Number.isInteger(correctIndex)) {
-        revealCorrectAnswer.textContent = `${answerLetter(correctIndex)} — ${options[correctIndex] ? optionText(options[correctIndex]) : 'Correct answer'}`;
+        const correctText = options[correctIndex] ? optionText(options[correctIndex]) : 'Correct answer';
+        const trueFalseReveal = questionType(liveReveal || packQuestion) === 'true-false';
+        revealCorrectAnswer.textContent = trueFalseReveal ? correctText : `${answerLetter(correctIndex)} — ${correctText}`;
       } else {
         revealCorrectAnswer.textContent = 'Correct answer unavailable';
       }
-      const distribution = liveReveal?.distribution || distributionCounts(liveAnswers?.[questionIndex]);
+      const distribution = liveReveal?.distribution || distributionCounts(liveAnswers?.[questionIndex], null, options.length || 4);
       renderAnswerDistribution(hostAnswerDistribution, distribution, correctIndex);
       renderNumericRevealList(hostNumericRevealList, null, liveReveal || packQuestion);
     }
@@ -3239,7 +3328,7 @@ async function initialiseHostFirebase() {
           specialistPublicQuestions[subjectId] = {
             index: questionIndex,
             title: subject.title,
-            type: isClosestNumberQuestion(question) ? 'closest-number' : 'multiple-choice',
+            type: questionType(question),
             text: question.text,
             ...(isClosestNumberQuestion(question)
               ? closestNumberFields(question)
@@ -3677,15 +3766,23 @@ async function initialiseHostFirebase() {
         } else if (Number.isInteger(liveMeta.roundSize) && Number.isInteger(liveMeta.questionCount)) {
           roundCountInput.value = String(Math.ceil(liveMeta.questionCount / liveMeta.roundSize));
         }
-        if (Number.isInteger(liveMeta.roundSize)) {
-          questionCountInput.value = String(liveMeta.roundSize);
-        } else if (Number.isInteger(liveMeta.questionCount) && Number.isInteger(liveMeta.roundCount) && liveMeta.roundCount > 0) {
-          questionCountInput.value = String(Math.max(1, Math.ceil(liveMeta.questionCount / liveMeta.roundCount)));
-        }
         renderRoundTypeControls();
         const storedRoundTypes = arrayLikeToArray(liveMeta.roundTypes) || [];
+        const storedRoundConfigs = arrayLikeToArray(liveMeta.roundConfigs) || [];
+        const fallbackRoundSize = Number.isInteger(liveMeta.roundSize)
+          ? liveMeta.roundSize
+          : Number.isInteger(liveMeta.questionCount) && Number.isInteger(liveMeta.roundCount) && liveMeta.roundCount > 0
+            ? Math.max(1, Math.ceil(liveMeta.questionCount / liveMeta.roundCount))
+            : null;
+        const countInputs = roundQuestionCountInputElements();
         roundTypeSelectElements().forEach((select, index) => {
-          select.value = normalizeRoundType(storedRoundTypes[index]);
+          select.value = normalizeRoundType(storedRoundConfigs[index]?.type || storedRoundTypes[index]);
+          const storedQuestionCount = Number(storedRoundConfigs[index]?.questionCount);
+          countInputs[index].value = String(
+            Number.isInteger(storedQuestionCount) && storedQuestionCount >= 1
+              ? storedQuestionCount
+              : fallbackRoundSize || defaultQuestionCountForRoundType(select.value),
+          );
         });
         renderLiveStage();
       },
@@ -3883,6 +3980,53 @@ async function initialiseHostFirebase() {
     return shuffled;
   }
 
+  function allocateQuestionEntriesForRounds(roundConfigs, unusedEntries) {
+    const allocations = roundConfigs.map(() => []);
+    const allocatedIds = new Set();
+    const trueFalsePool = shuffledEntries(unusedEntries.filter((entry) => isTrueFalseQuestion(entry.question)));
+    let trueFalseCursor = 0;
+
+    roundConfigs.forEach((config, roundIndex) => {
+      if (config.type !== 'true-false') {
+        return;
+      }
+      const selected = trueFalsePool.slice(trueFalseCursor, trueFalseCursor + config.questionCount);
+      trueFalseCursor += config.questionCount;
+      allocations[roundIndex] = selected;
+      selected.forEach((entry) => allocatedIds.add(entry.id));
+    });
+
+    if (allocations.some((entries, index) => roundConfigs[index].type === 'true-false' && entries.length < roundConfigs[index].questionCount)) {
+      return null;
+    }
+
+    const generalPool = shuffledEntries(unusedEntries.filter((entry) => !allocatedIds.has(entry.id)));
+    let generalCursor = 0;
+    roundConfigs.forEach((config, roundIndex) => {
+      if (config.type === 'specialist' || config.type === 'true-false') {
+        return;
+      }
+      const selected = generalPool.slice(generalCursor, generalCursor + config.questionCount);
+      generalCursor += config.questionCount;
+      allocations[roundIndex] = selected;
+    });
+
+    if (allocations.some((entries, index) => !['specialist', 'true-false'].includes(roundConfigs[index].type) && entries.length < roundConfigs[index].questionCount)) {
+      return null;
+    }
+    return allocations;
+  }
+
+  function orderedQuestionEntriesForRounds(roundConfigs, allocations) {
+    const ordered = [];
+    roundConfigs.forEach((config, roundIndex) => {
+      if (config.type !== 'specialist') {
+        ordered.push(...(allocations?.[roundIndex] || []));
+      }
+    });
+    return ordered;
+  }
+
   async function createRoom() {
     if (!activeHostUser || !selectedPack || activeRoomCode) {
       return;
@@ -3900,14 +4044,19 @@ async function initialiseHostFirebase() {
       return;
     }
 
-    const selectedEntries = shuffledEntries(selection.stats.unusedEntries).slice(0, selection.questionCount);
+    const allocations = allocateQuestionEntriesForRounds(selection.roundConfigs, selection.stats.unusedEntries);
+    const selectedEntries = orderedQuestionEntriesForRounds(selection.roundConfigs, allocations);
+    if (!allocations || selectedEntries.length !== selection.questionCount) {
+      showRoomError('Those rounds could not be filled from the unused questions. Lower the round counts or reset usage.');
+      return;
+    }
     const questionOrder = selectedEntries.map((entry) => entry.id);
     const includeSpecialistRound = selection.roundTypes.includes('specialist') && packHasSpecialistRound(selectedSpecialistPack);
     const specialistSourceIds = includeSpecialistRound ? specialistSourceIdsForSelection() : [];
     const specialistSample = includeSpecialistRound
       ? sampleSpecialistPackForRoom(
         selectedSpecialistPack,
-        selection.questionsPerRound,
+        selection.specialistQuestionCount,
         selectedSpecialistSubjectSources,
         specialistSourceIds,
       )
@@ -3947,12 +4096,13 @@ async function initialiseHostFirebase() {
               questionCount: questionOrder.length,
               roundCount: selection.roundCount,
               roundTypes: selection.roundTypes,
+              roundConfigs: selection.roundConfigs,
               specialistEnabled: includeSpecialistRound,
               ...(includeSpecialistRound
                 ? { specialistPackIds: Object.fromEntries(specialistSourceIds.map((packId) => [packId, true])) }
                 : {}),
               ...(includeSpecialistRound && specialistSourceIds.length === 1 ? { specialistPackId: specialistSourceIds[0] } : {}),
-              specialistQuestionCount: includeSpecialistRound ? selection.questionsPerRound : 0,
+              specialistQuestionCount: includeSpecialistRound ? selection.specialistQuestionCount : 0,
               ...(includeSpecialistRound ? { specialistQuestionOrder: specialistSample.questionOrder } : {}),
               ...(timerConfig.seconds === null ? {} : { questionTimeLimitSeconds: timerConfig.seconds }),
               nextRevealIndex: 0,
@@ -4038,7 +4188,6 @@ async function initialiseHostFirebase() {
   importPackFileInput.addEventListener('change', () => {
     void importPackFiles();
   });
-  questionCountInput.addEventListener('input', updateCreateRoomButton);
   renderRoundTypeControls();
   roundCountInput.addEventListener('input', () => {
     renderRoundTypeControls();

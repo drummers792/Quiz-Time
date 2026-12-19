@@ -7,7 +7,7 @@ This roadmap breaks the project into small milestones that can become GitHub iss
 These defaults can be changed before implementation:
 
 - Maximum players per room: **7**
-- Question types: **four-option multiple choice** plus host-selectable closest-number questions
+- Question types: **four-option multiple choice**, true/false, and closest-number questions
 - Default question duration: **20 seconds**
 - Player can submit only once per question
 - Host controls when each question starts and ends
@@ -269,8 +269,8 @@ Recommended MVP decisions:
 
 ### Tasks
 
-- Let the host choose the number of rounds and the number of standard questions in each round.
-- Multiply questions-per-round by round count to determine the randomized selection size.
+- Let the host choose the number of rounds and an independent number of questions in each round.
+- Sum the configured per-round counts for non-specialist rounds to determine the randomized selection size.
 - Let the host independently mark each round Standard, Lightning, or Double Points.
 - Apply Lightning as half the applicable question timer with a five-second minimum.
 - Apply Double Points as a two-times multiplier on fixed or speed-bonus awards.
@@ -278,7 +278,7 @@ Recommended MVP decisions:
 
 ### Acceptance criteria
 
-- Per-round reveal boundaries follow the configured equal round lengths.
+- Per-round reveal boundaries follow the configured independent round lengths.
 - Round type labels are visible to host and players during questions.
 - Lightning and Double Points apply only to their configured rounds and work for multiple-choice and closest-number questions.
 - Final host and player results summarize points by round, with question-level detail available.
@@ -299,6 +299,24 @@ Recommended MVP decisions:
 - Answers are not accepted while `round-intro` is active.
 - Manual and automatic rooms complete each transition reliably, including after host or player refresh.
 - Specialist-round behaviour remains unchanged.
+
+## Milestone 7H — true/false questions and independent round lengths
+
+### Tasks
+
+- Add true/false as a first-class pack question type using host-only `correctBoolean` and public True/False choices.
+- Allow true/false questions inside mixed standard and specialist rounds while adding a dedicated True/False round type that samples only unused true/false questions.
+- Replace one global questions-per-round setting with independent per-round question counts.
+- Render large binary answer controls on phones and two-option distribution/reveal presentation on the TV.
+- Preserve legacy rooms that do not contain `roundConfigs` by falling back to the older even-split round calculation.
+
+### Acceptance criteria
+
+- Generated true/false packs validate through the JSON Schema and application validator without exposing `correctBoolean` publicly.
+- Standard rounds can include true/false questions alongside multiple-choice and closest-number questions.
+- A dedicated True/False round uses exactly its configured number of unused true/false questions without duplicates.
+- Different rounds can use different lengths, and round transitions/reveal boundaries follow those lengths across refresh.
+- Players can submit and change binary answers; scoring, answer distributions, explanations, usage memory, and closest-number behaviour continue to work.
 
 ## Milestone 8 — game completion
 

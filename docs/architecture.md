@@ -101,7 +101,7 @@ questionPacks/
     questions/
       QUESTION_INDEX/
         id: string, recommended
-        type: multiple-choice | closest-number, optional
+        type: multiple-choice | true-false | closest-number, optional
         text: string
         options/
           0: string
@@ -109,6 +109,7 @@ questionPacks/
           2: string
           3: string
         correctIndex: number, multiple-choice only
+        correctBoolean: boolean, true-false only
         correctNumber: number, closest-number only
         timeLimitSeconds: number
         explanation: string, optional
@@ -132,7 +133,7 @@ sessions/
       questionKey: string, optional
       questionEndsAt: timestamp, optional
       roundIntroRound: number, optional
-      roundIntroType: standard | lightning | double-points | specialist, optional
+      roundIntroType: standard | lightning | double-points | true-false | specialist, optional
       roundIntroEndsAt: timestamp, optional
       revealMode: question | round | game
       automationMode: manual | questions | full
@@ -144,7 +145,11 @@ sessions/
       questionCount: number
       roundCount: number
       roundTypes/
-        ROUND_INDEX: standard | lightning | double-points | specialist
+        ROUND_INDEX: standard | lightning | double-points | true-false | specialist
+      roundConfigs/
+        ROUND_INDEX/
+          type: standard | lightning | double-points | true-false | specialist
+          questionCount: number
       specialistEnabled: boolean
       specialistPackId: string, optional legacy single-source key
       specialistPackIds/
@@ -167,14 +172,14 @@ sessions/
 
     publicQuestion/
       index: number
-      type: multiple-choice | closest-number
+      type: multiple-choice | true-false | closest-number
       text: string
       round: number
       image/
         url: string
         alt: string
         credit: string, optional
-      options/ multiple-choice only
+      options/ multiple-choice (0–3) or true-false (0–1) only
         0: string or { text?, image? }
         1: string or { text?, image? }
         2: string or { text?, image? }
@@ -191,6 +196,7 @@ sessions/
     specialistPublicQuestions/
       SUBJECT_ID/
         index: number
+        type: multiple-choice | true-false
         title: string
         text: string
         timeLimitSeconds: number
@@ -203,7 +209,8 @@ sessions/
 
     reveal/
       questionIndex: number
-      correctIndex: number, multiple-choice only
+      type: multiple-choice | true-false | closest-number
+      correctIndex: number, multiple-choice or true-false only
       correctNumber: number, closest-number only
       winningDifference: number, closest-number only
       text: string
@@ -270,7 +277,7 @@ sessions/
         lastResponseMs: number, optional
 ```
 
-Correct answers remain in `questionPacks`, which is readable only by approved host identities. The detailed validation contract is documented in `docs/question-pack-schema.md` and implemented by `js/question-pack.js`. At room creation the host browser shuffles unused standard questions without replacement and stores their stable IDs in `meta.questionOrder`; the selected order is split equally across `meta.roundCount` rounds using the host-selected questions-per-round count. `meta.roundTypes` marks each round as Standard, Lightning, or Double Points. The host copies only the selected question's text, optional image metadata, public answer input metadata (multiple-choice options or closest-number range/precision/unit), dynamic round number, and time limit into `publicQuestion`. When a question or batch of questions closes, the host writes the reviewed question's `correctIndex` or `correctNumber`, text, optional image, options/input metadata, explanation, and either aggregate answer distribution or post-close closest-number answer rows into `reveal`. Closest-number reveal rows use display names and never expose auth UIDs. Host-level usage memory is written to `hostPackUsage` only when a question is publicly shown, never when a lobby is merely created.
+Correct answers remain in `questionPacks`, which is readable only by approved host identities. The detailed validation contract is documented in `docs/question-pack-schema.md` and implemented by `js/question-pack.js`. At room creation the host browser shuffles unused standard questions without replacement and stores their stable IDs in `meta.questionOrder`; `meta.roundConfigs` stores an independent type and question count for every round. Dedicated True/False rounds reserve unused true/false questions first, while other pack rounds draw from the remaining mixed unused pool, so binary questions can also appear naturally in general rounds. `meta.roundTypes` mirrors the configured type for compatibility. The host copies only the selected question's text, optional image metadata, public answer input metadata (multiple-choice options, public True/False options, or closest-number range/precision/unit), dynamic round number, and time limit into `publicQuestion`. When a question or batch of questions closes, the host writes the reviewed question's type, `correctIndex` or `correctNumber`, text, optional image, options/input metadata, explanation, and either aggregate answer distribution or post-close closest-number answer rows into `reveal`. Closest-number reveal rows use display names and never expose auth UIDs. Host-level usage memory is written to `hostPackUsage` only when a question is publicly shown, never when a lobby is merely created.
 
 ## Room codes
 
@@ -286,7 +293,7 @@ Because only approved hosts can create sessions, room-code guessing mainly expos
 
 1. Host signs in with email/password or Google.
 2. Host selects a standard question pack and sees total/used/unused question counts from host-level usage memory. When a specialist round is configured, the host can use all specialist-capable packs merged together or deliberately choose one source; specialist source usage is loaded from the same host-level memory and can be reset separately.
-3. Host chooses the questions per round, number of rounds, each round type (including at most one specialist-subject round when the specialist pack supports it), reveal timing mode, question-flow automation mode, scoring mode, and optional room-level question timer override.
+3. Host chooses the number of rounds plus each round's type and independent question count (including at most one specialist-subject round when the specialist pack supports it), reveal timing mode, question-flow automation mode, scoring mode, and optional room-level question timer override.
 4. Client cryptographically shuffles eligible unused questions without replacement.
 5. Client generates a random room code.
 6. Client creates `sessions/{roomCode}` only if it does not already exist, storing the selected IDs in `meta.questionOrder`.
@@ -305,14 +312,14 @@ Because only approved hosts can create sessions, room-code guessing mainly expos
 2. Before the first question of each round, the host writes `round-intro` metadata naming the upcoming question index, round, type, and `roundIntroEndsAt`. The TV and phones show synchronized transition presentation while answer writes remain closed.
 3. After the short intro pause (or when the host chooses **Start round**), the host writes the question text/options to `publicQuestion`.
 4. Host updates `meta/state` to `question` and writes `questionIndex`, string `questionKey`, and `questionEndsAt`. `questionEndsAt` uses the room-level `questionTimeLimitSeconds` override when present, otherwise the question's pack-defined `timeLimitSeconds`.
-5. Player clients subscribe to these public nodes and render either multiple-choice buttons or the closest-number input.
+5. Player clients subscribe to these public nodes and render large True/False buttons, four multiple-choice buttons, or the closest-number input.
 
 ### Running a specialist-subject round
 
 1. If the selected specialist source contains subjects and the host chooses **Specialist subject** as a round type, the session moves into `specialist-select` immediately before that round and publishes only subject IDs/titles in `specialistSubjects`. New rooms store the contributing source keys in `meta.specialistPackIds`; the host browser merges embedded multi-subject packs and single-subject packs whose `id`/`title` begins `Specialist`. Legacy rooms fall back to `meta.specialistPackId` or `meta.packId`.
 2. Each player chooses one subject on their phone. Duplicate subject choices are allowed, so no reservation transaction is needed.
 3. The player client writes `players/{uid}/specialistSubject`; rules validate that it names a published subject while still preventing writes to other players' entries.
-4. `questionIndex` is global across the whole session in the order rounds are played. Specialist questions occupy the contiguous indexes assigned to their chosen round, while standard question indexes count only the selected standard questions. At room creation each subject independently samples the configured questions-per-round count from its unused questions without duplication and stores stable IDs in `meta.specialistQuestionOrder/{subjectId}` so refreshes and later pack imports do not alter the active room.
+4. `questionIndex` is global across the whole session in the order rounds are played. Specialist questions occupy the contiguous indexes assigned to their chosen round, while standard question indexes count only the selected standard questions. At room creation each subject independently samples the specialist round's configured question count from its unused questions without duplication and stores stable IDs in `meta.specialistQuestionOrder/{subjectId}` so refreshes and later pack imports do not alter the active room.
 5. For each synchronized step, the host copies only the public text/options for subjects chosen by players into `specialistPublicQuestions/{subjectId}` and advances the shared `questionIndex`. If subject timers differ, the longest `timeLimitSeconds` at that step becomes the shared countdown unless a room-level override applies. Shown specialist questions are written to `hostPackUsage` under their source pack only when the question starts.
 6. Player clients read their own subject choice and subscribe to the matching public question. Correct answers/numbers remain in the host-only pack.
 7. Answers still use `answers/{questionIndex}/{uid}` because all players answer one concurrent question per synchronized step.
