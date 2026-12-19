@@ -1,12 +1,16 @@
 import { createQuizAudio } from './quiz-audio.js';
 import { arrayLikeToArray, isClosestNumberQuestion, optionImage, optionText } from './question-pack.js';
 import { buildRoundTimeline, questionLocationFor } from './round-timeline.js';
+import { AVATARS, AVATAR_COLORS, DEFAULT_AVATAR_ID, avatarById, createAvatarImage, normalizeAvatarColor, normalizeAvatarId } from './avatars.js';
 
 const joinCard = document.querySelector('#join-card');
 const gameCard = document.querySelector('#game-card');
 const joinForm = document.querySelector('#player-join-form');
 const roomInput = document.querySelector('#room-code');
 const nicknameInput = document.querySelector('#nickname');
+const avatarPickerGrid = document.querySelector('#avatar-picker-grid');
+const avatarColourGrid = document.querySelector('#avatar-colour-grid');
+const activePlayerAvatar = document.querySelector('#active-player-avatar');
 const joinError = document.querySelector('#join-error');
 const activeRoomCode = document.querySelector('#active-room-code');
 const activePlayerName = document.querySelector('#active-player-name');
@@ -60,6 +64,66 @@ const leaveRoomButton = document.querySelector('#leave-room-button');
 const soundToggle = document.querySelector('#sound-toggle');
 
 const playerAudio = createQuizAudio({ musicVolume: 0.09, effectVolume: 0.58, voiceVolume: 0.9 });
+let selectedAvatarId = normalizeAvatarId(localStorage.getItem('quiz-time-player-avatar') || DEFAULT_AVATAR_ID);
+let selectedAvatarColor = normalizeAvatarColor(localStorage.getItem('quiz-time-player-avatar-color') || activeAvatar()?.color);
+
+function renderAvatarPicker() {
+  if (!avatarPickerGrid) {
+    return;
+  }
+  avatarPickerGrid.innerHTML = '';
+  AVATARS.forEach((avatar) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'avatar-choice';
+    button.classList.toggle('is-selected', avatar.id === selectedAvatarId);
+    button.setAttribute('aria-pressed', String(avatar.id === selectedAvatarId));
+    button.setAttribute('aria-label', `${avatar.label} avatar`);
+    button.title = avatar.label;
+    const image = document.createElement('img');
+    image.src = avatar.src;
+    image.alt = '';
+    image.style.borderColor = selectedAvatarColor;
+    button.append(image);
+    button.addEventListener('click', () => {
+      selectedAvatarId = avatar.id;
+      localStorage.setItem('quiz-time-player-avatar', avatar.id);
+      renderAvatarPicker();
+    });
+    avatarPickerGrid.append(button);
+  });
+}
+
+function activeAvatar(avatarId = selectedAvatarId) {
+  return avatarById(avatarId) || avatarById(DEFAULT_AVATAR_ID);
+}
+
+function renderAvatarColourPicker() {
+  if (!avatarColourGrid) {
+    return;
+  }
+  avatarColourGrid.innerHTML = '';
+  AVATAR_COLORS.forEach((color) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'avatar-colour-choice';
+    button.classList.toggle('is-selected', color === selectedAvatarColor);
+    button.style.setProperty('--avatar-colour', color);
+    button.setAttribute('aria-pressed', String(color === selectedAvatarColor));
+    button.setAttribute('aria-label', `${color} player colour`);
+    button.title = color;
+    button.addEventListener('click', () => {
+      selectedAvatarColor = color;
+      localStorage.setItem('quiz-time-player-avatar-color', color);
+      renderAvatarColourPicker();
+      renderAvatarPicker();
+    });
+    avatarColourGrid.append(button);
+  });
+}
+
+renderAvatarColourPicker();
+renderAvatarPicker();
 
 function renderSoundToggle() {
   if (!soundToggle) {
@@ -149,7 +213,16 @@ function showPlayerState(state) {
   });
 }
 
-function enterLiveRoom(roomCode, nickname) {
+function enterLiveRoom(roomCode, nickname, avatarId = selectedAvatarId, avatarColor = selectedAvatarColor) {
+  const avatar = activeAvatar(avatarId);
+  const color = normalizeAvatarColor(avatarColor);
+  selectedAvatarId = avatar.id;
+  selectedAvatarColor = color;
+  localStorage.setItem('quiz-time-player-avatar', avatar.id);
+  localStorage.setItem('quiz-time-player-avatar-color', color);
+  activePlayerAvatar.src = avatar.src;
+  activePlayerAvatar.alt = `${avatar.label} avatar`;
+  activePlayerAvatar.style.borderColor = color;
   activeLiveRoomCode = roomCode;
   activeRoomCode.textContent = roomCode;
   activePlayerName.textContent = nickname;
@@ -170,6 +243,10 @@ function enterLiveRoom(roomCode, nickname) {
 }
 
 function enterDemoPreview() {
+  const avatar = activeAvatar();
+  activePlayerAvatar.src = avatar.src;
+  activePlayerAvatar.alt = `${avatar.label} avatar`;
+  activePlayerAvatar.style.borderColor = selectedAvatarColor;
   activeRoomCode.textContent = 'DEMO';
   activePlayerName.textContent = 'Preview';
   joinCard.hidden = true;
@@ -507,7 +584,11 @@ function renderNumericRevealList(numericAnswers, source) {
     row.className = 'numeric-reveal-row';
     row.classList.toggle('is-winner', entry?.winner === true);
     const name = document.createElement('span');
-    name.textContent = entry?.name || 'Player';
+    name.className = 'avatar-name';
+    name.append(createAvatarImage(entry, { className: 'avatar-image avatar-image--tiny' }));
+    const nameText = document.createElement('span');
+    nameText.textContent = entry?.name || 'Player';
+    name.append(nameText);
     const value = document.createElement('strong');
     value.textContent = formatNumberWithUnit(entry?.value, source);
     const difference = document.createElement('span');
@@ -1446,7 +1527,7 @@ function watchPlayerRoom(roomCode) {
   );
 }
 
-async function joinLiveRoom(roomCode, nickname, { autoRejoin = false } = {}) {
+async function joinLiveRoom(roomCode, nickname, { autoRejoin = false, avatarId = selectedAvatarId, avatarColor = selectedAvatarColor } = {}) {
   if (!playerFirebase) {
     showJoinError('Firebase is still loading. Wait a moment and try again.');
     return;
@@ -1500,16 +1581,20 @@ async function joinLiveRoom(roomCode, nickname, { autoRejoin = false } = {}) {
       return;
     }
 
+    const avatar = activeAvatar(autoRejoin && existingPlayer?.avatarId ? existingPlayer.avatarId : avatarId);
+    const color = normalizeAvatarColor(autoRejoin && existingPlayer?.avatarColor ? existingPlayer.avatarColor : avatarColor);
     const playerRef = ref(firebaseDatabase, `sessions/${roomCode}/players/${currentPlayerUser.uid}`);
     await set(playerRef, {
       name: nickname.slice(0, 24),
       joinedAt: existingPlayer?.joinedAt || serverTimestamp(),
       connected: true,
+      avatarId: avatar.id,
+      avatarColor: color,
       ...(existingPlayer?.specialistSubject ? { specialistSubject: existingPlayer.specialistSubject } : {}),
     });
     await onDisconnect(playerRef).update({ connected: false });
 
-    enterLiveRoom(roomCode, nickname);
+    enterLiveRoom(roomCode, nickname, avatar.id, color);
     watchPlayerRoom(roomCode);
   } catch (error) {
     showJoinError(friendlyPlayerDatabaseError(error));
@@ -1569,7 +1654,11 @@ async function initialisePlayerFirebase() {
         const storedRoom = localStorage.getItem('quiz-time-player-room');
         const storedName = localStorage.getItem('quiz-time-player-name');
         if (storedRoom && storedName) {
-          void joinLiveRoom(storedRoom, storedName, { autoRejoin: true });
+          void joinLiveRoom(storedRoom, storedName, {
+            autoRejoin: true,
+            avatarId: localStorage.getItem('quiz-time-player-avatar') || DEFAULT_AVATAR_ID,
+            avatarColor: localStorage.getItem('quiz-time-player-avatar-color') || undefined,
+          });
         }
       }
     } else {
