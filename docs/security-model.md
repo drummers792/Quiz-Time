@@ -56,7 +56,7 @@ The proposed controls are:
 3. **Hidden question packs** — correct answers remain readable only by host UIDs, including correct answers for optional specialist subjects.
 4. **Player write isolation** — players can write only under their own UID, including their own specialist-subject choice.
 5. **Controlled answer changing** — players can overwrite only their own answer while the current question remains open.
-6. **Input validation** — names, multiple-choice answer indexes, finite closest-number values, and timestamps are constrained.
+6. **Input validation** — names, avatar selections, multiple-choice answer indexes, finite closest-number values, and timestamps are constrained.
 7. **Player cap** — the client enforces the configured seven-player limit. Realtime Database rules cannot count sibling children, so rules focus on per-player write isolation and shape validation.
 8. **Answer read isolation** — the host can read all answers, while a player can read only their own submitted answer for refresh restoration. Post-reveal multiple-choice answer distributions are host-published aggregate counts and do not expose individual player choices. Closest-number guesses are published only after the question closes, using player display names rather than auth UIDs.
 9. **No client access to host allowlist** — `config/hostUids` is not publicly readable or writable.

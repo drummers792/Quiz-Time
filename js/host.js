@@ -22,6 +22,7 @@ import {
   timelineQuestionCount,
 } from './round-timeline.js';
 import { createQuizAudio } from './quiz-audio.js';
+import { createAvatarImage } from './avatars.js';
 
 const AUTOMATION_QUESTION_GAP_MS = 2000;
 const AUTOMATION_REVIEW_PAUSE_MS = 4000;
@@ -482,6 +483,7 @@ const hostOptionImages = document.querySelectorAll('[data-host-option-image]');
 const hostNumberQuestionHint = document.querySelector('#host-number-question-hint');
 const hostAnswerCount = document.querySelector('#host-answer-count');
 const hostAnswerProgress = document.querySelector('#host-answer-progress');
+const hostAnswerAvatarTrack = document.querySelector('#host-answer-avatar-track');
 const startGameButton = document.querySelector('#start-game-button');
 const nextQuestionButton = document.querySelector('#next-question-button');
 const revealAnswerButton = document.querySelector('#reveal-answer-button');
@@ -1813,6 +1815,14 @@ async function initialiseHostFirebase() {
         }
       }
 
+      if (player) {
+        slot.append(createAvatarImage(player, { className: 'avatar-image avatar-image--slot' }));
+      } else {
+        const emptyAvatar = document.createElement('span');
+        emptyAvatar.className = 'avatar-image avatar-image--slot avatar-image--empty';
+        emptyAvatar.setAttribute('aria-hidden', 'true');
+        slot.append(emptyAvatar);
+      }
       const label = document.createElement('span');
       label.textContent = `Player ${index + 1}${player && !connected ? ' · offline' : ''}`;
       const name = document.createElement('strong');
@@ -2169,6 +2179,8 @@ async function initialiseHostFirebase() {
     const results = closestNumberResults(answerMap, question, uids);
     return results.entries.map((entry) => ({
       name: players?.[entry.uid]?.name || 'Player',
+      avatarId: players?.[entry.uid]?.avatarId || '',
+      avatarColor: players?.[entry.uid]?.avatarColor || '',
       value: entry.value,
       difference: entry.difference,
       winner: results.winnerUids.has(entry.uid),
@@ -2241,7 +2253,11 @@ async function initialiseHostFirebase() {
       row.className = 'numeric-reveal-row';
       row.classList.toggle('is-winner', entry?.winner === true);
       const name = document.createElement('span');
-      name.textContent = entry?.name || 'Player';
+      name.className = 'avatar-name';
+      name.append(createAvatarImage(entry, { className: 'avatar-image avatar-image--tiny' }));
+      const nameText = document.createElement('span');
+      nameText.textContent = entry?.name || 'Player';
+      name.append(nameText);
       const value = document.createElement('strong');
       value.textContent = formatNumberWithUnit(entry?.value, source);
       const difference = document.createElement('span');
@@ -2378,23 +2394,43 @@ async function initialiseHostFirebase() {
     const expected = eligibleEntries.length;
     const eligibleUids = new Set(eligibleEntries.map(([uid]) => uid));
     const submitted = Object.keys(answersForCurrentQuestion()).filter((uid) => eligibleUids.has(uid)).length;
-    return { expected, submitted };
+    return { expected, submitted, entries: eligibleEntries };
   }
 
   function renderAnswerProgress() {
-    const { expected, submitted } = answerProgress();
+    const { expected, submitted, entries } = answerProgress();
+    const answers = answersForCurrentQuestion();
     hostAnswerCount.textContent = `${submitted} of ${expected}`;
     hostAnswerProgress.style.width = expected > 0 ? `${Math.min(100, (submitted / expected) * 100)}%` : '0%';
+    if (hostAnswerAvatarTrack) {
+      hostAnswerAvatarTrack.innerHTML = '';
+    }
+    entries.forEach(([uid, player]) => {
+      const answered = Boolean(answers[uid]);
+      const chip = document.createElement('span');
+      chip.className = 'answer-avatar-chip';
+      chip.classList.toggle('is-answered', answered);
+      chip.title = `${player.name || 'Player'}: ${answered ? 'answered' : 'waiting'}`;
+      chip.setAttribute('aria-label', chip.title);
+      chip.append(createAvatarImage(player, { className: 'avatar-image avatar-image--tiny' }));
+      hostAnswerAvatarTrack?.append(chip);
+    });
   }
 
   function renderSpecialistRows(target, rows) {
     target.innerHTML = '';
-    rows.forEach(({ label, value, complete = false }) => {
+    rows.forEach(({ label, value, complete = false, player = null }) => {
       const row = document.createElement('div');
       row.className = 'specialist-board-row';
       row.classList.toggle('is-complete', complete);
       const labelElement = document.createElement('span');
-      labelElement.textContent = label;
+      if (player) {
+        labelElement.className = 'avatar-name';
+        labelElement.append(createAvatarImage(player, { className: 'avatar-image avatar-image--tiny' }));
+      }
+      const labelText = document.createElement('span');
+      labelText.textContent = label;
+      labelElement.append(labelText);
       const valueElement = document.createElement('strong');
       valueElement.textContent = value;
       row.append(labelElement, valueElement);
@@ -2409,6 +2445,7 @@ async function initialiseHostFirebase() {
         label: player.name || 'Player',
         value: playerHasValidSpecialistSubject(player) ? specialistTitle(player.specialistSubject) : 'Choosing…',
         complete: playerHasValidSpecialistSubject(player),
+        player,
       })),
     );
   }
@@ -2421,6 +2458,7 @@ async function initialiseHostFirebase() {
         label: `${player.name || 'Player'} — ${specialistTitle(player.specialistSubject)}`,
         value: answers[uid] ? 'Answered' : 'Waiting',
         complete: Boolean(answers[uid]),
+        player,
       })),
     );
   }
@@ -2576,6 +2614,8 @@ async function initialiseHostFirebase() {
       .map(([uid, player]) => ({
         uid,
         name: player.name,
+        avatarId: player.avatarId || '',
+        avatarColor: player.avatarColor || '',
         joinedAt: player.joinedAt || 0,
         total: Number(liveScores?.[uid]?.total) || 0,
         breakdown: liveScores?.[uid]?.breakdown || null,
@@ -2591,7 +2631,11 @@ async function initialiseHostFirebase() {
       rank.className = 'rank';
       rank.textContent = String(index + 1);
       const name = document.createElement('span');
-      name.textContent = entry.name;
+      name.className = 'avatar-name leaderboard-player';
+      name.append(createAvatarImage(entry, { className: 'avatar-image avatar-image--leaderboard' }));
+      const nameText = document.createElement('span');
+      nameText.textContent = entry.name;
+      name.append(nameText);
       const score = document.createElement('span');
       score.className = 'score';
       score.textContent = entry.total.toLocaleString();
@@ -2654,8 +2698,11 @@ async function initialiseHostFirebase() {
       rank.className = 'rank';
       rank.textContent = String(index + 1);
       const name = document.createElement('span');
-      name.className = 'final-result-name';
-      name.textContent = entry.name;
+      name.className = 'final-result-name avatar-name leaderboard-player';
+      name.append(createAvatarImage(entry, { className: 'avatar-image avatar-image--leaderboard' }));
+      const finalNameText = document.createElement('span');
+      finalNameText.textContent = entry.name;
+      name.append(finalNameText);
       const score = document.createElement('span');
       score.className = 'score';
       score.textContent = entry.total.toLocaleString();

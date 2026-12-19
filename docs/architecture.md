@@ -247,6 +247,8 @@ sessions/
         name: string
         joinedAt: timestamp
         connected: boolean
+        avatarId: string, optional
+        avatarColor: string, optional
         specialistSubject: string, optional
 
     answers/

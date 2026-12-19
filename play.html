@@ -32,6 +32,14 @@
           <label for="nickname">Nickname</label>
           <input id="nickname" name="nickname" type="text" autocomplete="nickname" maxlength="18" placeholder="Your quiz name" required>
         </div>
+        <fieldset class="avatar-picker">
+          <legend>Choose your avatar</legend>
+          <div class="avatar-picker-grid" id="avatar-picker-grid"></div>
+        </fieldset>
+        <fieldset class="avatar-picker avatar-picker--colour">
+          <legend>Choose your colour</legend>
+          <div class="avatar-colour-grid" id="avatar-colour-grid"></div>
+        </fieldset>
         <button class="button button--secondary" type="submit" id="join-game-button">Join game</button>
         <p class="form-error" id="join-error" role="alert" hidden></p>
       </form>
@@ -41,7 +49,7 @@
     <section class="phone-card" id="game-card" hidden aria-live="polite">
       <div class="player-topline">
         <span>Room <span class="room-chip" id="active-room-code">K7P2Q9</span></span>
-        <span id="active-player-name">Player</span>
+        <span class="player-identity"><img class="avatar-image avatar-image--small" id="active-player-avatar" alt=""><span id="active-player-name">Player</span></span>
       </div>
 
       <div class="phone-state" data-player-state-panel="waiting">

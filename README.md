@@ -8,6 +8,7 @@ The Firebase-backed game is implemented and emulator-tested, including:
 
 - secure host sign-in and anonymous player sign-in;
 - room codes, QR joining, live lobbies, rejoining, and room cleanup;
+- player-selectable comic avatar medallions and colour identities;
 - multiple-choice, picture, and closest-number questions;
 - optional concurrent specialist-subject rounds;
 - configurable rounds with Standard, Lightning, and Double Points types;
