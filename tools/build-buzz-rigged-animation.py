@@ -11,6 +11,7 @@ from PIL import Image, ImageDraw, ImageFilter
 CANVAS_WIDTH, CANVAS_HEIGHT = 480, 640
 HOST_TRANSPARENT_CROP = (20, 88, 440, 612)
 FPS = 15
+QUESTION_LOOP_FRAMES = 29
 
 PART_DIR = Path(__file__).resolve().parent.parent / 'assets' / 'host' / 'rig' / 'parts'
 
@@ -298,6 +299,19 @@ def encode_webp(frames_dir, output_path):
     )
 
 
+def write_question_loop(files, output_path):
+    frames = [Image.open(path).convert('RGBA') for path in files[:QUESTION_LOOP_FRAMES]]
+    frames[0].save(
+        output_path,
+        save_all=True,
+        append_images=frames[1:],
+        duration=int(1000 / FPS),
+        loop=0,
+        quality=88,
+        method=4,
+    )
+
+
 def write_contact_sheet(files, output_path):
     indices = [0, 13, 18, 34, 40, 46, 52, 58, len(files) - 1]
     thumb_width, thumb_height = 240, 320
@@ -338,6 +352,7 @@ def build(part_dir, output_dir):
             frame.crop(HOST_TRANSPARENT_CROP).save(path)
         Image.open(files[0]).save(output_dir / 'buzz-rigged-transparent-poster.webp', quality=92, method=4)
         encode_webp(frames_dir, output_dir / 'buzz-rigged-transparent.webp')
+        write_question_loop(files, output_dir / 'buzz-rigged-question.webp')
 
     (output_dir / 'buzz-rig.json').write_text(
         json.dumps(rig_metadata(frame_count), indent=2) + '\n'

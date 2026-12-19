@@ -33,6 +33,7 @@ const buttons = document.querySelectorAll('[data-state-button]');
 const presenter = document.querySelector('.host-presenter');
 const poseImage = document.querySelector('#host-pose');
 const RIGGED_HOST_ANIMATION = 'assets/host/rig/buzz-rigged-transparent.webp';
+const QUESTION_HOST_ANIMATION = 'assets/host/rig/buzz-rigged-question.webp';
 const reducedMotionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
 const speech = document.querySelector('.host-speech');
 const quipText = document.querySelector('#host-quip');
@@ -118,6 +119,8 @@ Object.values(moments).forEach(({ pose }) => {
 if (!reducedMotionQuery?.matches) {
   const riggedHostImage = new Image();
   riggedHostImage.src = RIGGED_HOST_ANIMATION;
+  const questionHostImage = new Image();
+  questionHostImage.src = QUESTION_HOST_ANIMATION;
 }
 
 const hostAudio = createQuizAudio({ musicVolume: 0.16, effectVolume: 0.75, voiceVolume: 0.95 });
@@ -139,13 +142,77 @@ const BUZZ_INTRODUCTIONS = {
     text: 'The quiz is about to begin! Eyes down, fingers ready, and remember: confident guessing is still technically a strategy.',
   },
 };
+const BUZZ_COMMENTARY = {
+  'clean-sweep': [
+    ['A clean sweep! Every brain in the room fired at once.', 'assets/audio/buzz-commentary-clean-sweep-1.mp3'],
+    ['Full marks across the room! Somebody check whether the questions are too easy.', 'assets/audio/buzz-commentary-clean-sweep-2.mp3'],
+  ],
+  'no-correct': [
+    ['No correct answers. That question has been reported to the quiz police.', 'assets/audio/buzz-commentary-no-correct-1.mp3'],
+    ['Nobody cracked it. The question leaves with one point and no friends.', 'assets/audio/buzz-commentary-no-correct-2.mp3'],
+  ],
+  'single-winner': [
+    ['Only one correct answer! A lone lighthouse in a sea of confident nonsense.', 'assets/audio/buzz-commentary-single-winner-1.mp3'],
+    ['One player got it. Everyone else has entered the character-building round.', 'assets/audio/buzz-commentary-single-winner-2.mp3'],
+  ],
+  streak: [
+    ['That is a genuine hot streak. The rest of the room has officially been warned.', 'assets/audio/buzz-commentary-streak-1.mp3'],
+    ['The streak continues! Somebody is turning correct answers into a habit.', 'assets/audio/buzz-commentary-streak-2.mp3'],
+  ],
+  'close-game': [
+    ['The top of the leaderboard is extremely tight. One answer could flip everything.', 'assets/audio/buzz-commentary-close-game-1.mp3'],
+    ['This is properly close now. Somebody in the room should probably stop breathing.', 'assets/audio/buzz-commentary-close-game-2.mp3'],
+  ],
+  'runaway-leader': [
+    ['The leader is opening a gap. The chasing pack needs a big answer quickly.', 'assets/audio/buzz-commentary-runaway-leader-1.mp3'],
+    ['There is daylight at the top, but quiz fortunes can turn very quickly.', 'assets/audio/buzz-commentary-runaway-leader-2.mp3'],
+  ],
+  mixed: [
+    ['A mixed result: brilliance in places, interpretive guessing elsewhere.', 'assets/audio/buzz-commentary-mixed-1.mp3'],
+    ['Some of you nailed it. Others provided valuable entertainment.', 'assets/audio/buzz-commentary-mixed-2.mp3'],
+  ],
+  empty: [
+    ['Nobody answered. A bold collective experiment in silence.', 'assets/audio/buzz-commentary-empty-1.mp3'],
+    ['No answers received. My circuits respect the minimalism.', 'assets/audio/buzz-commentary-empty-2.mp3'],
+  ],
+  'finish-tie': [
+    ['A tie at the top! Please applaud the champions, and perhaps commence arguing about a rematch.', 'assets/audio/buzz-commentary-finish-tie-1.mp3'],
+    ['Level scores at the finish! Honour is shared, bragging rights are complicated.', 'assets/audio/buzz-commentary-finish-tie-2.mp3'],
+  ],
+  'finish-close': [
+    ['What a finish! Decided by the narrowest of margins.', 'assets/audio/buzz-commentary-finish-close-1.mp3'],
+    ['That went right to the wire. The winning margin was tiny, the drama enormous.', 'assets/audio/buzz-commentary-finish-close-2.mp3'],
+  ],
+  'finish-decisive': [
+    ['A commanding win! The champion controlled that leaderboard.', 'assets/audio/buzz-commentary-finish-decisive-1.mp3'],
+    ['A decisive victory! Brilliant, ruthless, and only mildly smug.', 'assets/audio/buzz-commentary-finish-decisive-2.mp3'],
+  ],
+  'finish-standard': [
+    ['The scores are in, the legends are written, and the biscuits are well deserved.', 'assets/audio/buzz-commentary-finish-standard-1.mp3'],
+    ['What a contest. My circuits are emotionally exhausted.', 'assets/audio/buzz-commentary-finish-standard-2.mp3'],
+  ],
+};
+
 let hostHasActiveRoom = () => false;
 let hostTimers = [];
 let buzzAnnouncementUntil = 0;
 let activeMoment = 'idle';
 let hostVisualState = 'lobby';
 let revealOutcomeProvider = () => 'suspense';
+let contextualCommentarySignature = '';
+let contextualCommentaryScheduledFor = '';
 const quipPositions = {};
+const commentaryPositions = {};
+
+function commentaryVariant(key) {
+  const variants = BUZZ_COMMENTARY[key] || [];
+  if (variants.length === 0) {
+    return null;
+  }
+  commentaryPositions[key] = ((commentaryPositions[key] ?? -1) + 1) % variants.length;
+  const [text, audio] = variants[commentaryPositions[key]];
+  return { text, audio };
+}
 
 function clearHostTimers() {
   hostTimers.forEach((timer) => {
@@ -206,24 +273,30 @@ function randomQuipIndex(moment) {
   return Math.floor(Math.random() * moments[moment].quips.length);
 }
 
-function shouldUseRiggedAnimation() {
+function riggedAnimationSource() {
   if (reducedMotionQuery?.matches) {
-    return false;
+    return '';
   }
-  return Date.now() < buzzAnnouncementUntil
+  if (Date.now() < buzzAnnouncementUntil
     || hostVisualState === 'lobby'
     || hostVisualState === 'round-intro'
-    || hostVisualState === 'finished';
+    || hostVisualState === 'finished') {
+    return RIGGED_HOST_ANIMATION;
+  }
+  if (hostVisualState === 'question') {
+    return QUESTION_HOST_ANIMATION;
+  }
+  return '';
 }
 
 function setPresenterImage(pose) {
-  const useRigged = shouldUseRiggedAnimation();
-  const src = useRigged ? RIGGED_HOST_ANIMATION : `assets/host/buzz-${pose}.webp`;
-  presenter.dataset.motion = useRigged ? 'animated' : 'pose';
+  const riggedSource = riggedAnimationSource();
+  const src = riggedSource || `assets/host/buzz-${pose}.webp`;
+  presenter.dataset.motion = riggedSource ? 'animated' : 'pose';
   if (poseImage.getAttribute('src') !== src) {
     poseImage.src = src;
   }
-  poseImage.alt = useRigged
+  poseImage.alt = riggedSource
     ? 'Buzz, the robot quiz host, performing an animated routine'
     : `Buzz, the robot quiz host — ${pose} pose`;
 }
@@ -1856,11 +1929,12 @@ async function initialiseHostFirebase() {
     return Number.isInteger(answer.choice) && answer.choice === question.correctIndex;
   }
 
-  function calculateRevealOutcome() {
+  function analyzeCurrentReveal() {
     const questionIndex = currentRevealQuestionIndex();
     const answers = liveAnswers?.[questionIndex] || {};
     let submitted = 0;
     let correct = 0;
+    const correctUids = [];
 
     Object.entries(answers).forEach(([uid, answer]) => {
       const player = livePlayers?.[uid];
@@ -1874,19 +1948,145 @@ async function initialiseHostFirebase() {
       submitted += 1;
       if (answerIsWinning(uid, player, answer, question, answers, livePlayers, questionIndex)) {
         correct += 1;
+        correctUids.push(uid);
       }
     });
 
-    if (submitted === 0) {
+    const entries = scoreEntries();
+    const margin = entries.length > 1 ? Math.max(0, entries[0].total - entries[1].total) : 0;
+    const totalQuestions = totalQuestionCount();
+    const questionBreakdowns = Object.fromEntries(Object.keys(livePlayers || {}).map((uid) => [
+      uid,
+      liveScores?.[uid]?.breakdown?.questions || {},
+    ]));
+    const streaks = Object.fromEntries(Object.entries(questionBreakdowns).map(([uid, questions]) => {
+      let streak = 0;
+      for (let index = questionIndex; index >= 0; index -= 1) {
+        if ((Number(questions[index]) || 0) <= 0) {
+          break;
+        }
+        streak += 1;
+      }
+      return [uid, streak];
+    }));
+    const maxStreak = Math.max(0, ...Object.values(streaks));
+
+    return {
+      questionIndex,
+      submitted,
+      correct,
+      correctUids,
+      entries,
+      margin,
+      totalQuestions,
+      streaks,
+      maxStreak,
+      lateGame: totalQuestions > 0 && questionIndex >= totalQuestions - 3,
+    };
+  }
+
+  function calculateRevealOutcome() {
+    const analysis = analyzeCurrentReveal();
+    if (analysis.submitted === 0) {
       return 'empty';
     }
-    if (correct === submitted) {
+    if (analysis.correct === analysis.submitted) {
       return 'correct';
     }
-    if (correct > 0) {
+    if (analysis.correct > 0) {
       return 'mixed';
     }
     return 'wrong';
+  }
+
+  function revealCommentaryKey() {
+    const analysis = analyzeCurrentReveal();
+    if (analysis.submitted === 0) {
+      return 'empty';
+    }
+    if (analysis.correct === analysis.submitted) {
+      return 'clean-sweep';
+    }
+    if (analysis.correct === 0) {
+      return 'no-correct';
+    }
+    if (analysis.entries.length > 1 && analysis.margin <= 500 && analysis.lateGame) {
+      return 'close-game';
+    }
+    if (analysis.maxStreak >= 3) {
+      return 'streak';
+    }
+    if (analysis.correct === 1 && analysis.submitted > 1) {
+      return 'single-winner';
+    }
+    if (analysis.entries.length > 1 && analysis.margin >= 1500 && analysis.questionIndex >= 3) {
+      return 'runaway-leader';
+    }
+    return 'mixed';
+  }
+
+  function finishCommentaryKey() {
+    const entries = scoreEntries();
+    if (entries.length === 0) {
+      return '';
+    }
+    const topScore = entries[0].total;
+    const winners = entries.filter((entry) => entry.total === topScore);
+    if (winners.length > 1) {
+      return 'finish-tie';
+    }
+    const margin = entries.length > 1 ? Math.max(0, entries[0].total - entries[1].total) : topScore;
+    if (entries.length > 1 && margin <= 500) {
+      return 'finish-close';
+    }
+    if (margin >= 1500 || (topScore > 0 && margin / topScore >= 0.5)) {
+      return 'finish-decisive';
+    }
+    return 'finish-standard';
+  }
+
+  function commentaryMomentForKey(key) {
+    if (['clean-sweep', 'streak', 'single-winner', 'finish-close', 'finish-decisive', 'finish-standard', 'finish-tie'].includes(key)) {
+      return 'correct';
+    }
+    if (key === 'close-game') {
+      return 'suspense';
+    }
+    if (key === 'empty') {
+      return 'empty';
+    }
+    if (['no-correct', 'runaway-leader'].includes(key)) {
+      return 'wrong';
+    }
+    return 'mixed';
+  }
+
+  function maybeAnnounceContextualCommentary(state) {
+    const key = state === 'reveal'
+      ? revealCommentaryKey()
+      : state === 'finished'
+        ? finishCommentaryKey()
+        : '';
+    if (!key) {
+      return;
+    }
+    const contextIndex = state === 'reveal' ? currentRevealQuestionIndex() : 'final';
+    const signature = `${activeRoomCode}:${state}:${contextIndex}:${key}`;
+    if (signature === contextualCommentarySignature) {
+      return;
+    }
+    const variant = commentaryVariant(key);
+    if (!variant) {
+      return;
+    }
+
+    contextualCommentarySignature = signature;
+    void announceBuzz(variant.text, variant.audio);
+    const moment = commentaryMomentForKey(key);
+    activeMoment = moment;
+    presenter.dataset.pose = moments[moment].pose;
+    setPresenterImage(moments[moment].pose);
+    restartTransition();
   }
 
   function orderedOptionValues(options) {
@@ -2573,6 +2773,14 @@ async function initialiseHostFirebase() {
         hostAudio.play('reveal');
       } else if (state === 'finished') {
         hostAudio.play('finish');
+      }
+      if ((state === 'reveal' || state === 'finished') && contextualCommentaryScheduledFor !== soundSignature) {
+        contextualCommentaryScheduledFor = soundSignature;
+        window.setTimeout(() => {
+          if (hostSoundSignature === soundSignature && contextualCommentaryScheduledFor === soundSignature) {
+            maybeAnnounceContextualCommentary(state);
+          }
+        }, state === 'reveal' ? 300 : 150);
       }
     }
     if (state === 'question') {
@@ -3312,6 +3520,8 @@ async function initialiseHostFirebase() {
     automationActionInFlight = false;
     automationRetryAt = 0;
     automationLastStepKey = '';
+    contextualCommentarySignature = '';
+    contextualCommentaryScheduledFor = '';
     revealOutcomeProvider = calculateRevealOutcome;
     if (previewStatesCard) {
       previewStatesCard.hidden = true;
@@ -3520,6 +3730,8 @@ async function initialiseHostFirebase() {
     automationRetryAt = 0;
     automationLastStepKey = '';
     roundIntroActionInFlight = false;
+    contextualCommentarySignature = '';
+    contextualCommentaryScheduledFor = '';
     revealOutcomeProvider = () => 'suspense';
     if (previewStatesCard) {
       previewStatesCard.hidden = false;
