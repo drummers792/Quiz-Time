@@ -146,50 +146,74 @@ const BUZZ_COMMENTARY = {
   'clean-sweep': [
     ['A clean sweep! Every brain in the room fired at once.', 'assets/audio/buzz-commentary-clean-sweep-1.mp3'],
     ['Full marks across the room! Somebody check whether the questions are too easy.', 'assets/audio/buzz-commentary-clean-sweep-2.mp3'],
+    ['Everyone got it! The room is synchronised and mildly terrifying.', 'assets/audio/buzz-commentary-clean-sweep-3.mp3'],
+    ['A perfect sweep! Even the confident guessers can take a bow.', 'assets/audio/buzz-commentary-clean-sweep-4.mp3'],
   ],
   'no-correct': [
     ['No correct answers. That question has been reported to the quiz police.', 'assets/audio/buzz-commentary-no-correct-1.mp3'],
     ['Nobody cracked it. The question leaves with one point and no friends.', 'assets/audio/buzz-commentary-no-correct-2.mp3'],
+    ['Zero correct answers. That one landed like a lead balloon in a vacuum.', 'assets/audio/buzz-commentary-no-correct-3.mp3'],
+    ['No joy anywhere. The question board is currently winning by knockout.', 'assets/audio/buzz-commentary-no-correct-4.mp3'],
   ],
   'single-winner': [
     ['Only one correct answer! A lone lighthouse in a sea of confident nonsense.', 'assets/audio/buzz-commentary-single-winner-1.mp3'],
     ['One player got it. Everyone else has entered the character-building round.', 'assets/audio/buzz-commentary-single-winner-2.mp3'],
+    ['Just one correct answer. Solitary brilliance surrounded by creative chaos.', 'assets/audio/buzz-commentary-single-winner-3.mp3'],
+    ['One player stands alone with the points. Everyone else may now blame the question.', 'assets/audio/buzz-commentary-single-winner-4.mp3'],
   ],
-  streak: [
+  'streak': [
     ['That is a genuine hot streak. The rest of the room has officially been warned.', 'assets/audio/buzz-commentary-streak-1.mp3'],
     ['The streak continues! Somebody is turning correct answers into a habit.', 'assets/audio/buzz-commentary-streak-2.mp3'],
+    ['That streak is still alive. The chasing pack needs a tactical miracle.', 'assets/audio/buzz-commentary-streak-3.mp3'],
+    ['Another correct answer in the run. This is becoming less luck and more lifestyle.', 'assets/audio/buzz-commentary-streak-4.mp3'],
   ],
   'close-game': [
     ['The top of the leaderboard is extremely tight. One answer could flip everything.', 'assets/audio/buzz-commentary-close-game-1.mp3'],
     ['This is properly close now. Somebody in the room should probably stop breathing.', 'assets/audio/buzz-commentary-close-game-2.mp3'],
+    ['The leaderboard is bunching up. The next answer may cause spontaneous shouting.', 'assets/audio/buzz-commentary-close-game-3.mp3'],
+    ['It is tight at the top. One clever tap could rearrange the entire evening.', 'assets/audio/buzz-commentary-close-game-4.mp3'],
   ],
   'runaway-leader': [
     ['The leader is opening a gap. The chasing pack needs a big answer quickly.', 'assets/audio/buzz-commentary-runaway-leader-1.mp3'],
     ['There is daylight at the top, but quiz fortunes can turn very quickly.', 'assets/audio/buzz-commentary-runaway-leader-2.mp3'],
+    ['The leader is pulling away. Everyone else needs points, quickly and preferably now.', 'assets/audio/buzz-commentary-runaway-leader-3.mp3'],
+    ['That gap is growing. The chase is not over, but the pressure is definitely on.', 'assets/audio/buzz-commentary-runaway-leader-4.mp3'],
   ],
-  mixed: [
+  'mixed': [
     ['A mixed result: brilliance in places, interpretive guessing elsewhere.', 'assets/audio/buzz-commentary-mixed-1.mp3'],
     ['Some of you nailed it. Others provided valuable entertainment.', 'assets/audio/buzz-commentary-mixed-2.mp3'],
+    ['A split decision: some applause, some groans, all very entertaining.', 'assets/audio/buzz-commentary-mixed-3.mp3'],
+    ['Half brilliance, half chaos. Exactly the balance Buzz is programmed to enjoy.', 'assets/audio/buzz-commentary-mixed-4.mp3'],
   ],
-  empty: [
+  'empty': [
     ['Nobody answered. A bold collective experiment in silence.', 'assets/audio/buzz-commentary-empty-1.mp3'],
     ['No answers received. My circuits respect the minimalism.', 'assets/audio/buzz-commentary-empty-2.mp3'],
+    ['The room offered complete silence. Avant-garde, but not worth any points.', 'assets/audio/buzz-commentary-empty-3.mp3'],
+    ['No answers at all. Somewhere, a countdown timer feels deeply unappreciated.', 'assets/audio/buzz-commentary-empty-4.mp3'],
   ],
   'finish-tie': [
     ['A tie at the top! Please applaud the champions, and perhaps commence arguing about a rematch.', 'assets/audio/buzz-commentary-finish-tie-1.mp3'],
     ['Level scores at the finish! Honour is shared, bragging rights are complicated.', 'assets/audio/buzz-commentary-finish-tie-2.mp3'],
+    ['Dead level at the top! The only fair solution is applause, snacks, and a rematch.', 'assets/audio/buzz-commentary-finish-tie-3.mp3'],
+    ['A tie for the title! Two legends, one leaderboard, absolutely no resolution.', 'assets/audio/buzz-commentary-finish-tie-4.mp3'],
   ],
   'finish-close': [
     ['What a finish! Decided by the narrowest of margins.', 'assets/audio/buzz-commentary-finish-close-1.mp3'],
     ['That went right to the wire. The winning margin was tiny, the drama enormous.', 'assets/audio/buzz-commentary-finish-close-2.mp3'],
+    ['So close! One answer made the difference between glory and wounded pride.', 'assets/audio/buzz-commentary-finish-close-3.mp3'],
+    ['That finish was razor thin. Please handle all bragging rights with care.', 'assets/audio/buzz-commentary-finish-close-4.mp3'],
   ],
   'finish-decisive': [
     ['A commanding win! The champion controlled that leaderboard.', 'assets/audio/buzz-commentary-finish-decisive-1.mp3'],
     ['A decisive victory! Brilliant, ruthless, and only mildly smug.', 'assets/audio/buzz-commentary-finish-decisive-2.mp3'],
+    ['That is a dominant victory. The leaderboard was not merely won, it was conquered.', 'assets/audio/buzz-commentary-finish-decisive-3.mp3'],
+    ['A clear champion emerges! The margin was wide enough to park a robot in.', 'assets/audio/buzz-commentary-finish-decisive-4.mp3'],
   ],
   'finish-standard': [
     ['The scores are in, the legends are written, and the biscuits are well deserved.', 'assets/audio/buzz-commentary-finish-standard-1.mp3'],
     ['What a contest. My circuits are emotionally exhausted.', 'assets/audio/buzz-commentary-finish-standard-2.mp3'],
+    ['The final scores are complete. Please direct cheers, groans, and rematch demands this way.', 'assets/audio/buzz-commentary-finish-standard-3.mp3'],
+    ['The quiz has spoken. Some are victorious, others are simply more experienced.', 'assets/audio/buzz-commentary-finish-standard-4.mp3'],
   ],
 };
 
@@ -209,8 +233,16 @@ function commentaryVariant(key) {
   if (variants.length === 0) {
     return null;
   }
-  commentaryPositions[key] = ((commentaryPositions[key] ?? -1) + 1) % variants.length;
-  const [text, audio] = variants[commentaryPositions[key]];
+  const previousIndex = commentaryPositions[key];
+  let nextIndex = Math.floor(Math.random() * variants.length);
+  if (variants.length > 1 && Number.isInteger(previousIndex)) {
+    nextIndex = Math.floor(Math.random() * (variants.length - 1));
+    if (nextIndex >= previousIndex) {
+      nextIndex += 1;
+    }
+  }
+  commentaryPositions[key] = nextIndex;
+  const [text, audio] = variants[nextIndex];
   return { text, audio };
 }
 
