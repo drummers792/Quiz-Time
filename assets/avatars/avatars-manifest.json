@@ -8,12 +8,28 @@
     "src": "assets/avatars/character-robot.webp"
   },
   {
+    "id": "character-witch",
+    "set": "characters",
+    "slug": "witch",
+    "label": "Witch",
+    "color": "#ef2d32",
+    "src": "assets/avatars/character-witch.webp"
+  },
+  {
     "id": "character-alien",
     "set": "characters",
     "slug": "alien",
     "label": "Alien",
     "color": "#f47a20",
     "src": "assets/avatars/character-alien.webp"
+  },
+  {
+    "id": "character-astronaut",
+    "set": "characters",
+    "slug": "astronaut",
+    "label": "Astronaut",
+    "color": "#f47a20",
+    "src": "assets/avatars/character-astronaut.webp"
   },
   {
     "id": "character-vampire",
@@ -24,12 +40,28 @@
     "src": "assets/avatars/character-vampire.webp"
   },
   {
+    "id": "character-pirate",
+    "set": "characters",
+    "slug": "pirate",
+    "label": "Pirate captain",
+    "color": "#f5d342",
+    "src": "assets/avatars/character-pirate.webp"
+  },
+  {
     "id": "character-werewolf",
     "set": "characters",
     "slug": "werewolf",
     "label": "Werewolf",
     "color": "#54c94f",
     "src": "assets/avatars/character-werewolf.webp"
+  },
+  {
+    "id": "character-superhero",
+    "set": "characters",
+    "slug": "superhero",
+    "label": "Superhero",
+    "color": "#54c94f",
+    "src": "assets/avatars/character-superhero.webp"
   },
   {
     "id": "character-detective",
@@ -40,12 +72,28 @@
     "src": "assets/avatars/character-detective.webp"
   },
   {
+    "id": "character-sleuth",
+    "set": "characters",
+    "slug": "sleuth",
+    "label": "Noir detective",
+    "color": "#22c5d6",
+    "src": "assets/avatars/character-sleuth.webp"
+  },
+  {
     "id": "character-cowboy",
     "set": "characters",
     "slug": "cowboy",
     "label": "Cowboy",
     "color": "#2f82e8",
     "src": "assets/avatars/character-cowboy.webp"
+  },
+  {
+    "id": "character-rockstar",
+    "set": "characters",
+    "slug": "rockstar",
+    "label": "Rock star",
+    "color": "#2f82e8",
+    "src": "assets/avatars/character-rockstar.webp"
   },
   {
     "id": "character-skeleton",
@@ -56,12 +104,28 @@
     "src": "assets/avatars/character-skeleton.webp"
   },
   {
+    "id": "character-inventor",
+    "set": "characters",
+    "slug": "inventor",
+    "label": "Inventor",
+    "color": "#8c3ddb",
+    "src": "assets/avatars/character-inventor.webp"
+  },
+  {
     "id": "character-scientist",
     "set": "characters",
     "slug": "scientist",
     "label": "Mad scientist",
     "color": "#ed2f9e",
     "src": "assets/avatars/character-scientist.webp"
+  },
+  {
+    "id": "character-android",
+    "set": "characters",
+    "slug": "android",
+    "label": "Android",
+    "color": "#ed2f9e",
+    "src": "assets/avatars/character-android.webp"
   },
   {
     "id": "symbol-lightning",
