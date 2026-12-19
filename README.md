@@ -12,6 +12,7 @@ The Firebase-backed game is implemented and emulator-tested, including:
 - optional concurrent specialist-subject rounds;
 - configurable rounds with Standard, Lightning, and Double Points types;
 - theatrical round transitions with Buzz, the animated virtual host;
+- context-aware Buzz voice commentary for answer patterns, streaks, close games, and final results;
 - changeable answers, configurable reveal timing, automation, and question timer overrides;
 - fixed or speed-bonus scoring with final round/question breakdowns;
 - randomized selection from large question packs with host-level usage memory;
