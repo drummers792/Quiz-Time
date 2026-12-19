@@ -42,6 +42,12 @@ function normalizeQuestion(question) {
   if ('options' in question) {
     normalized.options = arrayLikeToArray(question.options) ?? question.options;
   }
+  if (question.type === 'true-false') {
+    normalized.options = ['True', 'False'];
+    if (typeof question.correctBoolean === 'boolean') {
+      normalized.correctIndex = question.correctBoolean ? 0 : 1;
+    }
+  }
   return normalized;
 }
 
@@ -75,17 +81,26 @@ export function normalizeQuestionPack(rawPack) {
 }
 
 export function questionType(question) {
-  return question?.type === 'closest-number' ? 'closest-number' : 'multiple-choice';
+  if (question?.type === 'closest-number') {
+    return 'closest-number';
+  }
+  return question?.type === 'true-false' ? 'true-false' : 'multiple-choice';
 }
 
 export function isClosestNumberQuestion(question) {
   return questionType(question) === 'closest-number';
 }
 
+export function isTrueFalseQuestion(question) {
+  return questionType(question) === 'true-false';
+}
+
 function stableQuestionHash(question) {
   const identity = isClosestNumberQuestion(question)
     ? [question?.type, question?.text || '', question?.correctNumber, question?.minValue, question?.maxValue, question?.unit || '']
-    : [question?.text || '', question?.options || []];
+    : isTrueFalseQuestion(question)
+      ? [question?.type, question?.text || '', question?.correctBoolean]
+      : [question?.text || '', question?.options || []];
   const text = JSON.stringify(identity);
   let hash = 0x811c9dc5;
   for (let index = 0; index < text.length; index += 1) {
@@ -168,8 +183,8 @@ function validateQuestion(question, prefix, errors) {
     errors.push(`${prefix}.id must use only letters, numbers, and hyphens.`);
   }
 
-  if (question.type !== undefined && question.type !== 'multiple-choice' && question.type !== 'closest-number') {
-    errors.push(`${prefix}.type must be "multiple-choice" or "closest-number".`);
+  if (question.type !== undefined && !['multiple-choice', 'closest-number', 'true-false'].includes(question.type)) {
+    errors.push(`${prefix}.type must be "multiple-choice", "closest-number", or "true-false".`);
   }
 
   if (isClosestNumberQuestion(question)) {
@@ -202,6 +217,15 @@ function validateQuestion(question, prefix, errors) {
       errors.push(`${prefix}.decimalPlaces must be an integer from 0 to 3.`);
     }
     validateString(question.unit, `${prefix}.unit`, errors, { maxLength: MAX_UNIT_LENGTH, optional: true });
+  } else if (isTrueFalseQuestion(question)) {
+    if (typeof question.correctBoolean !== 'boolean') {
+      errors.push(`${prefix}.correctBoolean must be true or false.`);
+    }
+    ['correctNumber', 'minValue', 'maxValue', 'decimalPlaces', 'unit'].forEach((field) => {
+      if (question[field] !== undefined) {
+        errors.push(`${prefix}.${field} is only valid for closest-number questions.`);
+      }
+    });
   } else {
     if (!Array.isArray(question.options) || question.options.length !== 4) {
       errors.push(`${prefix}.options must contain exactly four answers.`);
@@ -323,6 +347,43 @@ function validateSpecialistRound(pack, errors) {
   });
 }
 
+
+function validateRawTrueFalseQuestionShape(question, prefix, errors) {
+  if (!isPlainObject(question) || question.type !== 'true-false') {
+    return;
+  }
+  const generatedOptions = Array.isArray(arrayLikeToArray(question.options))
+    && arrayLikeToArray(question.options).length === 2
+    && arrayLikeToArray(question.options)[0] === 'True'
+    && arrayLikeToArray(question.options)[1] === 'False';
+  if (question.options !== undefined && !generatedOptions) {
+    errors.push(`${prefix}.options must be omitted for true-false questions.`);
+  }
+  const generatedCorrectIndex = typeof question.correctBoolean === 'boolean'
+    && question.correctIndex === (question.correctBoolean ? 0 : 1);
+  if (question.correctIndex !== undefined && !generatedCorrectIndex) {
+    errors.push(`${prefix}.correctIndex must be omitted for true-false questions.`);
+  }
+}
+
+function validateRawTrueFalseShapes(rawPack, errors) {
+  if (!isPlainObject(rawPack)) {
+    return;
+  }
+  (arrayLikeToArray(rawPack.questions) || []).forEach((question, questionIndex) => {
+    validateRawTrueFalseQuestionShape(question, `questions[${questionIndex}]`, errors);
+  });
+  const subjects = rawPack.specialistRound?.subjects;
+  if (!isPlainObject(subjects)) {
+    return;
+  }
+  Object.entries(subjects).forEach(([subjectId, subject]) => {
+    (arrayLikeToArray(subject?.questions) || []).forEach((question, questionIndex) => {
+      validateRawTrueFalseQuestionShape(question, `specialistRound.subjects.${subjectId}.questions[${questionIndex}]`, errors);
+    });
+  });
+}
+
 export function validateQuestionPack(rawPack) {
   const errors = [];
   const pack = normalizeQuestionPack(rawPack);
@@ -342,6 +403,7 @@ export function validateQuestionPack(rawPack) {
     errors.push('version must be a positive integer when present.');
   }
 
+  validateRawTrueFalseShapes(rawPack, errors);
   validateStandardQuestions(pack, errors);
   validateSpecialistRound(pack, errors);
 

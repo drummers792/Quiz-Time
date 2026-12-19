@@ -1,6 +1,6 @@
 import { arrayLikeToArray } from './question-pack.js';
 
-export const ROUND_TYPE_VALUES = ['standard', 'lightning', 'double-points', 'specialist'];
+export const ROUND_TYPE_VALUES = ['standard', 'lightning', 'double-points', 'specialist', 'true-false'];
 
 export function normalizeRoundType(value) {
   return ROUND_TYPE_VALUES.includes(value) ? value : 'standard';
@@ -8,6 +8,13 @@ export function normalizeRoundType(value) {
 
 export function roundTypesArray(value) {
   return (arrayLikeToArray(value) || []).map(normalizeRoundType);
+}
+
+export function roundConfigsArray(value) {
+  return (arrayLikeToArray(value) || []).map((entry) => ({
+    type: normalizeRoundType(entry?.type),
+    questionCount: Number.isInteger(entry?.questionCount) ? entry.questionCount : 0,
+  }));
 }
 
 function roundLengthsFor(totalQuestions, roundCount) {
@@ -22,10 +29,15 @@ function roundLengthsFor(totalQuestions, roundCount) {
 export function buildRoundTimeline({
   roundCount = 0,
   roundTypes = [],
+  roundConfigs = [],
   standardQuestionCount = 0,
   specialistQuestionCount = 0,
 } = {}) {
-  const types = roundTypesArray(roundTypes);
+  const configuredTypes = roundTypesArray(roundTypes);
+  const configs = roundConfigsArray(roundConfigs);
+  const types = Array.from({ length: Math.max(configuredTypes.length, configs.length) }, (_, index) => (
+    normalizeRoundType(configs[index]?.type || configuredTypes[index])
+  ));
   const effectiveRoundCount = roundCount > 0 ? roundCount : (standardQuestionCount > 0 ? 1 : 0);
   const inlineSpecialist = types.slice(0, effectiveRoundCount).includes('specialist') && specialistQuestionCount > 0;
   const entries = [];
@@ -54,9 +66,12 @@ export function buildRoundTimeline({
     const configuredType = normalizeRoundType(types[round - 1]);
     const isSpecialist = inlineSpecialist && configuredType === 'specialist';
     const type = configuredType === 'specialist' && !isSpecialist ? 'standard' : configuredType;
+    const configuredLength = configs[round - 1]?.questionCount || 0;
     const length = isSpecialist
       ? specialistQuestionCount
-      : standardLengths[standardRoundOrdinal] || 0;
+      : configuredLength > 0
+        ? configuredLength
+        : standardLengths[standardRoundOrdinal] || 0;
     entries.push({
       round,
       type,

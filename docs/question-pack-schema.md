@@ -1,8 +1,8 @@
 # Question-pack schema
 
-A question pack is the host-only source material for a quiz. It is stored in the Realtime Database under `questionPacks/{packId}` and must never be copied wholesale into public session state. Only the current public question text, answer input metadata, index, and time limit are copied into `sessions/{roomCode}/publicQuestion`; `correctIndex`, `correctNumber`, and `explanation` remain host-only until reveal.
+A question pack is the host-only source material for a quiz. It is stored in the Realtime Database under `questionPacks/{packId}` and must never be copied wholesale into public session state. Only the current public question text, answer input metadata, index, and time limit are copied into `sessions/{roomCode}/publicQuestion`; `correctIndex`, `correctBoolean`, `correctNumber`, and `explanation` remain host-only until reveal.
 
-A machine-readable JSON Schema for authoring tools lives at `question-packs/question-pack.schema.json`, with generation notes in `question-packs/README.md`. JSON Schema checks the structure, while the application validator in `js/question-pack.js` remains authoritative for cross-field rules such as unique question IDs, specialist step timing equality, and numeric range consistency.
+A machine-readable JSON Schema for authoring tools lives at `question-packs/question-pack.schema.json`, with generation notes in `question-packs/README.md`. JSON Schema checks the structure, while the application validator in `js/question-pack.js` remains authoritative for cross-field rules such as unique question IDs, specialist stream lengths, and numeric range consistency.
 
 ## Top-level object
 
@@ -10,7 +10,7 @@ A machine-readable JSON Schema for authoring tools lives at `question-packs/ques
 {
   "id": "sample-brain-burst",
   "title": "Sample Brain Burst",
-  "description": "A fifteen-question mixed sample pack for development and emulator testing.",
+  "description": "A twenty-three-question mixed sample pack for development and emulator testing.",
   "version": 1,
   "questions": [],
   "specialistRound": {
@@ -53,14 +53,32 @@ Firebase may represent contiguous numeric arrays as objects internally. The vali
 | Field | Required | Type | Rules |
 | --- | --- | --- | --- |
 | `id` | recommended | string | unique within the pack; letters, numbers, and hyphens; maximum 64 characters |
-| `type` | no | string | `multiple-choice` by default, or `closest-number` |
+| `type` | no | string | `multiple-choice` by default, `true-false`, or `closest-number` |
 | `text` | yes | non-empty string | maximum 500 characters |
 | `image` | no | object | optional picture clue; see image object rules below |
 | `options` | multiple-choice only | array | exactly four options; each is either a non-empty string maximum 160 characters or an object containing `text`, `image`, or both |
 | `correctIndex` | multiple-choice only | integer | `0`–`3`; host-only until reveal |
+| `correctBoolean` | true/false only | boolean | host-only until reveal |
 | `timeLimitSeconds` | yes | integer | `5`–`120` |
 | `explanation` | no | string | maximum 500 characters; host-only until reveal |
 | `round` | no | integer | legacy fallback only; ignored when a room selects randomized questions |
+
+
+### True/false question object
+
+A true/false question gives players two large binary choices. Authors supply only the hidden Boolean answer; the app creates public `True`/`False` options and derives a zero-based `correctIndex` internally at reveal/scoring time.
+
+```json
+{
+  "type": "true-false",
+  "text": "The Great Wall of China is visible from the Moon with the naked eye.",
+  "correctBoolean": false,
+  "timeLimitSeconds": 15,
+  "explanation": "This is a persistent myth; the wall is not visible from the Moon unaided."
+}
+```
+
+True/false questions must not include author-supplied `options` or `correctIndex`. They can appear in normal mixed standard rounds and in specialist subject streams. Selecting the dedicated **True/False** round type guarantees that round uses only unused true/false questions.
 
 ### Closest-number question object
 
@@ -88,7 +106,7 @@ A closest-number question asks every player for a numeric guess. The nearest fin
 | `decimalPlaces` | no | integer | `0`–`3`; controls phone input stepping/display precision |
 | `unit` | no | string | maximum 40 characters; public display unit |
 
-Closest-number questions must not include `options` or `correctIndex`. They are currently supported for standard randomized questions only; specialist subject questions must remain multiple-choice in this version.
+Closest-number questions must not include `options` or `correctIndex`. They are currently supported for standard randomized questions only and remain unsupported in specialist subject rounds; specialist questions may be multiple-choice or true/false.
 
 Stable question IDs support host-level usage memory. New packs should define them explicitly. Packs without IDs remain usable: the app derives deterministic IDs from question text and options, but editing a legacy question effectively creates a new usage-history identity.
 
@@ -119,11 +137,11 @@ Images are public once the question is shown. Do not place secret answer-reveali
 
 When creating a room, the host chooses:
 
-- how many standard questions each round should use;
+- how many standard questions each individual round should use;
 - how many rounds the game should have and what type each round uses;
 - whether to reset usage history for the selected pack.
 
-The total standard-question count is questions-per-round multiplied by round count. The app shuffles all currently unused standard questions without replacement and stores the selected question IDs in `sessions/{roomCode}/meta.questionOrder`. The room then uses that order instead of the pack's original ordering. Dynamic rounds are calculated from the configured round count, so per-round reveal still has meaningful boundaries. Each round can be Standard, Lightning, or Double Points.
+The total standard-question count is the sum of the per-round counts for non-specialist rounds. The app shuffles all currently unused standard questions without replacement and stores the selected question IDs in `sessions/{roomCode}/meta.questionOrder`. The room then uses that order instead of the pack's original ordering. Dynamic rounds are calculated from the configured round count, so per-round reveal still has meaningful boundaries. Each round can be Standard, Lightning, Double Points, True/False, or one permitted Specialist round.
 
 Usage memory is host-level and stored under `hostPackUsage/{hostUid}/{packId}/{questionId}`. A question is written there only after it is publicly shown in a room. Abandoned lobbies therefore do not consume questions. The host can delete the standard pack's usage node through the standard reset control, or the selected specialist sources' usage nodes through the specialist reset control, when they want the full pack available again.
 
@@ -158,7 +176,7 @@ A pack may include one optional specialist round. It is additional host-only sou
 | subject `title` | yes | non-empty string | maximum 80 characters |
 | subject `questions` | yes | array | 1–50 question objects using the normal question schema |
 
-Every subject must contain the same number of questions. `timeLimitSeconds` may differ across subjects; for each synchronized step the host uses the longest value so all players share one fair countdown. Correct answers and explanations remain host-only and use the same reveal rules as standard questions. Closest-number questions are rejected inside specialist subjects in this version.
+Every subject must contain the same number of questions. `timeLimitSeconds` may differ across subjects; for each synchronized step the host uses the longest value so all players share one fair countdown. Correct answers and explanations remain host-only and use the same reveal rules as standard questions. Closest-number questions are rejected inside specialist subjects in this version; multiple-choice and true/false questions are supported.
 
 Players may choose duplicate subjects. A subject is therefore a question stream, not a one-player-only resource.
 
@@ -166,7 +184,7 @@ Players may choose duplicate subjects. A subject is therefore a question stream,
 
 A simpler authoring form is one pack per specialist topic. Give the pack an `id` or `title` beginning `Specialist` (for example `specialist-films` or `Specialist: Films`) and put the topic questions in the normal top-level `questions` array. Quiz-Time treats those standard multiple-choice questions as one specialist subject stream and can merge multiple such packs at room creation. Players then choose the topic they want; the host does not need to merge the files manually.
 
-All specialist subject streams offered together must still have the same number of questions and use multiple-choice-only questions. At room creation each subject independently randomizes and samples the configured questions-per-round count from its unused questions, so packs may be larger than the round and repeated games avoid previously shown specialist questions until usage is reset. Timers may differ; each synchronized step uses the longest timer. Closest-number questions remain unsupported in specialist rounds. A room can offer up to 20 combined subjects.
+All specialist subject streams offered together must still have the same number of questions and use multiple-choice or true/false questions. At room creation each subject independently randomizes and samples the configured questions-per-round count from its unused questions, so packs may be larger than the round and repeated games avoid previously shown specialist questions until usage is reset. Timers may differ; each synchronized step uses the longest timer. Closest-number questions remain unsupported in specialist rounds. A room can offer up to 20 combined subjects.
 
 ## Public/private split
 
@@ -187,4 +205,4 @@ Reveal state may add `correctIndex` or `correctNumber`, `explanation`, the quest
 
 ## Development sample
 
-`question-packs/sample-brain-burst.json` is deliberately public because it is only development sample content. It contains fifteen explicitly IDed standard questions, including one picture-clue question, one picture-option question using Quiz-Time's generated Buzz art, and one closest-number question, plus a two-step, three-subject specialist round so randomized selection, usage memory, picture rendering, numeric answering, concurrent specialist play, and host reveal-timing modes can be tested. Real quiz packs should be added directly to the host-only `questionPacks` database location and should not be committed as public static files.
+`question-packs/sample-brain-burst.json` is deliberately public because it is only development sample content. It contains twenty-three explicitly IDed standard questions, including one picture-clue question, one picture-option question using Quiz-Time's generated Buzz art, eight true/false questions, and one closest-number question, plus a two-step, three-subject specialist round so randomized selection, usage memory, picture rendering, numeric answering, concurrent specialist play, and host reveal-timing modes can be tested. Real quiz packs should be added directly to the host-only `questionPacks` database location and should not be committed as public static files.

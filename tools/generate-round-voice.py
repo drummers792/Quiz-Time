@@ -16,6 +16,8 @@ CONCURRENCY = 4
 
 
 def round_intro_quip(round_number, round_type):
+    if round_type == 'true-false':
+        return f'Round {round_number}: True or False! Fifty-fifty never felt this dangerous!'
     if round_type == 'lightning':
         return f'Round {round_number}: Lightning! Trust your first instinct!'
     if round_type == 'double-points':
@@ -52,7 +54,7 @@ async def main():
     jobs = [
         generate_clip(round_number, round_type, semaphore)
         for round_number in range(1, MAX_ROUND_COUNT + 1)
-        for round_type in ('standard', 'lightning', 'double-points')
+        for round_type in ('standard', 'lightning', 'double-points', 'true-false')
     ]
     await asyncio.gather(*jobs)
 

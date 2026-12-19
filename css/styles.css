@@ -478,6 +478,14 @@ input[aria-invalid="true"] {
   animation: roundIntroPanelIn 620ms cubic-bezier(0.16, 1.35, 0.35, 1);
 }
 
+.round-intro-panel[data-round-type="true-false"] {
+  border-color: rgba(88, 227, 154, 0.78);
+  background:
+    radial-gradient(circle at 50% 30%, rgba(88, 227, 154, 0.32), transparent 34%),
+    repeating-linear-gradient(115deg, rgba(255, 79, 106, 0.2) 0 0.75rem, transparent 0.75rem 2rem),
+    linear-gradient(135deg, rgba(28, 160, 112, 0.34), rgba(7, 16, 31, 0.16));
+}
+
 .round-intro-panel[data-round-type="lightning"] {
   border-color: rgba(53, 214, 255, 0.76);
   background:
@@ -568,6 +576,10 @@ input[aria-invalid="true"] {
     rgba(255, 255, 255, 0.06);
   text-align: center;
   animation: roundIntroPanelIn 520ms cubic-bezier(0.16, 1.35, 0.35, 1);
+}
+
+.round-intro-phone[data-round-type="true-false"] {
+  border-color: rgba(88, 227, 154, 0.78);
 }
 
 .round-intro-phone[data-round-type="lightning"] {
@@ -826,6 +838,14 @@ input[aria-invalid="true"] {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1rem;
   margin-top: 1.5rem;
+}
+
+
+.answer-grid--binary .answer-tile {
+  min-height: clamp(7.5rem, 17vh, 12rem);
+  justify-content: center;
+  font-size: clamp(2rem, 4vw, 3.4rem);
+  text-align: center;
 }
 
 .answer-tile {
@@ -1432,6 +1452,18 @@ input[aria-invalid="true"] {
   background: var(--yellow);
 }
 
+
+.phone-answers--binary {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.phone-answers--binary .phone-answer {
+  justify-content: center;
+  min-height: 6rem;
+  font-size: 1.55rem;
+  text-align: center;
+}
+
 .phone-answers {
   display: grid;
   gap: 0.75rem;
@@ -1733,7 +1765,7 @@ input[aria-invalid="true"] {
 
 .round-type-row {
   display: grid;
-  grid-template-columns: minmax(5rem, auto) 1fr;
+  grid-template-columns: minmax(4.5rem, auto) minmax(0, 1fr) 4.5rem;
   align-items: center;
   gap: 0.65rem;
   color: var(--ink);
@@ -1741,8 +1773,14 @@ input[aria-invalid="true"] {
   font-weight: 900;
 }
 
-.round-type-row select {
+.round-type-row select,
+.round-type-row input {
   margin-top: 0;
+}
+
+.round-question-count-input {
+  min-width: 0;
+  text-align: center;
 }
 
 .round-type-note {
