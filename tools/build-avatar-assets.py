@@ -15,32 +15,76 @@ CROP_RADIUS = 126
 OUTPUT_SIZE = 256
 
 SETS = {
-    'characters': [
-        ('robot', 'Robot', '#ef2d32'),
-        ('alien', 'Alien', '#f47a20'),
-        ('vampire', 'Vampire', '#f5d342'),
-        ('werewolf', 'Werewolf', '#54c94f'),
-        ('detective', 'Detective', '#22c5d6'),
-        ('cowboy', 'Cowboy', '#2f82e8'),
-        ('skeleton', 'Disco skeleton', '#8c3ddb'),
-        ('scientist', 'Mad scientist', '#ed2f9e'),
-    ],
-    'symbols': [
-        ('lightning', 'Lightning bolt', '#ef2d32'),
-        ('skull', 'Skull', '#f47a20'),
-        ('rocket', 'Rocket', '#f5d342'),
-        ('crown', 'Crown', '#54c94f'),
-        ('dice', 'Dice', '#22c5d6'),
-        ('vinyl', 'Vinyl record', '#2f82e8'),
-        ('starburst', 'Exploding star', '#8c3ddb'),
-        ('joystick', 'Arcade joystick', '#ed2f9e'),
-    ],
+    'characters': {
+        'set': 'characters',
+        'prefix': 'character',
+        'entries': [
+            ('robot', 'Robot', '#ef2d32'),
+            ('alien', 'Alien', '#f47a20'),
+            ('vampire', 'Vampire', '#f5d342'),
+            ('werewolf', 'Werewolf', '#54c94f'),
+            ('detective', 'Detective', '#22c5d6'),
+            ('cowboy', 'Cowboy', '#2f82e8'),
+            ('skeleton', 'Disco skeleton', '#8c3ddb'),
+            ('scientist', 'Mad scientist', '#ed2f9e'),
+        ],
+    },
+    'characters-more': {
+        'set': 'characters',
+        'prefix': 'character',
+        'entries': [
+            ('witch', 'Witch', '#ef2d32'),
+            ('astronaut', 'Astronaut', '#f47a20'),
+            ('pirate', 'Pirate captain', '#f5d342'),
+            ('superhero', 'Superhero', '#54c94f'),
+            ('sleuth', 'Noir detective', '#22c5d6'),
+            ('rockstar', 'Rock star', '#2f82e8'),
+            ('inventor', 'Inventor', '#8c3ddb'),
+            ('android', 'Android', '#ed2f9e'),
+        ],
+    },
+    'symbols': {
+        'set': 'symbols',
+        'prefix': 'symbol',
+        'entries': [
+            ('lightning', 'Lightning bolt', '#ef2d32'),
+            ('skull', 'Skull', '#f47a20'),
+            ('rocket', 'Rocket', '#f5d342'),
+            ('crown', 'Crown', '#54c94f'),
+            ('dice', 'Dice', '#22c5d6'),
+            ('vinyl', 'Vinyl record', '#2f82e8'),
+            ('starburst', 'Exploding star', '#8c3ddb'),
+            ('joystick', 'Arcade joystick', '#ed2f9e'),
+        ],
+    },
 }
 
+CHARACTER_DISPLAY_ORDER = [
+    'character-robot',
+    'character-witch',
+    'character-alien',
+    'character-astronaut',
+    'character-vampire',
+    'character-pirate',
+    'character-werewolf',
+    'character-superhero',
+    'character-detective',
+    'character-sleuth',
+    'character-cowboy',
+    'character-rockstar',
+    'character-skeleton',
+    'character-inventor',
+    'character-scientist',
+    'character-android',
+]
 
-def crop_avatars(sheet_name, entries):
+
+def crop_avatars(sheet_name, config):
     sheet = Image.open(SOURCE_DIR / f'avatar-roll-{sheet_name}.png').convert('RGB')
     outputs = []
+    entries = config['entries']
+    prefix = config['prefix']
+    set_name = config.get('set', sheet_name)
     for row_index, row_center_y in enumerate(CENTERS_Y):
         for column_index, center_x in enumerate(CENTERS_X):
             avatar_index = row_index * len(CENTERS_X) + column_index
@@ -51,11 +95,11 @@ def crop_avatars(sheet_name, entries):
                 center_x + CROP_RADIUS,
                 row_center_y + CROP_RADIUS,
             )).resize((OUTPUT_SIZE, OUTPUT_SIZE), Image.Resampling.LANCZOS)
-            filename = f'{sheet_name[:-1]}-{slug}.webp'
+            filename = f'{prefix}-{slug}.webp'
             crop.save(OUT_DIR / filename, quality=88, method=6)
             outputs.append({
-                'id': f'{sheet_name[:-1]}-{slug}',
-                'set': sheet_name,
+                'id': f'{prefix}-{slug}',
+                'set': set_name,
                 'slug': slug,
                 'label': label,
                 'color': color,
@@ -126,8 +170,11 @@ def write_avatar_module(avatars):
 def main():
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     avatars = []
-    for sheet_name, entries in SETS.items():
-        avatars.extend(crop_avatars(sheet_name, entries))
+    for sheet_name, config in SETS.items():
+        avatars.extend(crop_avatars(sheet_name, config))
+    avatars_by_id = {avatar['id']: avatar for avatar in avatars}
+    avatars = [avatars_by_id.pop(avatar_id) for avatar_id in CHARACTER_DISPLAY_ORDER]
+    avatars.extend(avatars_by_id.values())
     manifest = OUT_DIR / 'avatars-manifest.json'
     manifest.write_text(json.dumps(avatars, indent=2) + '\n')
     write_avatar_module(avatars)
