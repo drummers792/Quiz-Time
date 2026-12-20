@@ -16,6 +16,30 @@
         ".write": "auth != null && auth.uid === $hostUid && root.child('config').child('hostUids').child(auth.uid).exists()"
       }
     },
+    "hostSessions": {
+      "$hostUid": {
+        ".read": "auth != null && auth.uid === $hostUid && root.child('config').child('hostUids').child(auth.uid).exists()",
+        "$roomCode": {
+          ".write": "auth != null && auth.uid === $hostUid && root.child('config').child('hostUids').child(auth.uid).exists()",
+          ".validate": "newData.hasChildren(['createdAt', 'updatedAt', 'cleanupAfter'])",
+          "createdAt": {
+            ".validate": "newData.isNumber() && newData.val() >= 0"
+          },
+          "updatedAt": {
+            ".validate": "newData.isNumber() && newData.val() >= 0"
+          },
+          "cleanupAfter": {
+            ".validate": "newData.isNumber() && newData.val() >= 0"
+          },
+          "finishedAt": {
+            ".validate": "newData.isNumber() && newData.val() >= 0"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    },
     "sessions": {
       "$sessionId": {
         ".write": "auth != null && root.child('config').child('hostUids').child(auth.uid).exists() && ((!data.exists() && newData.child('meta').child('hostUid').val() === auth.uid) || (!newData.exists() && data.child('meta').child('hostUid').val() === auth.uid))",

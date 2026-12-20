@@ -95,7 +95,24 @@ The signed-in pack manager at `packs.html` can validate, author, import, replace
 
 The sample pack is public development data. Real question packs should be kept out of the static public site and stored only in the host-only database location.
 
-## 8. Frontend integration
+## 8. Optional App Check activation
+
+The frontend includes optional App Check initialization in `js/firebase-client.js`. It remains inert until `appCheckConfig.siteKey` in `js/firebase-config.js` is populated. Use reCAPTCHA Enterprise for a new integration.
+
+1. In the Google Cloud console, open the Fraud Defense/reCAPTCHA Enterprise page for the same project and enable the API if prompted.
+2. Create a Web-type score-based key. Add `drummers792.github.io` and any custom hostname actually used by the game. Do not add `localhost` to a production key, and leave the checkbox-challenge option unselected.
+3. In the Firebase console, open **Security → App Check → Apps** and register the web app with the reCAPTCHA Enterprise provider using the same key. The default one-hour token TTL and default risk threshold are reasonable starting points.
+4. Copy the public site key into `appCheckConfig.siteKey`. This key is public by design, like the Firebase web configuration; it is not a master credential.
+5. Deploy the updated static site and smoke-test the host, phone remote, pack manager, and player flows from the public HTTPS URL.
+6. Review App Check request metrics for Realtime Database. Only after legitimate traffic is verified, enable App Check enforcement for Realtime Database in the Firebase console. If an older or missed client is locked out, disabling enforcement is the immediate rollback step.
+
+`localhost` does not qualify as a valid production device. For local enforcement testing, use a debug token instead of adding `localhost` to the reCAPTCHA key:
+
+1. Open the local site in a browser console and run `localStorage.setItem('quiz-time-app-check-debug-token', 'true')`, then reload.
+2. Copy the debug token printed by the Firebase SDK and register it under **Security → App Check → Apps → Manage debug tokens**.
+3. Keep the debug token private, never commit it, and remove the local-storage entry after testing. A registered exact token can also be stored in the same local-storage key temporarily for localhost testing.
+
+## 9. Frontend integration
 
 The static frontend will use the Firebase modular JavaScript SDK. Because GitHub Pages is static-only, there are two practical integration choices:
 
@@ -106,7 +123,7 @@ For the MVP, direct ES-module imports avoid a build step.
 
 Never use the Firebase Admin SDK in the frontend. Admin credentials bypass security rules and must never be committed or deployed to GitHub Pages.
 
-## 9. Expected free-tier fit
+## 10. Expected free-tier fit
 
 At the time this plan was written, Firebase Spark-plan Realtime Database allowances include approximately:
 
@@ -118,13 +135,11 @@ One TV plus seven players should normally use only eight simultaneous connection
 
 On the Spark plan, exceeding a free quota should not silently create a bill because no billing account is attached. Service may instead be limited or interrupted.
 
-## 10. Optional hardening
+## 11. Optional hardening
 
 After the MVP works:
 
-- enable Firebase App Check;
 - set up usage monitoring and alerts;
-- implement cleanup of finished sessions;
 - consider server-authoritative scoring through Cloud Functions;
 - use the Firebase emulator in automated tests.
 

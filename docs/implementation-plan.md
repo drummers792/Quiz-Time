@@ -16,11 +16,13 @@ The original MVP milestones have been completed, along with these later presenta
 - presentation-mode host controls for question flow, automation, and session ending;
 - wager rounds with secret staking, score-dependent caps, exact signed scoring, and public wager-result presentation;
 - phone-based host remote control, with the TV browser remaining authoritative for timing, scoring, reveal execution, and automation;
-- question-pack authoring and management, including structured standard-question editing, pack-level numbered question-ID allocation, per-file import validation, duplicate detection, JSON export, duplication, and safeguarded replacement/deletion.
+- question-pack authoring and management, including structured standard-question editing, pack-level numbered question-ID allocation, per-file import validation, duplicate detection, JSON export, duplication, and safeguarded replacement/deletion;
+- automatic host-operated cleanup of inactive indexed sessions, plus optional Firebase App Check client initialization for a staged reCAPTCHA Enterprise rollout.
 
 ### Immediate operational follow-ups
 
-- Publish the current production Firebase Realtime Database rules after each rules-affecting merge; this is required before live wager rounds because staking writes use new answer fields, and before phone remote control because it uses new `hostCommands`/`hostPresence` nodes.
+- Publish the current production Firebase Realtime Database rules after each rules-affecting merge; the latest rules add the host-private `hostSessions` cleanup index in addition to the earlier wager and phone-remote-control nodes.
+- To activate App Check, create and register a score-based reCAPTCHA Enterprise key, copy the public site key into `js/firebase-config.js`, deploy the site, monitor App Check metrics, and only then enforce Realtime Database access in the Firebase console.
 - Hard-refresh the deployed host/player pages and run one live smoke game after rules publication.
 - Import and validate the real standard and specialist question packs in the pack manager when their generation work is ready.
 
@@ -28,15 +30,13 @@ The original MVP milestones have been completed, along with these later presenta
 
 Recommended priority order:
 
-1. **Music replacement** — properly licensed or generated music that fits the game show presentation without third-party licensing risk.
+1. **Music replacement (currently paused)** — properly licensed or generated music that fits the game show presentation without third-party licensing risk.
 
 ### Larger optional platform work
 
 These are valuable but are not required for the current party-game experience:
 
-- Firebase App Check enforcement;
 - server-authoritative scoring with Cloud Functions;
-- automatic session cleanup/expiration;
 - multiple simultaneous rooms;
 - team play;
 - player accounts and persistent statistics.

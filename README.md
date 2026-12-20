@@ -7,7 +7,7 @@ Quiz-Time is a live browser-based multiplayer party quiz. A quizmaster displays 
 The Firebase-backed game is implemented and emulator-tested, including:
 
 - secure host sign-in and anonymous player sign-in;
-- room codes, QR joining, live lobbies, rejoining, and room cleanup;
+- room codes, QR joining, live lobbies, rejoining, and automatic cleanup of inactive rooms;
 - player-selectable comic avatar medallions and colour identities;
 - multiple-choice, picture, true/false, and closest-number questions;
 - optional concurrent specialist-subject rounds;
@@ -29,6 +29,7 @@ The Firebase-backed game is implemented and emulator-tested, including:
 - **Firebase Anonymous Authentication** identifies contestants without requiring player accounts.
 - **Firebase Email/Password sign-in** identifies the quiz host, with Google sign-in available as a secondary option.
 - **Firebase Security Rules** ensure that only approved host users can control games and that players cannot alter scores or read hidden answers.
+- **Optional Firebase App Check support** can be activated with reCAPTCHA Enterprise after Firebase console registration; enforcement remains a staged console-controlled rollout step.
 
 The initial target is one host display plus up to seven simultaneous players, comfortably within normal small-party usage.
 
