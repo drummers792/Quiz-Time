@@ -456,4 +456,4 @@ Use browser developer tools only for defensive verification:
 
 ## Post-MVP enhancements
 
-The active enhancement roadmap is maintained in **Current delivery status and remaining roadmap** above. The immediate feature priority is properly licensed or generated replacement music. Larger optional platform work remains App Check, server-authoritative scoring, session cleanup, simultaneous rooms, teams, and persistent player accounts/statistics.
+The active enhancement roadmap is maintained in **Current delivery status and remaining roadmap** above. Music replacement is currently paused; when resumed it remains the next feature priority. Larger optional platform work remains server-authoritative scoring, simultaneous rooms, teams, and persistent player accounts/statistics.

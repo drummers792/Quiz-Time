@@ -3775,9 +3775,11 @@ async function initialiseHostFirebase() {
     }
 
     const deletingRoomCode = activeRoomCode;
+    const presenceRef = ref(firebaseDatabase, `sessions/${deletingRoomCode}/hostPresence`);
+    await onDisconnect(presenceRef).cancel().catch(() => {});
     await set(ref(firebaseDatabase, `sessions/${deletingRoomCode}`), null);
     await removeSessionIndex(deletingRoomCode);
-    resetRoomUi();
+    resetRoomUi({ writeHostPresence: false });
     roomStatus.textContent = `Room ${deletingRoomCode} data was deleted. Create a new room when ready.`;
   }
 
@@ -4369,10 +4371,10 @@ async function initialiseHostFirebase() {
     updateCreateRoomButton();
   }
 
-  function resetRoomUi() {
+  function resetRoomUi({ writeHostPresence = true } = {}) {
     roomRestoreToken += 1;
     const previousRoomCode = activeRoomCode;
-    if (previousRoomCode) {
+    if (previousRoomCode && writeHostPresence) {
       const presenceRef = ref(firebaseDatabase, `sessions/${previousRoomCode}/hostPresence`);
       void onDisconnect(presenceRef).cancel().catch(() => {});
       markHostPresence(previousRoomCode, false);
