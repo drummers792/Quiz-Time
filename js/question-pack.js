@@ -445,6 +445,11 @@ export function validateQuestionPack(rawPack) {
 
   validateString(pack.title, 'title', errors, { maxLength: 120 });
   validateString(pack.description, 'description', errors, { maxLength: 240, optional: true });
+  validateString(pack.questionIdPrefix, 'questionIdPrefix', errors, { maxLength: 48, optional: true });
+
+  if (typeof pack.questionIdPrefix === 'string' && !/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,46}[A-Za-z0-9])?$/.test(pack.questionIdPrefix)) {
+    errors.push('questionIdPrefix must use only letters, numbers, and hyphens, and must not end with a hyphen.');
+  }
 
   if (pack.id !== undefined && (typeof pack.id !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9-]{0,63}$/.test(pack.id))) {
     errors.push('id must use only letters, numbers, and hyphens.');
@@ -452,6 +457,10 @@ export function validateQuestionPack(rawPack) {
 
   if (pack.version !== undefined && (!Number.isInteger(pack.version) || pack.version < 1)) {
     errors.push('version must be a positive integer when present.');
+  }
+
+  if (pack.questionIdNextNumber !== undefined && (!Number.isInteger(pack.questionIdNextNumber) || pack.questionIdNextNumber < 1 || pack.questionIdNextNumber > 999999)) {
+    errors.push('questionIdNextNumber must be an integer from 1 to 999999 when present.');
   }
 
   validateRawTrueFalseShapes(rawPack, errors);

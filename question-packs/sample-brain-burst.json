@@ -3,6 +3,7 @@
   "title": "Sample Brain Burst",
   "description": "A twenty-three-question mixed sample pack plus specialist subjects for development and emulator testing.",
   "version": 2,
+  "questionIdPrefix": "sample",
   "questions": [
     {
       "text": "Which planet is known as the Red Planet?",

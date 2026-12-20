@@ -2,7 +2,7 @@
 
 A question pack is the host-only source material for a quiz. It is stored in the Realtime Database under `questionPacks/{packId}` and must never be copied wholesale into public session state. Only the current public question text, answer input metadata, index, and time limit are copied into `sessions/{roomCode}/publicQuestion`; `correctIndex`, `correctBoolean`, `correctNumber`, and `explanation` remain host-only until reveal.
 
-A machine-readable JSON Schema for authoring tools lives at `question-packs/question-pack.schema.json`, with generation notes in `question-packs/README.md`. JSON Schema checks the structure, while the application validator in `js/question-pack.js` remains authoritative for cross-field rules such as unique question IDs, specialist stream lengths, and numeric range consistency.
+A machine-readable JSON Schema for authoring tools lives at `question-packs/question-pack.schema.json`, with generation notes and a step-by-step authoring checklist in `question-packs/README.md`. JSON Schema checks the structure, while the application validator in `js/question-pack.js` remains authoritative for cross-field rules such as unique question IDs, specialist stream lengths, and numeric range consistency.
 
 ## Top-level object
 
@@ -12,6 +12,7 @@ A machine-readable JSON Schema for authoring tools lives at `question-packs/ques
   "title": "Sample Brain Burst",
   "description": "A twenty-three-question mixed sample pack for development and emulator testing.",
   "version": 1,
+  "questionIdPrefix": "sample",
   "questions": [],
   "specialistRound": {
     "title": "Specialist subjects",
@@ -26,6 +27,8 @@ A machine-readable JSON Schema for authoring tools lives at `question-packs/ques
 | `title` | yes | non-empty string | maximum 120 characters |
 | `description` | no | string | maximum 240 characters |
 | `version` | no | integer | positive integer |
+| `questionIdPrefix` | no | string | letters, numbers, and interior hyphens; maximum 48 characters; must end in a letter or number; used by the pack manager for numbered question IDs |
+| `questionIdNextNumber` | no | integer | `1`–`999999`; pack-manager allocation counter so deleted question numbers are not reused; generators may omit it for a new pack |
 | `questions` | standard packs | array | 1–200 question objects; omit or empty only for a specialist-only pack |
 | `specialistRound` | no | object | optional specialist-subject round, described below |
 
@@ -108,7 +111,7 @@ A closest-number question asks every player for a numeric guess. The nearest fin
 
 Closest-number questions must not include `options` or `correctIndex`. They are currently supported for standard randomized questions only and remain unsupported in specialist subject rounds; specialist questions may be multiple-choice or true/false.
 
-Stable question IDs support host-level usage memory. New packs should define them explicitly. Packs without IDs remain usable: the app derives deterministic IDs from question text and options, but editing a legacy question effectively creates a new usage-history identity.
+Stable question IDs support host-level usage memory. New packs should define them explicitly. When `questionIdPrefix` is present, the pack manager allocates new and duplicated standard questions as `<prefix>-q001`, `<prefix>-q002`, and so on. It uses `questionIdNextNumber` when present, otherwise derives the next number after the highest existing numbered ID, and then advances the stored counter. Existing IDs are never renumbered, and allocated sequence numbers are not reused after deletion because usage memory may still reference them. When the prefix is omitted, the pack manager derives it from the pack ID. Packs without question IDs remain usable: the app derives deterministic IDs from question text and options, but editing a legacy question effectively creates a new usage-history identity.
 
 ## Images
 
