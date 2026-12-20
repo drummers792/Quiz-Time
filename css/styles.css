@@ -3002,7 +3002,10 @@ input[aria-invalid="true"] {
   gap: 0.7rem;
 }
 
-.pack-description-label,
+.pack-description-label {
+  grid-column: span 2;
+}
+
 .question-wide-field {
   grid-column: 1 / -1;
 }
@@ -3015,6 +3018,14 @@ input[aria-invalid="true"] {
   font-size: 0.8rem;
   font-weight: 900;
   letter-spacing: 0.04em;
+}
+
+.pack-field-help {
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: normal;
+  line-height: 1.35;
 }
 
 .pack-editor-panel input,
@@ -3253,5 +3264,9 @@ input[aria-invalid="true"] {
   .question-number-grid,
   .option-grid {
     grid-template-columns: 1fr;
+  }
+
+  .pack-description-label {
+    grid-column: 1 / -1;
   }
 }

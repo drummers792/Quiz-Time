@@ -42,6 +42,7 @@ const deletePackButton = document.querySelector('#delete-pack-button');
 const packIdInput = document.querySelector('#pack-id-input');
 const packTitleInput = document.querySelector('#pack-title-input');
 const packVersionInput = document.querySelector('#pack-version-input');
+const packQuestionIdPrefixInput = document.querySelector('#pack-question-id-prefix-input');
 const packDescriptionInput = document.querySelector('#pack-description-input');
 const validationPanel = document.querySelector('#pack-validation-panel');
 const editorError = document.querySelector('#packs-editor-error');
@@ -366,6 +367,7 @@ function renderMetadata() {
   packIdInput.readOnly = Boolean(selectedPackId);
   packTitleInput.value = draftPack?.title || '';
   packVersionInput.value = Number.isInteger(draftPack?.version) ? draftPack.version : '';
+  packQuestionIdPrefixInput.value = draftPack?.questionIdPrefix || defaultQuestionIdPrefix(draftPack?.id);
   packDescriptionInput.value = draftPack?.description || '';
   editorModeLabel.textContent = selectedPackId ? `Editing ${selectedPackId}` : 'Creating a new pack';
 }
@@ -494,6 +496,7 @@ function selectPack(key, { force = false } = {}) {
   }
   selectedPackId = key;
   draftPack = clone(entry.pack);
+  ensureQuestionIdCounter(draftPack);
   selectedQuestionIndex = 0;
   draftDirty = false;
   renderPackList();
@@ -554,35 +557,81 @@ function convertQuestionType(type) {
   renderQuestionEditor();
 }
 
-function slugifyQuestionId(text) {
-  return String(text || '')
+function sanitizeQuestionIdPrefix(value) {
+  return String(value || '')
     .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/[^A-Za-z0-9-]+/g, '-')
     .replace(/-+/g, '-')
-    .replace(/^[^a-z0-9]+/, '')
+    .replace(/^[^A-Za-z0-9]+/, '')
     .replace(/-+$/, '')
-    .slice(0, 48) || 'question';
+    .slice(0, 48)
+    .replace(/-+$/, '');
 }
 
-function uniqueQuestionId(text) {
-  const used = new Set(questionEntries(draftPack).map(({ id }) => id));
-  const base = slugifyQuestionId(text);
-  if (!used.has(base)) {
-    return base;
-  }
-  for (let index = 2; index < 1000; index += 1) {
-    const candidate = `${base}-${index}`.slice(0, 64);
-    if (!used.has(candidate)) {
-      return candidate;
+function defaultQuestionIdPrefix(packId) {
+  return sanitizeQuestionIdPrefix(packId) || 'question';
+}
+
+function effectiveQuestionIdPrefix() {
+  return sanitizeQuestionIdPrefix(draftPack?.questionIdPrefix || draftPack?.id) || 'question';
+}
+
+function escapeRegExp(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function questionIdsInPack(pack) {
+  const ids = new Set(questionEntries(pack).map(({ id }) => id));
+  specialistSubjectEntries(pack).forEach(([, subject]) => {
+    questionEntries({ questions: arrayLikeToArray(subject?.questions) || [] }).forEach(({ id }) => ids.add(id));
+  });
+  return ids;
+}
+
+function highestQuestionNumberForPrefix(pack, prefix) {
+  const pattern = new RegExp(`^${escapeRegExp(prefix)}-q(\\d+)$`);
+  let highest = 0;
+  questionIdsInPack(pack).forEach((id) => {
+    const match = pattern.exec(id);
+    if (match) {
+      highest = Math.max(highest, Number(match[1]));
     }
+  });
+  return highest;
+}
+
+function ensureQuestionIdCounter(pack) {
+  if (!pack || typeof pack !== 'object' || Array.isArray(pack)) {
+    return;
   }
-  return `${base}-${Date.now().toString(36)}`.slice(0, 64);
+  if (pack.questionIdNextNumber !== undefined) {
+    return;
+  }
+  const prefix = sanitizeQuestionIdPrefix(pack.questionIdPrefix || pack.id) || 'question';
+  pack.questionIdNextNumber = highestQuestionNumberForPrefix(pack, prefix) + 1;
+}
+
+function nextPackQuestionId() {
+  const prefix = effectiveQuestionIdPrefix();
+  const used = questionIdsInPack(draftPack);
+  const highestExistingNumber = highestQuestionNumberForPrefix(draftPack, prefix);
+
+  const storedNextNumber = Number.isInteger(draftPack?.questionIdNextNumber) && draftPack.questionIdNextNumber >= 1
+    ? draftPack.questionIdNextNumber
+    : 1;
+  let nextNumber = Math.max(storedNextNumber, highestExistingNumber + 1);
+  let candidate = '';
+  do {
+    candidate = `${prefix}-q${String(nextNumber).padStart(3, '0')}`;
+    nextNumber += 1;
+  } while (used.has(candidate));
+  draftPack.questionIdNextNumber = nextNumber;
+  return candidate;
 }
 
 function defaultQuestion() {
   return {
-    id: uniqueQuestionId('new question'),
+    id: nextPackQuestionId(),
     type: 'multiple-choice',
     text: 'New question?',
     options: ['Answer A', 'Answer B', 'Answer C', 'Answer D'],
@@ -602,6 +651,8 @@ function createNewPack() {
     version: 1,
     questions: [],
   };
+  draftPack.questionIdPrefix = defaultQuestionIdPrefix(draftPack.id);
+  draftPack.questionIdNextNumber = 1;
   draftPack.questions.push(defaultQuestion());
   selectedQuestionIndex = 0;
   draftDirty = true;
@@ -1059,7 +1110,13 @@ packIdInput.addEventListener('input', () => {
   if (!draftPack || selectedPackId) {
     return;
   }
+  const previousDefaultPrefix = defaultQuestionIdPrefix(draftPack.id);
+  const syncGeneratedPrefix = !draftPack.questionIdPrefix || draftPack.questionIdPrefix === previousDefaultPrefix;
   draftPack.id = packIdInput.value.trim();
+  if (syncGeneratedPrefix) {
+    draftPack.questionIdPrefix = defaultQuestionIdPrefix(draftPack.id);
+    packQuestionIdPrefixInput.value = draftPack.questionIdPrefix;
+  }
   markDirty();
 });
 packTitleInput.addEventListener('input', () => {
@@ -1070,6 +1127,11 @@ packTitleInput.addEventListener('input', () => {
 packVersionInput.addEventListener('input', () => {
   if (!draftPack) return;
   setOptionalNumber(draftPack, 'version', packVersionInput.value, { integer: true });
+  markDirty();
+});
+packQuestionIdPrefixInput.addEventListener('input', () => {
+  if (!draftPack) return;
+  setOptionalString(draftPack, 'questionIdPrefix', packQuestionIdPrefixInput.value);
   markDirty();
 });
 packDescriptionInput.addEventListener('input', () => {
@@ -1151,7 +1213,7 @@ duplicateQuestionButton.addEventListener('click', () => {
   const question = selectedQuestion();
   if (!question) return;
   const copy = clone(question);
-  copy.id = uniqueQuestionId(copy.id || copy.text);
+  copy.id = nextPackQuestionId();
   standardQuestions().splice(selectedQuestionIndex + 1, 0, copy);
   selectedQuestionIndex += 1;
   markDirty();
@@ -1218,6 +1280,7 @@ applyJsonButton.addEventListener('click', () => {
       throw new Error('The pack JSON must be an object.');
     }
     draftPack = parsed;
+    ensureQuestionIdCounter(draftPack);
     selectedQuestionIndex = 0;
     markDirty();
     renderEditor();

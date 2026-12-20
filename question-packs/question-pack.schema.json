@@ -25,6 +25,19 @@
       "type": "integer",
       "minimum": 1
     },
+    "questionIdPrefix": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 48,
+      "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9-]{0,46}[A-Za-z0-9])?$",
+      "description": "Optional pack-level prefix used by the pack manager when allocating numbered question IDs such as brain-q001. Existing question IDs are never renumbered."
+    },
+    "questionIdNextNumber": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 999999,
+      "description": "Optional pack-level allocation counter maintained by the pack manager so deleted question numbers are not reused. Generators may omit it for a new pack."
+    },
     "questions": {
       "type": "array",
       "minItems": 0,
