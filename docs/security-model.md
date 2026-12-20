@@ -31,6 +31,7 @@ Only UIDs in this allowlist may:
 - create sessions;
 - control session state;
 - read question packs containing correct answers;
+- author, import, replace, duplicate, export, and delete question packs containing correct answers;
 - read all submitted answers;
 - update scores;
 - reveal correct answers;
@@ -64,6 +65,7 @@ The proposed controls are:
 10. **Host-only room deletion** — a host can delete only a session whose `meta.hostUid` matches their authenticated UID; players and other hosts cannot delete it.
 11. **Host-private usage memory** — `hostPackUsage/{hostUid}` can be read, written, or reset only by that same allowlisted host, not by players or other hosts.
 12. **Host-only remote-control channel** — `hostCommands` and `hostPresence` are readable and writable only by the session host. Commands are constrained to five enumerated control types, immutable creation metadata, short status messages, and revision values. The TV executor additionally ignores commands whose `expectedUpdatedAt` no longer matches the live room revision, so delayed or repeated commands cannot retroactively alter a changed game state.
+13. **Host-only pack maintenance** — `questionPacks` remains readable and writable only by allowlisted host UIDs. The pack manager validates content before writing and requires explicit client-side confirmation for replacement or deletion; the database rules enforce the host boundary rather than distinguishing create, update, and delete operations.
 
 See `database-rules.example.json` for the proposed starting point. It must be tested in the Firebase emulator before production use.
 

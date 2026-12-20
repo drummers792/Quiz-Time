@@ -15,20 +15,20 @@ The original MVP milestones have been completed, along with these later presenta
 - player avatar medallions and independent colour identities;
 - presentation-mode host controls for question flow, automation, and session ending;
 - wager rounds with secret staking, score-dependent caps, exact signed scoring, and public wager-result presentation;
-- phone-based host remote control, with the TV browser remaining authoritative for timing, scoring, reveal execution, and automation.
+- phone-based host remote control, with the TV browser remaining authoritative for timing, scoring, reveal execution, and automation;
+- question-pack authoring and management, including structured standard-question editing, per-file import validation, duplicate detection, JSON export, duplication, and safeguarded replacement/deletion.
 
 ### Immediate operational follow-ups
 
 - Publish the current production Firebase Realtime Database rules after each rules-affecting merge; this is required before live wager rounds because staking writes use new answer fields, and before phone remote control because it uses new `hostCommands`/`hostPresence` nodes.
 - Hard-refresh the deployed host/player pages and run one live smoke game after rules publication.
-- Import and validate the real standard and specialist question packs when their generation work is ready.
+- Import and validate the real standard and specialist question packs in the pack manager when their generation work is ready.
 
 ### Remaining feature roadmap
 
 Recommended priority order:
 
-1. **Question-pack authoring and management** — friendlier editing/import validation, duplicate detection, pack maintenance, and safer replacement workflows.
-2. **Music replacement** — properly licensed or generated music that fits the game show presentation without third-party licensing risk.
+1. **Music replacement** — properly licensed or generated music that fits the game show presentation without third-party licensing risk.
 
 ### Larger optional platform work
 

@@ -117,11 +117,62 @@ export function questionIdFor(question) {
 }
 
 export function questionEntries(pack) {
-  return (normalizeQuestionPack(pack)?.questions || []).map((question, sourceIndex) => ({
+  return (arrayLikeToArray(normalizeQuestionPack(pack)?.questions) || []).map((question, sourceIndex) => ({
     id: questionIdFor(question),
     question,
     sourceIndex,
   }));
+}
+
+export function normalizedQuestionText(value) {
+  return String(value || '').trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+export function questionTextFingerprint(question) {
+  const text = normalizedQuestionText(question?.text);
+  return text ? `${questionType(question)}:${text}` : '';
+}
+
+export function questionTextLocations(pack) {
+  const normalizedPack = normalizeQuestionPack(pack);
+  const locations = [];
+  (arrayLikeToArray(normalizedPack?.questions) || []).forEach((question, questionIndex) => {
+    const fingerprint = questionTextFingerprint(question);
+    if (fingerprint) {
+      locations.push({
+        fingerprint,
+        text: String(question.text || '').trim(),
+        label: `standard ${questionIndex + 1}`,
+        type: questionType(question),
+      });
+    }
+  });
+
+  Object.entries(normalizedPack?.specialistRound?.subjects || {}).forEach(([subjectId, subject]) => {
+    (arrayLikeToArray(subject?.questions) || []).forEach((question, questionIndex) => {
+      const fingerprint = questionTextFingerprint(question);
+      if (fingerprint) {
+        locations.push({
+          fingerprint,
+          text: String(question.text || '').trim(),
+          label: `${subject?.title || subjectId} ${questionIndex + 1}`,
+          type: questionType(question),
+        });
+      }
+    });
+  });
+  return locations;
+}
+
+export function duplicateQuestionGroups(pack) {
+  const groups = new Map();
+  questionTextLocations(pack).forEach((location) => {
+    if (!groups.has(location.fingerprint)) {
+      groups.set(location.fingerprint, []);
+    }
+    groups.get(location.fingerprint).push(location);
+  });
+  return [...groups.values()].filter((group) => group.length > 1);
 }
 
 function validateString(value, field, errors, { maxLength, optional = false }) {

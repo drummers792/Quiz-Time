@@ -17,6 +17,7 @@ The Firebase-backed game is implemented and emulator-tested, including:
 - changeable answers, configurable reveal timing, automation, and question timer overrides;
 - fixed or speed-bonus scoring with final round/question breakdowns;
 - randomized selection from large question packs with host-level usage memory;
+- a host-only pack manager for structured standard-question editing, validated imports, duplicate detection, JSON export, duplication, and safeguarded deletion/replacement;
 - host and player sound controls;
 - an audience presentation mode that hides host controls on the TV display;
 - a signed-in phone host remote that queues start/advance/reveal/automation/end commands for the authoritative TV browser.
@@ -38,7 +39,7 @@ The initial target is one host display plus up to seven simultaneous players, co
 3. Enable GitHub Pages for the repository root or chosen publishing branch.
 4. Add the GitHub Pages hostname to Firebase Authentication authorized domains.
 5. Confirm Anonymous Authentication, Email/Password sign-in, and the host account exist in Firebase.
-6. Import or create a validated host-only question pack.
+6. Import or create a validated host-only question pack in the pack manager.
 7. Smoke-test hosting, phone joining, answering, reveal, scoring, sound unlock, and room cleanup from the public HTTPS URL.
 
 ## Local development
