@@ -251,6 +251,21 @@ sessions/
           3: number
         explanation: string, optional
 
+    hostPresence/
+      connected: boolean
+      updatedAt: timestamp
+
+    hostCommands/
+      COMMAND_ID/
+        type: start-game | advance | reveal | toggle-automation | end-session
+        createdAt: timestamp
+        createdBy: host UID
+        expectedUpdatedAt: timestamp
+        status: pending | processing | completed | ignored | error
+        processingAt: timestamp, optional
+        processedAt: timestamp, optional
+        message: string, optional
+
     players/
       PLAYER_UID/
         name: string
@@ -309,6 +324,14 @@ Because only approved hosts can create sessions, room-code guessing mainly expos
 2. Player signs in anonymously.
 3. Player writes `sessions/{roomCode}/players/{uid}`.
 4. Rules ensure the player can write only their own UID and a correctly shaped player entry. The MVP client checks the connected-player cap before writing because Realtime Database rules cannot count sibling child nodes.
+
+### Phone host remote control
+
+1. The host display exposes a `remote.html?room=ROOM_CODE` link and QR code in the signed-in host sidebar. The link does not itself grant control; the phone must sign in as the same non-anonymous host account that created the room.
+2. The remote subscribes only to room metadata, player entries, host presence, and host-command acknowledgements. It does not load hidden question packs, correct answers, or private answer rows.
+3. Each button writes one validated `hostCommands` entry containing the command type and the `meta.updatedAt` revision the phone saw. This revision prevents a delayed command from applying after the room has already changed.
+4. The TV browser is the sole executor. It atomically claims pending commands, ignores stale or currently unavailable actions, runs the same centralized handlers as its own buttons, and writes `completed`, `ignored`, or `error` acknowledgements for the phone.
+5. `hostPresence` is maintained by the TV browser with `onDisconnect`, letting the remote warn the quizmaster when no authoritative TV display is connected. Destructive room-data deletion remains available only on the TV host page.
 
 ### Asking a question
 

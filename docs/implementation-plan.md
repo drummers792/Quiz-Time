@@ -14,11 +14,12 @@ The original MVP milestones have been completed, along with these later presenta
 - theatrical round transitions, articulated Buzz animation, Ryan voice clips, and contextual commentary;
 - player avatar medallions and independent colour identities;
 - presentation-mode host controls for question flow, automation, and session ending;
-- wager rounds with secret staking, score-dependent caps, exact signed scoring, and public wager-result presentation.
+- wager rounds with secret staking, score-dependent caps, exact signed scoring, and public wager-result presentation;
+- phone-based host remote control, with the TV browser remaining authoritative for timing, scoring, reveal execution, and automation.
 
 ### Immediate operational follow-ups
 
-- Publish the current production Firebase Realtime Database rules after each rules-affecting merge; this is especially required before live wager rounds because staking writes use new answer fields.
+- Publish the current production Firebase Realtime Database rules after each rules-affecting merge; this is required before live wager rounds because staking writes use new answer fields, and before phone remote control because it uses new `hostCommands`/`hostPresence` nodes.
 - Hard-refresh the deployed host/player pages and run one live smoke game after rules publication.
 - Import and validate the real standard and specialist question packs when their generation work is ready.
 
@@ -26,9 +27,8 @@ The original MVP milestones have been completed, along with these later presenta
 
 Recommended priority order:
 
-1. **Phone-based host remote control** — let the quizmaster control question flow, reveal timing, automation pause/resume, and session ending from a phone while the TV remains in presentation mode.
-2. **Question-pack authoring and management** — friendlier editing/import validation, duplicate detection, pack maintenance, and safer replacement workflows.
-3. **Music replacement** — properly licensed or generated music that fits the game show presentation without third-party licensing risk.
+1. **Question-pack authoring and management** — friendlier editing/import validation, duplicate detection, pack maintenance, and safer replacement workflows.
+2. **Music replacement** — properly licensed or generated music that fits the game show presentation without third-party licensing risk.
 
 ### Larger optional platform work
 
@@ -456,4 +456,4 @@ Use browser developer tools only for defensive verification:
 
 ## Post-MVP enhancements
 
-The active enhancement roadmap is maintained in **Current delivery status and remaining roadmap** above. The immediate priority is phone-based host remote control, followed by question-pack authoring/management and properly licensed or generated replacement music. Larger optional platform work remains App Check, server-authoritative scoring, session cleanup, simultaneous rooms, teams, and persistent player accounts/statistics.
+The active enhancement roadmap is maintained in **Current delivery status and remaining roadmap** above. The immediate priority is question-pack authoring/management, followed by properly licensed or generated replacement music. Larger optional platform work remains App Check, server-authoritative scoring, session cleanup, simultaneous rooms, teams, and persistent player accounts/statistics.

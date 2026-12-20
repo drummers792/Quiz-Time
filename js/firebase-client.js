@@ -16,6 +16,7 @@ export {
   get,
   onDisconnect,
   onValue,
+  push,
   ref,
   runTransaction,
   serverTimestamp,

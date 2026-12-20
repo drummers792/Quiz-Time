@@ -26,6 +26,11 @@ import {
 import { createQuizAudio } from './quiz-audio.js';
 import { createAvatarImage } from './avatars.js';
 import { normalizeWagerAmount, wagerCapForScore } from './wager.js';
+import {
+  HOST_COMMAND_LABELS,
+  hostControlAvailability,
+  isHostCommandType,
+} from './host-control.js';
 
 const AUTOMATION_QUESTION_GAP_MS = 2000;
 const AUTOMATION_REVIEW_PAUSE_MS = 4000;
@@ -474,6 +479,11 @@ const lobbyRoomCode = document.querySelector('#lobby-room-code');
 const joinUrlElement = document.querySelector('#join-url');
 const qrImage = document.querySelector('#qr-image');
 const qrPlaceholderText = document.querySelector('#qr-placeholder-text');
+const remoteLinkPanel = document.querySelector('#remote-link-panel');
+const remoteLink = document.querySelector('#remote-link');
+const remoteLinkQr = document.querySelector('#remote-link-qr');
+const remoteLinkStatus = document.querySelector('#remote-link-status');
+const copyRemoteLinkButton = document.querySelector('#copy-remote-link-button');
 const playerRoster = document.querySelector('#player-roster');
 const previewStatesCard = document.querySelector('#preview-states-card');
 const questionProgressLabel = document.querySelector('#question-progress-label');
@@ -761,9 +771,11 @@ async function initialiseHostFirebase() {
     GoogleAuthProvider,
     get,
     onAuthStateChanged,
+    onDisconnect,
     onValue,
     ref,
     runTransaction,
+    serverTimestamp,
     set,
     signInWithEmailAndPassword,
     signInWithPopup,
@@ -796,6 +808,8 @@ async function initialiseHostFirebase() {
   let unsubscribeSpecialistPublicQuestions = null;
   let unsubscribeSpecialistReveal = null;
   let unsubscribeScores = null;
+  let unsubscribeHostCommands = null;
+  let hostCommandProcessing = false;
   let roomRestoreToken = 0;
   let liveMeta = null;
   let livePublicQuestion = null;
@@ -3102,49 +3116,18 @@ async function initialiseHostFirebase() {
   }
 
   function updateGameControls() {
-    const state = liveMeta?.state || 'lobby';
-    const totalQuestions = totalQuestionCount();
-    const questionIndex = currentQuestionIndex();
-    const canStartLobby = Boolean(
-      activeRoomCode
-      && state === 'lobby'
-      && connectedPlayerCount() > 0
-      && totalQuestions > 0,
-    );
-    const canStartSpecialist = Boolean(
-      activeRoomCode
-      && state === 'specialist-select'
-      && allConnectedPlayersSelected(),
-    );
-    const inQuestion = Boolean(activeRoomCode && state === 'question');
-    const inReveal = Boolean(activeRoomCode && state === 'reveal');
-    const inRoundIntro = Boolean(activeRoomCode && state === 'round-intro');
-    const inWagerSelect = Boolean(activeRoomCode && state === 'wager-select');
-    const mustRevealNow = inQuestion && shouldRevealAfterQuestion(questionIndex);
-    const revealIndex = Number.isInteger(liveMeta?.revealIndex) ? liveMeta.revealIndex : questionIndex;
-    const revealThrough = Number.isInteger(liveMeta?.revealThrough) ? liveMeta.revealThrough : questionIndex;
+    const controls = controlsForActiveRoom();
 
-    startGameButton.disabled = !(canStartLobby || canStartSpecialist);
-    startGameButton.textContent = state === 'specialist-select' ? 'Start specialist round' : 'Start game';
-    revealAnswerButton.disabled = !mustRevealNow;
-    revealAnswerButton.textContent = activeRevealMode() === 'question' ? 'Reveal answer' : 'Reveal answers';
-    nextQuestionButton.disabled = !(inRoundIntro || inWagerSelect || (inQuestion && !mustRevealNow) || inReveal);
-    automationPauseButton.disabled = !(activeRoomCode && activeAutomationMode() !== 'manual' && state !== 'finished');
-    automationPauseButton.textContent = liveMeta?.automationPaused === true ? 'Resume auto-flow' : 'Pause auto-flow';
+    startGameButton.disabled = !(activeRoomCode && controls.canStart);
+    startGameButton.textContent = controls.startLabel;
+    revealAnswerButton.disabled = !(activeRoomCode && controls.canReveal);
+    revealAnswerButton.textContent = controls.revealLabel;
+    nextQuestionButton.disabled = !(activeRoomCode && controls.canAdvance);
+    nextQuestionButton.textContent = controls.nextLabel;
+    automationPauseButton.disabled = !(activeRoomCode && controls.canToggleAutomation);
+    automationPauseButton.textContent = controls.automationLabel;
     endSessionButton.disabled = !activeRoomCode;
     deleteSessionButton.disabled = !activeRoomCode;
-
-    if (inRoundIntro) {
-      nextQuestionButton.textContent = 'Start round';
-    } else if (inWagerSelect) {
-      nextQuestionButton.textContent = 'Start question';
-    } else if (inReveal && revealIndex < revealThrough) {
-      nextQuestionButton.textContent = 'Next answer';
-    } else if (totalQuestions > 0 && questionIndex >= totalQuestions - 1) {
-      nextQuestionButton.textContent = 'Finish game';
-    } else {
-      nextQuestionButton.textContent = 'Next question';
-    }
 
     syncPresentationControls();
   }
@@ -3872,6 +3855,141 @@ async function initialiseHostFirebase() {
     });
   }
 
+  function controlMetaForActiveRoom() {
+    return liveMeta && activeRoomCode
+      ? {
+        ...liveMeta,
+        questionCount: standardQuestionCount(),
+        specialistQuestionCount: specialistStepCount(),
+      }
+      : liveMeta;
+  }
+
+  function controlsForActiveRoom() {
+    return hostControlAvailability(controlMetaForActiveRoom(), {
+      connectedPlayerCount: activeRoomCode ? connectedPlayerCount() : 0,
+      allPlayersSelected: activeRoomCode ? allConnectedPlayersSelected() : false,
+    });
+  }
+
+  function metaRevision(meta) {
+    const revision = Number(meta?.updatedAt);
+    return Number.isFinite(revision) ? revision : 0;
+  }
+
+  async function acknowledgeHostCommand(roomCode, commandId, status, message = '') {
+    await update(ref(firebaseDatabase), {
+      [`sessions/${roomCode}/hostCommands/${commandId}/status`]: status,
+      [`sessions/${roomCode}/hostCommands/${commandId}/processedAt`]: serverTimestamp(),
+      [`sessions/${roomCode}/hostCommands/${commandId}/message`]: message || null,
+    });
+  }
+
+  async function claimHostCommand(roomCode, commandId) {
+    const commandRef = ref(firebaseDatabase, `sessions/${roomCode}/hostCommands/${commandId}`);
+    const result = await runTransaction(commandRef, (current) => {
+      if (!current) {
+        return current;
+      }
+      const processingAge = serverNow() - (Number(current.processingAt) || 0);
+      const staleProcessing = current.status === 'processing' && processingAge > 30000;
+      if (current.status !== 'pending' && !staleProcessing) {
+        return;
+      }
+      return {
+        ...current,
+        status: 'processing',
+        processingAt: serverNow(),
+      };
+    });
+    return result.committed && result.snapshot.val()?.status === 'processing';
+  }
+
+  async function executeHostCommand(roomCode, commandId, command) {
+    const label = HOST_COMMAND_LABELS[command?.type] || 'Unknown command';
+    if (!await claimHostCommand(roomCode, commandId)) {
+      return;
+    }
+    try {
+      if (!isHostCommandType(command?.type)) {
+        await acknowledgeHostCommand(roomCode, commandId, 'ignored', 'Unknown remote-control command.');
+        return;
+      }
+
+      if (!liveMeta || metaRevision(liveMeta) !== Number(command.expectedUpdatedAt)) {
+        await acknowledgeHostCommand(roomCode, commandId, 'ignored', 'The room changed before the TV received this command. Try again.');
+        return;
+      }
+
+      const controls = controlsForActiveRoom();
+      const available = {
+        'start-game': controls.canStart,
+        advance: controls.canAdvance,
+        reveal: controls.canReveal,
+        'toggle-automation': controls.canToggleAutomation,
+        'end-session': Boolean(activeRoomCode),
+      }[command.type];
+      if (!available) {
+        await acknowledgeHostCommand(roomCode, commandId, 'ignored', 'That control is not available in the current game state.');
+        return;
+      }
+
+      if (command.type === 'start-game') {
+        if ((liveMeta?.state || 'lobby') === 'specialist-select') {
+          await advanceGame();
+        } else {
+          await startGameFlow();
+        }
+      } else if (command.type === 'advance') {
+        await advanceGame();
+      } else if (command.type === 'reveal') {
+        await startRevealBatch();
+      } else if (command.type === 'toggle-automation') {
+        await toggleAutomationPaused();
+      } else if (command.type === 'end-session') {
+        await endActiveSession();
+      }
+
+      await acknowledgeHostCommand(roomCode, commandId, 'completed');
+    } catch (error) {
+      const message = `${label} failed on the TV host. ${packOperationError(error)}`.slice(0, 160);
+      try {
+        await acknowledgeHostCommand(roomCode, commandId, 'error', message);
+      } catch (acknowledgementError) {
+        void acknowledgementError;
+      }
+      showRoomError(message);
+    }
+  }
+
+  async function processHostCommands(roomCode = activeRoomCode) {
+    if (!roomCode || roomCode !== activeRoomCode || !liveMeta || hostCommandProcessing) {
+      return;
+    }
+
+    hostCommandProcessing = true;
+    try {
+      while (roomCode === activeRoomCode && liveMeta) {
+        const snapshot = await get(ref(firebaseDatabase, `sessions/${roomCode}/hostCommands`));
+        const pending = Object.entries(snapshot.val() || {})
+          .filter(([, command]) => command && (command.status === 'pending' || (
+            command.status === 'processing'
+            && serverNow() - (Number(command.processingAt) || 0) > 30000
+          )))
+          .sort(([, a], [, b]) => (a.createdAt || 0) - (b.createdAt || 0));
+        if (pending.length === 0) {
+          break;
+        }
+        const [commandId, command] = pending[0];
+        await executeHostCommand(roomCode, commandId, command);
+      }
+    } catch (error) {
+      showRoomError(packOperationError(error));
+    } finally {
+      hostCommandProcessing = false;
+    }
+  }
+
   async function runQuestionAction(button, busyLabel, action) {
     showRoomError('');
     button.disabled = true;
@@ -3890,6 +4008,53 @@ async function initialiseHostFirebase() {
 
   function joinUrlForRoom(roomCode) {
     return new URL(`play.html?room=${encodeURIComponent(roomCode)}`, window.location.href);
+  }
+
+  function remoteUrlForRoom(roomCode) {
+    return new URL(`remote.html?room=${encodeURIComponent(roomCode)}`, window.location.href);
+  }
+
+  function updateRemoteLinkPanel(roomCode) {
+    if (!remoteLinkPanel || !remoteLink) {
+      return;
+    }
+    if (!roomCode) {
+      remoteLinkPanel.hidden = true;
+      remoteLink.href = 'remote.html';
+      if (remoteLinkQr) {
+        remoteLinkQr.hidden = true;
+        remoteLinkQr.removeAttribute('src');
+      }
+      if (remoteLinkStatus) {
+        remoteLinkStatus.textContent = '';
+      }
+      return;
+    }
+
+    const remoteUrl = remoteUrlForRoom(roomCode);
+    remoteLinkPanel.hidden = false;
+    remoteLink.href = remoteUrl.href;
+    if (remoteLinkStatus) {
+      remoteLinkStatus.textContent = `${remoteUrl.host}${remoteUrl.pathname}${remoteUrl.search}`;
+    }
+    if (remoteLinkQr && window.qrcode) {
+      const qr = window.qrcode(0, 'M');
+      qr.addData(remoteUrl.href);
+      qr.make();
+      remoteLinkQr.src = qr.createDataURL(4, 4);
+      remoteLinkQr.hidden = false;
+    }
+  }
+
+  function markHostPresence(roomCode, connected) {
+    if (!roomCode) {
+      return;
+    }
+    const presenceRef = ref(firebaseDatabase, `sessions/${roomCode}/hostPresence`);
+    void set(presenceRef, {
+      connected,
+      updatedAt: serverTimestamp(),
+    }).catch(() => {});
   }
 
   function activateRoom(roomCode) {
@@ -3933,6 +4098,10 @@ async function initialiseHostFirebase() {
       qrPlaceholderText.textContent = 'QR unavailable — use the printed join link';
     }
     showRoomError('');
+    updateRemoteLinkPanel(roomCode);
+    markHostPresence(roomCode, true);
+    const presenceRef = ref(firebaseDatabase, `sessions/${roomCode}/hostPresence`);
+    void onDisconnect(presenceRef).update({ connected: false }).catch(() => {});
 
     if (unsubscribePlayers) {
       unsubscribePlayers();
@@ -3957,6 +4126,9 @@ async function initialiseHostFirebase() {
     }
     if (unsubscribeScores) {
       unsubscribeScores();
+    }
+    if (unsubscribeHostCommands) {
+      unsubscribeHostCommands();
     }
 
     unsubscribePlayers = onValue(
@@ -4007,6 +4179,7 @@ async function initialiseHostFirebase() {
           );
         });
         renderLiveStage();
+        void processHostCommands(roomCode);
       },
       (error) => showRoomError(friendlyDatabaseError(error)),
     );
@@ -4076,11 +4249,24 @@ async function initialiseHostFirebase() {
         liveScores = {};
       },
     );
+    unsubscribeHostCommands = onValue(
+      ref(firebaseDatabase, `sessions/${roomCode}/hostCommands`),
+      () => {
+        void processHostCommands(roomCode);
+      },
+      (error) => showRoomError(friendlyDatabaseError(error)),
+    );
     updateCreateRoomButton();
   }
 
   function resetRoomUi() {
     roomRestoreToken += 1;
+    const previousRoomCode = activeRoomCode;
+    if (previousRoomCode) {
+      const presenceRef = ref(firebaseDatabase, `sessions/${previousRoomCode}/hostPresence`);
+      void onDisconnect(presenceRef).cancel().catch(() => {});
+      markHostPresence(previousRoomCode, false);
+    }
     if (unsubscribePlayers) {
       unsubscribePlayers();
       unsubscribePlayers = null;
@@ -4113,6 +4299,10 @@ async function initialiseHostFirebase() {
       unsubscribeScores();
       unsubscribeScores = null;
     }
+    if (unsubscribeHostCommands) {
+      unsubscribeHostCommands();
+      unsubscribeHostCommands = null;
+    }
 
     activeRoomCode = '';
     hostSoundSignature = '';
@@ -4131,6 +4321,7 @@ async function initialiseHostFirebase() {
     automationRetryAt = 0;
     automationLastStepKey = '';
     roundIntroActionInFlight = false;
+    hostCommandProcessing = false;
     contextualCommentarySignature = '';
     contextualCommentaryScheduledFor = '';
     revealOutcomeProvider = () => 'suspense';
@@ -4144,6 +4335,7 @@ async function initialiseHostFirebase() {
     qrImage.removeAttribute('src');
     qrPlaceholderText.hidden = false;
     qrPlaceholderText.textContent = 'QR appears after room creation';
+    updateRemoteLinkPanel('');
     renderEmptyRoster();
     roomStatus.textContent = 'No live room.';
     renderHostCountdown();
@@ -4159,6 +4351,23 @@ async function initialiseHostFirebase() {
     qrImage.hidden = true;
     qrPlaceholderText.hidden = false;
     qrPlaceholderText.textContent = 'QR unavailable — use the printed join link';
+  });
+
+  copyRemoteLinkButton?.addEventListener('click', async () => {
+    if (!remoteLink?.href) {
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(remoteLink.href);
+      if (remoteLinkStatus) {
+        remoteLinkStatus.textContent = 'Remote link copied.';
+      }
+    } catch (error) {
+      void error;
+      if (remoteLinkStatus) {
+        remoteLinkStatus.textContent = remoteLink.href;
+      }
+    }
   });
 
   function generateRoomCode() {

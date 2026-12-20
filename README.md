@@ -18,7 +18,8 @@ The Firebase-backed game is implemented and emulator-tested, including:
 - fixed or speed-bonus scoring with final round/question breakdowns;
 - randomized selection from large question packs with host-level usage memory;
 - host and player sound controls;
-- an audience presentation mode that hides host controls on the TV display.
+- an audience presentation mode that hides host controls on the TV display;
+- a signed-in phone host remote that queues start/advance/reveal/automation/end commands for the authoritative TV browser.
 
 ## Architecture
 
