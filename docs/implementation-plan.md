@@ -16,7 +16,7 @@ The original MVP milestones have been completed, along with these later presenta
 - presentation-mode host controls for question flow, automation, and session ending;
 - wager rounds with secret staking, score-dependent caps, exact signed scoring, and public wager-result presentation;
 - phone-based host remote control, with the TV browser remaining authoritative for timing, scoring, reveal execution, and automation;
-- question-pack authoring and management, including structured standard-question editing, per-file import validation, duplicate detection, JSON export, duplication, and safeguarded replacement/deletion.
+- question-pack authoring and management, including structured standard-question editing, pack-level numbered question-ID allocation, per-file import validation, duplicate detection, JSON export, duplication, and safeguarded replacement/deletion.
 
 ### Immediate operational follow-ups
 
@@ -456,4 +456,4 @@ Use browser developer tools only for defensive verification:
 
 ## Post-MVP enhancements
 
-The active enhancement roadmap is maintained in **Current delivery status and remaining roadmap** above. The immediate priority is question-pack authoring/management, followed by properly licensed or generated replacement music. Larger optional platform work remains App Check, server-authoritative scoring, session cleanup, simultaneous rooms, teams, and persistent player accounts/statistics.
+The active enhancement roadmap is maintained in **Current delivery status and remaining roadmap** above. The immediate feature priority is properly licensed or generated replacement music. Larger optional platform work remains App Check, server-authoritative scoring, session cleanup, simultaneous rooms, teams, and persistent player accounts/statistics.
