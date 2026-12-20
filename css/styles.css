@@ -2556,3 +2556,106 @@ input[aria-invalid="true"] {
   transform: scale(1);
   box-shadow: 0 0 0 3px rgba(88, 227, 154, 0.32);
 }
+
+/* Wager rounds */
+.wager-stage .stage-copy {
+  max-width: 54rem;
+  font-size: clamp(1.1rem, 2vw, 1.55rem);
+}
+
+.wager-control-panel {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 1rem;
+  padding: 0.95rem;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.055);
+}
+
+.wager-score-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: 0.95rem;
+}
+
+.wager-score-row strong {
+  color: var(--yellow);
+  font-size: 1.15rem;
+}
+
+.wager-input-label {
+  margin-top: 0.2rem;
+  font-weight: 900;
+}
+
+#wager-input {
+  min-height: 3.3rem;
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  border-radius: var(--radius-sm);
+  background: rgba(7, 16, 31, 0.86);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1.45rem;
+  font-weight: 900;
+  text-align: center;
+}
+
+#wager-input:focus {
+  border-color: var(--yellow);
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(255, 209, 63, 0.24);
+}
+
+.wager-quick-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.wager-status {
+  font-weight: 800;
+}
+
+.wager-results {
+  display: grid;
+  gap: 0.55rem;
+  width: min(100%, 62rem);
+  margin: 0.85rem 0;
+}
+
+.wager-results h2 {
+  margin: 0 0 0.15rem;
+  font-size: clamp(1rem, 1.7vw, 1.35rem);
+}
+
+.wager-result-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 0.85rem;
+  align-items: center;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.wager-result-row.is-winner {
+  border-color: rgba(84, 201, 79, 0.55);
+  background: rgba(84, 201, 79, 0.12);
+}
+
+.wager-result-row.is-loser {
+  border-color: rgba(239, 45, 50, 0.48);
+  background: rgba(239, 45, 50, 0.1);
+}
+
+.wager-result-row strong {
+  font-size: clamp(0.98rem, 1.7vw, 1.35rem);
+}
+
+.wager-result-points {
+  color: var(--yellow);
+  font-weight: 950;
+}

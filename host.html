@@ -74,6 +74,18 @@
           <div class="specialist-board" id="specialist-select-board" aria-label="Specialist subject selections"></div>
         </div>
 
+        <div class="stage-state wager-stage" data-state-panel="wager-select" hidden>
+          <div class="question-header">
+            <div>
+              <p class="stage-kicker" id="wager-progress-label">Wager round</p>
+              <h1 class="stage-title">Place your stakes.</h1>
+            </div>
+            <div class="timer-disc" id="host-wager-timer" aria-label="15 seconds remaining">15</div>
+          </div>
+          <p class="stage-copy">Players are secretly choosing how many points to risk. Stakes lock before the question appears.</p>
+          <div class="specialist-board" id="wager-select-board" aria-label="Player wager status"></div>
+        </div>
+
         <div class="stage-state round-intro-panel" data-state-panel="round-intro" data-round-type="standard" hidden>
           <div class="round-intro-spotlight" aria-hidden="true"><span></span><span></span><span></span></div>
           <p class="stage-kicker" id="round-intro-kicker">Round 1</p>
@@ -129,6 +141,7 @@
           </div>
           <p class="stage-copy" id="reveal-explanation">The correct answer will appear here.</p>
           <div class="specialist-board" id="specialist-reveal-board" hidden aria-label="Specialist correct answers"></div>
+          <div class="wager-results" id="host-wager-results" hidden aria-label="Wager results"></div>
           <div class="answer-distribution" id="host-answer-distribution" hidden aria-label="How players answered"></div>
           <div class="numeric-reveal-list" id="host-numeric-reveal-list" hidden aria-label="Closest-number answers"></div>
 
@@ -231,7 +244,7 @@
           <fieldset class="round-type-settings" id="round-type-settings">
             <legend>Round types and question counts</legend>
             <div class="round-type-list" id="round-type-list"></div>
-            <p class="round-type-note">Each round uses its own question count. True/False rounds reserve unused true/false questions first; other pack rounds draw from the remaining mixed pool. Specialist rounds randomly sample that many questions per subject. Lightning halves the question timer (minimum five seconds). Double Points doubles scores for that round.</p>
+            <p class="round-type-note">Each round uses its own question count. True/False rounds reserve unused true/false questions first; other pack rounds draw from the remaining mixed pool. Specialist rounds randomly sample that many questions per subject. Lightning halves the question timer (minimum five seconds). Double Points doubles scores for that round. Wager rounds ask players to stake points before each question; correct answers win the stake and wrong or missing answers lose it.</p>
           </fieldset>
           <p class="pack-status" id="question-usage-status">Pack usage loads after sign-in.</p>
           <div class="control-stack">

@@ -1,6 +1,6 @@
 import { arrayLikeToArray } from './question-pack.js';
 
-export const ROUND_TYPE_VALUES = ['standard', 'lightning', 'double-points', 'specialist', 'true-false'];
+export const ROUND_TYPE_VALUES = ['standard', 'lightning', 'double-points', 'specialist', 'true-false', 'wager'];
 
 export function normalizeRoundType(value) {
   return ROUND_TYPE_VALUES.includes(value) ? value : 'standard';

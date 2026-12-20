@@ -2,6 +2,7 @@ import { createQuizAudio } from './quiz-audio.js';
 import { arrayLikeToArray, isClosestNumberQuestion, optionImage, optionText, questionType } from './question-pack.js';
 import { buildRoundTimeline, questionLocationFor } from './round-timeline.js';
 import { AVATARS, AVATAR_COLORS, DEFAULT_AVATAR_ID, avatarById, createAvatarImage, normalizeAvatarColor, normalizeAvatarId } from './avatars.js';
+import { defaultWagerAmount, normalizeWagerAmount, wagerCapForScore } from './wager.js';
 
 const joinCard = document.querySelector('#join-card');
 const gameCard = document.querySelector('#game-card');
@@ -40,6 +41,15 @@ const numberIncrementButton = document.querySelector('#number-increment-button')
 const numberRangeCopy = document.querySelector('#number-range-copy');
 const numberSubmitButton = document.querySelector('#number-submit-button');
 const answerError = document.querySelector('#answer-error');
+const playerWagerTimer = document.querySelector('#player-wager-timer');
+const wagerSelectCopy = document.querySelector('#wager-select-copy');
+const wagerCurrentScore = document.querySelector('#wager-current-score');
+const wagerMaximum = document.querySelector('#wager-maximum');
+const wagerInput = document.querySelector('#wager-input');
+const wagerSubmitButton = document.querySelector('#wager-submit-button');
+const wagerPresetButtons = document.querySelectorAll('[data-wager-preset]');
+const wagerStatus = document.querySelector('#wager-status');
+const wagerError = document.querySelector('#wager-error');
 const answerChangeNote = document.querySelector('#answer-change-note');
 const submittedScore = document.querySelector('#submitted-score');
 const submittedPosition = document.querySelector('#submitted-position');
@@ -348,6 +358,35 @@ numberAnswerInput.addEventListener('keydown', (event) => {
 numberDecrementButton.addEventListener('click', () => stepNumberAnswer(-1));
 numberIncrementButton.addEventListener('click', () => stepNumberAnswer(1));
 
+wagerInput.addEventListener('input', () => {
+  wagerInput.dataset.dirty = 'true';
+});
+wagerInput.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    void unlockPlayerSound();
+    void submitLiveWager();
+  }
+});
+wagerSubmitButton.addEventListener('click', () => {
+  void unlockPlayerSound();
+  void submitLiveWager();
+});
+wagerPresetButtons.forEach((button) => {
+  button.addEventListener('click', () => {
+    const cap = currentWagerCap();
+    const preset = button.dataset.wagerPreset;
+    const amount = preset === 'zero'
+      ? 0
+      : preset === 'half'
+        ? Math.floor(cap / 2)
+        : cap;
+    wagerInput.value = String(normalizeWagerAmount(amount, cap));
+    wagerInput.dataset.dirty = 'true';
+    wagerInput.focus();
+  });
+});
+
 const playerAuthDiagnostic = document.querySelector('#player-auth-diagnostic');
 const playerNetworkDiagnostic = document.querySelector('#player-network-diagnostic');
 const playerDatabaseDiagnostic = document.querySelector('#player-database-diagnostic');
@@ -411,12 +450,15 @@ let answerRestoreKey = '';
 let answerRestoreToken = 0;
 let answerWriteInProgress = false;
 let numberInputQuestionIndex = null;
+let wagerInputQuestionIndex = null;
+let wagerWriteInProgress = false;
 let specialistSelectionInProgress = false;
 let playerQuestionSoundKey = '';
 let playerRoundIntroSoundKey = '';
 let playerSelectionSoundKey = '';
 let playerFinishedSoundKey = '';
 let playerRevealSoundKey = '';
+let playerWagerSoundKey = '';
 let playerCountdownSoundKey = '';
 let playerCountdownSecond = null;
 const demoPreviewMode = new URLSearchParams(window.location.search).get('demo') === '1';
@@ -429,6 +471,11 @@ function showJoinError(message) {
 function showAnswerError(message) {
   answerError.textContent = message;
   answerError.hidden = !message;
+}
+
+function showWagerError(message) {
+  wagerError.textContent = message;
+  wagerError.hidden = !message;
 }
 
 function friendlyPlayerDatabaseError(error) {
@@ -652,10 +699,20 @@ function roundTypeCopy(round) {
   if (type === 'true-false') {
     return ' · True/False';
   }
+  if (type === 'wager') {
+    return ' · Wager';
+  }
   return '';
 }
 
 function roundIntroContent(round, type) {
+  if (type === 'wager') {
+    return {
+      title: 'Wager round!',
+      typeLabel: 'Points at risk',
+      copy: 'Stake points before the question. Correct answers win the stake; wrong or missing answers lose it.',
+    };
+  }
   if (type === 'true-false') {
     return {
       title: 'True or false round!',
@@ -759,6 +816,96 @@ function renderSpecialistSelection() {
   });
 }
 
+function currentWagerCap() {
+  return wagerCapForScore(ownScore());
+}
+
+function renderPlayerWagerSelection() {
+  const questionIndex = currentQuestionIndex();
+  restoreSubmittedAnswer(questionIndex);
+  const cap = currentWagerCap();
+  const storedWager = currentSubmittedWager(questionIndex);
+  wagerCurrentScore.textContent = ownScore().toLocaleString();
+  wagerMaximum.textContent = cap.toLocaleString();
+  wagerInput.max = String(cap);
+
+  if (wagerInputQuestionIndex !== questionIndex) {
+    wagerInputQuestionIndex = questionIndex;
+    wagerInput.dataset.dirty = 'false';
+    wagerInput.value = String(storedWager ?? defaultWagerAmount(cap));
+    showWagerError('');
+  } else if (storedWager !== null && wagerInput.dataset.dirty !== 'true') {
+    wagerInput.value = String(storedWager);
+  }
+
+  wagerSelectCopy.textContent = `Choose how many points to risk, up to ${cap.toLocaleString()}. The question stays hidden until stakes are locked.`;
+  wagerStatus.textContent = storedWager !== null
+    ? `Stake locked: ${storedWager.toLocaleString()} points. You can change it until the question starts.`
+    : 'Correct answers win the stake. Wrong or missing answers lose it.';
+  wagerSubmitButton.textContent = storedWager !== null ? 'Update stake' : 'Submit stake';
+  renderPlayerCountdown();
+}
+
+async function submitLiveWager() {
+  if (!playerFirebase || !currentPlayerUser || !activeLiveRoomCode || wagerWriteInProgress) {
+    return;
+  }
+  if ((liveMeta?.state || '') !== 'wager-select') {
+    showWagerError('Wagering is closed. Wait for the question.');
+    return;
+  }
+
+  const rawValue = wagerInput.value.trim();
+  const amount = Number(rawValue);
+  const cap = currentWagerCap();
+  if (rawValue === '' || !Number.isInteger(amount) || amount < 0) {
+    showWagerError('Enter a whole-number stake of zero or more points.');
+    return;
+  }
+  if (amount > cap) {
+    showWagerError(`Your maximum stake is ${cap.toLocaleString()} points.`);
+    return;
+  }
+
+  const questionIndex = currentQuestionIndex();
+  if (currentSubmittedWager(questionIndex) === amount) {
+    wagerInput.dataset.dirty = 'false';
+    showWagerError('');
+    return;
+  }
+  const endsAt = liveMeta?.wagerEndsAt;
+  if (Number.isFinite(endsAt) && endsAt <= serverNow()) {
+    showWagerError('Wagering time has expired. Wait for the question.');
+    return;
+  }
+
+  const { firebaseDatabase, ref, serverTimestamp, update } = playerFirebase;
+  wagerWriteInProgress = true;
+  wagerInput.disabled = true;
+  wagerSubmitButton.disabled = true;
+  wagerPresetButtons.forEach((button) => {
+    button.disabled = true;
+  });
+  showWagerError('');
+
+  try {
+    await update(ref(firebaseDatabase, `sessions/${activeLiveRoomCode}/answers/${questionIndex}/${currentPlayerUser.uid}`), {
+      wager: amount,
+      wageredAt: serverTimestamp(),
+    });
+    const existingAnswer = currentSubmittedAnswer(questionIndex) || {};
+    rememberAnswer(activeLiveRoomCode, questionIndex, { ...existingAnswer, wager: amount });
+    submittedQuestionIndex = questionIndex;
+    wagerInput.dataset.dirty = 'false';
+    playerAudio.play('submit');
+  } catch (error) {
+    showWagerError('Your stake was not accepted. Wagering may have closed.');
+  } finally {
+    wagerWriteInProgress = false;
+    renderPlayerWagerSelection();
+  }
+}
+
 function updateLobbyWaitingCopy() {
   if (roomCleared) {
     return;
@@ -780,11 +927,17 @@ function storedAnswer(roomCode, questionIndex) {
   try {
     const parsed = JSON.parse(raw);
     if (parsed && typeof parsed === 'object') {
+      const wagerFields = Number.isFinite(Number(parsed.wager))
+        ? { wager: Math.max(0, Math.floor(Number(parsed.wager))) }
+        : {};
       if (Number.isInteger(parsed.choice)) {
-        return { choice: parsed.choice };
+        return { choice: parsed.choice, ...wagerFields };
       }
       if (Number.isFinite(Number(parsed.value))) {
-        return { value: Number(parsed.value) };
+        return { value: Number(parsed.value), ...wagerFields };
+      }
+      if (Object.keys(wagerFields).length > 0) {
+        return wagerFields;
       }
     }
   } catch {
@@ -803,7 +956,7 @@ function storedAnswerChoice(roomCode, questionIndex) {
 }
 
 function rememberAnswerChoice(roomCode, questionIndex, choice) {
-  rememberAnswer(roomCode, questionIndex, { choice });
+  rememberAnswer(roomCode, questionIndex, { ...(storedAnswer(roomCode, questionIndex) || {}), choice });
 }
 
 function currentSubmittedAnswer(questionIndex = currentQuestionIndex()) {
@@ -812,6 +965,11 @@ function currentSubmittedAnswer(questionIndex = currentQuestionIndex()) {
 
 function currentSubmittedChoice(questionIndex = currentQuestionIndex()) {
   return currentSubmittedAnswer(questionIndex)?.choice ?? null;
+}
+
+function currentSubmittedWager(questionIndex = currentQuestionIndex()) {
+  const wager = Number(currentSubmittedAnswer(questionIndex)?.wager);
+  return Number.isFinite(wager) ? Math.max(0, Math.floor(wager)) : null;
 }
 
 function answerLetter(index) {
@@ -864,10 +1022,15 @@ function restoreSubmittedAnswer(questionIndex) {
         return;
       }
       const answer = snapshot.val();
+      const wagerFields = Number.isFinite(Number(answer?.wager))
+        ? { wager: Math.max(0, Math.floor(Number(answer.wager))) }
+        : {};
       if (Number.isInteger(answer?.choice)) {
-        rememberAnswer(activeLiveRoomCode, questionIndex, { choice: answer.choice });
+        rememberAnswer(activeLiveRoomCode, questionIndex, { choice: answer.choice, ...wagerFields });
       } else if (Number.isFinite(Number(answer?.value))) {
-        rememberAnswer(activeLiveRoomCode, questionIndex, { value: Number(answer.value) });
+        rememberAnswer(activeLiveRoomCode, questionIndex, { value: Number(answer.value), ...wagerFields });
+      } else if (Object.keys(wagerFields).length > 0) {
+        rememberAnswer(activeLiveRoomCode, questionIndex, wagerFields);
       } else {
         return;
       }
@@ -883,6 +1046,30 @@ function restoreSubmittedAnswer(questionIndex) {
 }
 
 function renderPlayerCountdown() {
+  if (activeLiveRoomCode && liveMeta?.state === 'wager-select') {
+    const endsAt = liveMeta?.wagerEndsAt;
+    const remaining = Number.isFinite(endsAt)
+      ? Math.max(0, Math.ceil((endsAt - serverNow()) / 1000))
+      : 0;
+    playerWagerTimer.textContent = String(remaining);
+    playerWagerTimer.classList.toggle('is-low', remaining <= 5);
+    playerWagerTimer.setAttribute('aria-label', `${remaining} seconds remaining`);
+    wagerInput.disabled = remaining <= 0 || wagerWriteInProgress;
+    wagerSubmitButton.disabled = remaining <= 0 || wagerWriteInProgress;
+    wagerPresetButtons.forEach((button) => {
+      button.disabled = remaining <= 0 || wagerWriteInProgress;
+    });
+    if (playerCountdownSecond !== remaining) {
+      if (remaining > 0 && remaining <= 5) {
+        playerAudio.play('tick');
+      } else if (remaining === 0 && playerCountdownSecond !== null) {
+        playerAudio.play('timeup');
+      }
+      playerCountdownSecond = remaining;
+    }
+    return;
+  }
+
   if (!activeLiveRoomCode || liveMeta?.state !== 'question') {
     playerCountdownSoundKey = '';
     playerCountdownSecond = null;
@@ -923,7 +1110,7 @@ function renderPlayerCountdown() {
 function renderPlayerRoundIntro() {
   const round = Number.isInteger(liveMeta?.roundIntroRound) ? liveMeta.roundIntroRound : 1;
   const roundTypes = arrayLikeToArray(liveMeta?.roundTypes) || [];
-  const supportedTypes = ['lightning', 'double-points', 'specialist', 'true-false'];
+  const supportedTypes = ['lightning', 'double-points', 'specialist', 'true-false', 'wager'];
   const type = supportedTypes.includes(liveMeta?.roundIntroType)
     ? liveMeta.roundIntroType
     : supportedTypes.includes(roundTypes[round - 1])
@@ -962,6 +1149,11 @@ function renderPlayerQuestion() {
   playerQuestionText.textContent = question?.text || 'Waiting for the question to load…';
   renderImageFrame(playerQuestionImageFrame, playerQuestionImage, playerQuestionImageCredit, question?.image);
 
+  const wagerRound = location?.type === 'wager';
+  const submittedWager = currentSubmittedWager(questionIndex);
+  const wagerNote = wagerRound
+    ? `${submittedWager !== null ? `Stake: ${submittedWager.toLocaleString()} points` : 'No stake placed'}. `
+    : '';
   const binaryQuestion = !numericQuestion && (questionType(question) === 'true-false' || options.length === 2);
   phoneAnswerButtons.hidden = numericQuestion;
   phoneAnswerButtons.classList.toggle('phone-answers--binary', binaryQuestion);
@@ -1002,14 +1194,14 @@ function renderPlayerQuestion() {
 
     numberRangeCopy.textContent = numericRangeCopy(question);
     numberSubmitButton.textContent = Number.isFinite(Number(submittedAnswer?.value)) ? 'Update answer' : 'Submit answer';
-    answerChangeNote.textContent = Number.isFinite(Number(submittedAnswer?.value))
+    answerChangeNote.textContent = wagerNote + (Number.isFinite(Number(submittedAnswer?.value))
       ? `Answer recorded: ${formatNumberWithUnit(submittedAnswer.value, question)}. You can change it until the timer runs out.`
-      : 'Enter a number. You can change it until the timer runs out.';
+      : 'Enter a number. You can change it until the timer runs out.');
   } else {
     numberInputQuestionIndex = null;
-    answerChangeNote.textContent = Number.isInteger(choice)
+    answerChangeNote.textContent = wagerNote + (Number.isInteger(choice)
       ? `Answer recorded: ${choiceText(choice)}. Tap another answer to change it before time runs out.`
-      : 'Tap an answer. You can change it until the timer runs out.';
+      : 'Tap an answer. You can change it until the timer runs out.');
   }
   renderPlayerCountdown();
 }
@@ -1036,6 +1228,7 @@ function renderPlayerReveal() {
   const submittedAnswer = currentSubmittedAnswer(revealQuestionIndex);
   const choice = submittedAnswer?.choice ?? null;
   const lastAwarded = Number(liveScores?.[currentPlayerUser?.uid]?.lastAwarded) || 0;
+  const wagerResult = (arrayLikeToArray(reveal?.wagerResults) || []).find((entry) => entry?.uid === currentPlayerUser?.uid);
   playerRevealQuestion.textContent = reveal?.text || 'Question text unavailable';
   renderImageFrame(playerRevealImageFrame, playerRevealImage, playerRevealImageCredit, reveal?.image);
 
@@ -1064,7 +1257,7 @@ function renderPlayerReveal() {
       soundOutcome = 'reveal';
     } else if (isWinner) {
       playerRevealTitle.textContent = ownDifference === 0 ? 'Exact answer. Well played.' : 'Closest answer. Well played.';
-      playerRevealCopy.textContent = `You guessed ${formatNumberWithUnit(submittedValue, reveal)} — ${formatNumberWithUnit(ownDifference, reveal)} off. You gained ${lastAwarded.toLocaleString()} points.`;
+      playerRevealCopy.textContent = `You guessed ${formatNumberWithUnit(submittedValue, reveal)} — ${formatNumberWithUnit(ownDifference, reveal)} off.${wagerResult ? '' : ` You gained ${lastAwarded.toLocaleString()} points.`}`;
       soundOutcome = 'correct';
     } else {
       playerRevealTitle.textContent = 'Not closest this time.';
@@ -1090,12 +1283,31 @@ function renderPlayerReveal() {
       soundOutcome = 'reveal';
     } else if (choice === correctIndex) {
       playerRevealTitle.textContent = 'Correct. Well played.';
-      playerRevealCopy.textContent = `${correctLabel} was the correct answer. You gained ${lastAwarded.toLocaleString()} points.`;
+      playerRevealCopy.textContent = `${correctLabel} was the correct answer.${wagerResult ? '' : ` You gained ${lastAwarded.toLocaleString()} points.`}`;
       soundOutcome = 'correct';
     } else {
       playerRevealTitle.textContent = 'Not this time.';
       playerRevealCopy.textContent = `You chose ${choiceText(choice, reveal)}. ${correctLabel} was the correct answer.`;
       soundOutcome = 'wrong';
+    }
+  }
+
+  if (wagerResult) {
+    const baseCopy = playerRevealCopy.textContent;
+    const wager = Number(wagerResult.wager) || 0;
+    const points = Number(wagerResult.points) || 0;
+    if (points > 0) {
+      playerRevealTitle.textContent = 'Your stake paid off.';
+      playerRevealCopy.textContent = `${baseCopy} Your ${wager.toLocaleString()}-point stake won ${points.toLocaleString()} points.`;
+      soundOutcome = 'correct';
+    } else if (points < 0) {
+      playerRevealTitle.textContent = 'Your stake was lost.';
+      playerRevealCopy.textContent = `${baseCopy} Your ${wager.toLocaleString()}-point stake was lost.`;
+      soundOutcome = 'wrong';
+    } else if (wager === 0) {
+      playerRevealTitle.textContent = 'No stake placed.';
+      playerRevealCopy.textContent = `${baseCopy} No points were at risk.`;
+      soundOutcome = soundOutcome || 'reveal';
     }
   }
 
@@ -1206,6 +1418,19 @@ function renderLivePlayerState() {
     return;
   }
 
+  if (state === 'wager-select') {
+    renderedQuestionIndex = null;
+    renderPlayerWagerSelection();
+    showPlayerState('wager-select');
+    const soundKey = `${activeLiveRoomCode}:wager-select:${currentQuestionIndex()}`;
+    if (playerWagerSoundKey !== soundKey) {
+      playerWagerSoundKey = soundKey;
+      playerAudio.startMusic();
+      playerAudio.play('question');
+    }
+    return;
+  }
+
   if (state === 'round-intro') {
     renderedQuestionIndex = null;
     renderPlayerRoundIntro();
@@ -1280,7 +1505,7 @@ async function submitLiveAnswer(choice, choiceLabel) {
     return;
   }
 
-  const { firebaseDatabase, ref, serverTimestamp, set } = playerFirebase;
+  const { firebaseDatabase, ref, serverTimestamp, update } = playerFirebase;
   answerWriteInProgress = true;
   answerButtons.forEach((answer) => {
     answer.disabled = true;
@@ -1288,7 +1513,7 @@ async function submitLiveAnswer(choice, choiceLabel) {
   showAnswerError('');
 
   try {
-    await set(ref(firebaseDatabase, `sessions/${activeLiveRoomCode}/answers/${questionIndex}/${currentPlayerUser.uid}`), {
+    await update(ref(firebaseDatabase, `sessions/${activeLiveRoomCode}/answers/${questionIndex}/${currentPlayerUser.uid}`), {
       choice,
       submittedAt: serverTimestamp(),
     });
@@ -1349,7 +1574,7 @@ async function submitLiveNumberAnswer() {
     return;
   }
 
-  const { firebaseDatabase, ref, serverTimestamp, set } = playerFirebase;
+  const { firebaseDatabase, ref, serverTimestamp, update } = playerFirebase;
   answerWriteInProgress = true;
   numberAnswerInput.disabled = true;
   numberSubmitButton.disabled = true;
@@ -1358,12 +1583,12 @@ async function submitLiveNumberAnswer() {
   showAnswerError('');
 
   try {
-    await set(ref(firebaseDatabase, `sessions/${activeLiveRoomCode}/answers/${questionIndex}/${currentPlayerUser.uid}`), {
+    await update(ref(firebaseDatabase, `sessions/${activeLiveRoomCode}/answers/${questionIndex}/${currentPlayerUser.uid}`), {
       value,
       submittedAt: serverTimestamp(),
     });
     submittedQuestionIndex = questionIndex;
-    rememberAnswer(activeLiveRoomCode, questionIndex, { value });
+    rememberAnswer(activeLiveRoomCode, questionIndex, { ...(currentSubmittedAnswer(questionIndex) || {}), value });
     numberAnswerInput.value = String(value);
     playerAudio.play('submit');
   } catch (error) {
@@ -1421,6 +1646,8 @@ function watchPlayerRoom(roomCode) {
   playerCountdownSoundKey = '';
   playerCountdownSecond = null;
   numberInputQuestionIndex = null;
+  wagerInputQuestionIndex = null;
+  playerWagerSoundKey = '';
   answerRestoreKey = '';
   answerRestoreToken += 1;
 
@@ -1457,7 +1684,7 @@ function watchPlayerRoom(roomCode) {
       livePlayerCount = Object.values(players).filter((player) => player && player.connected !== false).length;
       if (!liveMeta || (liveMeta.state || 'lobby') === 'lobby') {
         updateLobbyWaitingCopy();
-      } else if (['specialist-select', 'question', 'reveal'].includes(liveMeta.state)) {
+      } else if (['specialist-select', 'wager-select', 'question', 'reveal'].includes(liveMeta.state)) {
         renderLivePlayerState();
       }
     },
