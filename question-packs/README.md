@@ -13,15 +13,16 @@ Key generation rules:
 
 Some application rules cannot be expressed fully in JSON Schema and must still be checked by generators: unique question IDs, equal specialist question counts, `minValue < maxValue`, `correctNumber` inside the supplied range, and no meaningful duplicate questions.
 
-Validate a pack structurally with:
+Validate a pack structurally with the JSON Schema and semantically with the application validator:
 
 ```sh
 npx ajv-cli validate --spec=draft2020 \
   -s question-packs/question-pack.schema.json \
   -d path/to/pack.json
+node tools/validate-question-pack.mjs path/to/pack.json
 ```
 
-The application validator in `js/question-pack.js` remains authoritative because it also checks the cross-field rules above.
+The application validator in `js/question-pack.js` remains authoritative because it also checks the cross-field rules above; the validation script uses it directly and reports duplicate-question warnings.
 
 ## Generating a new pack
 
@@ -33,7 +34,7 @@ When generating a pack in a future session, follow this checklist before import:
 4. Give every question a stable unique `id`. For standard questions use the numbered form `<prefix>-q001`, `<prefix>-q002`, and so on, without gaps in a freshly generated pack. Omit `questionIdNextNumber` or set it one higher than the highest allocated number. Never renumber existing questions and never reuse a deleted question number because host usage memory may still reference it.
 5. Keep correct answers, explanations, and image metadata in the host-only pack JSON; do not copy correct answers into player-facing state or public repository content unless the pack is intentionally public sample material.
 6. Follow the type-specific rules in `docs/question-pack-schema.md`: exactly four options plus zero-based `correctIndex` for multiple choice, `correctBoolean` without author-supplied options/index for true/false, and `correctNumber` plus optional range/precision/unit for closest-number questions.
-7. Validate structurally with the JSON Schema command below and semantically with `validateQuestionPack` from `js/question-pack.js`; fix every validation error before importing. Duplicate question text should also be reviewed even when it is only a warning.
+7. Validate structurally with the JSON Schema command and semantically with `node tools/validate-question-pack.mjs path/to/pack.json`; fix every validation error before importing. Duplicate question text should also be reviewed even when it is only a warning.
 8. Import through the pack manager rather than overwriting `questionPacks` manually. Use replacement only when intentionally updating an existing pack, and do not replace a pack while a live room depends on it.
 
 ## Adding packs to the quiz
