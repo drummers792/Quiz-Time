@@ -268,6 +268,18 @@
             <button class="button button--ghost" type="button" id="end-session-button" disabled>End session — keep data</button>
             <button class="button button--ghost" type="button" id="delete-session-button" disabled>Delete room data</button>
           </div>
+          <div class="remote-link-panel" id="remote-link-panel" hidden>
+            <h3>Phone remote</h3>
+            <p>Open or scan this host-only remote link on your phone. The TV remains the game authority.</p>
+            <div class="remote-link-row">
+              <img class="remote-link-qr" id="remote-link-qr" alt="QR code opening the host remote for this room" hidden>
+              <div class="remote-link-actions">
+                <a class="button button--secondary button--small" id="remote-link" href="remote.html">Open remote</a>
+                <button class="button button--ghost button--small" type="button" id="copy-remote-link-button">Copy link</button>
+              </div>
+            </div>
+            <p class="pack-status" id="remote-link-status"></p>
+          </div>
           <p class="pack-status" id="room-status">No live room.</p>
           <p class="form-error" id="room-error" role="alert" hidden></p>
         </section>

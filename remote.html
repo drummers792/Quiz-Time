@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#07101f">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Quiz-Time Remote">
+  <link rel="icon" href="assets/icons/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+  <link rel="manifest" href="site.webmanifest">
+  <title>Host remote — Quiz-Time</title>
+  <meta name="description" content="Phone remote control for a Quiz-Time TV host display.">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body class="remote-body">
+  <main class="remote-shell">
+    <section class="phone-card remote-card" id="remote-auth-card" aria-labelledby="remote-auth-title">
+      <p class="eyebrow">Host remote</p>
+      <h1 class="phone-title" id="remote-auth-title">Control the TV.</h1>
+      <p class="phone-copy">Sign in with the host account, then control question flow while the TV stays in presentation mode.</p>
+
+      <form class="nickname-form" id="remote-signin-form">
+        <div>
+          <label for="remote-email">Email</label>
+          <input id="remote-email" name="email" type="email" autocomplete="email" required>
+        </div>
+        <div>
+          <label for="remote-password">Password</label>
+          <input id="remote-password" name="password" type="password" autocomplete="current-password" required>
+        </div>
+        <button class="button button--primary" type="submit" id="remote-email-signin-button">Sign in</button>
+      </form>
+      <div class="control-stack auth-secondary-actions remote-auth-actions">
+        <button class="button button--ghost" type="button" id="remote-google-signin-button">Sign in with Google</button>
+      </div>
+      <p class="form-error" id="remote-auth-error" role="alert" hidden></p>
+      <p class="remote-diagnostic" id="remote-auth-diagnostic">Loading Firebase</p>
+    </section>
+
+    <section class="phone-card remote-card" id="remote-connect-card" hidden aria-labelledby="remote-connect-title">
+      <div class="remote-card-topline">
+        <div>
+          <p class="eyebrow">Host remote</p>
+          <h1 class="phone-title" id="remote-connect-title">Connect a room.</h1>
+        </div>
+        <button class="button button--ghost button--small" type="button" id="remote-signout-button">Sign out</button>
+      </div>
+      <p class="phone-copy">Enter the room code shown on the TV host display. You can only connect rooms created by this host account.</p>
+      <form class="nickname-form" id="remote-connect-form">
+        <div>
+          <label for="remote-room-code">Room code</label>
+          <input id="remote-room-code" name="room" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="6" pattern="[A-Za-z0-9]{6}" placeholder="K7P2Q9" required>
+        </div>
+        <button class="button button--secondary" type="submit" id="remote-connect-button">Connect remote</button>
+        <p class="form-error" id="remote-connect-error" role="alert" hidden></p>
+      </form>
+    </section>
+
+    <section class="phone-card remote-card remote-control-card" id="remote-control-card" hidden aria-live="polite" aria-labelledby="remote-control-title">
+      <div class="remote-card-topline">
+        <div>
+          <p class="eyebrow">Room <span class="room-chip" id="remote-active-room">------</span></p>
+          <h1 class="phone-title" id="remote-control-title">Host remote</h1>
+        </div>
+        <div class="remote-card-actions">
+          <button class="button button--ghost button--small" type="button" id="remote-change-room-button">Change room</button>
+          <button class="button button--ghost button--small" type="button" id="remote-control-signout-button">Sign out</button>
+        </div>
+      </div>
+
+      <div class="remote-connection-row">
+        <span class="remote-connection-pill" id="remote-tv-status">TV status unknown</span>
+        <span class="remote-connection-pill remote-connection-pill--neutral" id="remote-network-status">Connecting</span>
+      </div>
+
+      <div class="remote-status-panel">
+        <div><span>Stage</span><strong id="remote-stage-label">Lobby</strong></div>
+        <div><span>Question</span><strong id="remote-question-label">—</strong></div>
+        <div><span>Players</span><strong id="remote-player-label">0 connected</strong></div>
+        <div><span>Auto-flow</span><strong id="remote-automation-label">Manual</strong></div>
+      </div>
+
+      <div class="remote-control-grid" aria-label="Host remote controls">
+        <button class="button button--primary" type="button" id="remote-start-button" disabled>Start game</button>
+        <button class="button button--secondary" type="button" id="remote-next-button" disabled>Next question</button>
+        <button class="button button--ghost" type="button" id="remote-reveal-button" disabled>Reveal answer</button>
+        <button class="button button--ghost" type="button" id="remote-automation-button" disabled>Pause auto-flow</button>
+        <button class="button button--ghost remote-end-button" type="button" id="remote-end-button" disabled>End session</button>
+      </div>
+
+      <p class="remote-command-status" id="remote-command-status">The TV executes each command and reports back here.</p>
+      <p class="form-error" id="remote-control-error" role="alert" hidden></p>
+      <p class="phone-copy remote-note">The TV browser remains authoritative for timing, scoring, reveals, and automation. Room deletion stays on the TV host screen.</p>
+    </section>
+  </main>
+
+  <script type="module" src="js/remote.js"></script>
+</body>
+</html>

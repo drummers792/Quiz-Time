@@ -43,6 +43,54 @@
           ".read": "auth != null",
           ".write": "auth != null && auth.uid === root.child('sessions').child($sessionId).child('meta').child('hostUid').val()"
         },
+        "hostPresence": {
+          ".read": "auth != null && auth.uid === root.child('sessions').child($sessionId).child('meta').child('hostUid').val()",
+          ".write": "auth != null && auth.uid === root.child('sessions').child($sessionId).child('meta').child('hostUid').val()",
+          ".validate": "newData.hasChildren(['connected', 'updatedAt'])",
+          "connected": {
+            ".validate": "newData.isBoolean()"
+          },
+          "updatedAt": {
+            ".validate": "newData.isNumber()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "hostCommands": {
+          ".read": "auth != null && auth.uid === root.child('sessions').child($sessionId).child('meta').child('hostUid').val()",
+          "$commandId": {
+            ".write": "auth != null && auth.uid === root.child('sessions').child($sessionId).child('meta').child('hostUid').val()",
+            ".validate": "newData.hasChildren(['type', 'createdAt', 'createdBy', 'expectedUpdatedAt', 'status']) && newData.child('createdBy').val() === auth.uid",
+            "type": {
+              ".validate": "newData.isString() && (newData.val() === 'start-game' || newData.val() === 'advance' || newData.val() === 'reveal' || newData.val() === 'toggle-automation' || newData.val() === 'end-session') && (!data.exists() || newData.val() === data.val())"
+            },
+            "createdAt": {
+              ".validate": "newData.isNumber() && ((!data.exists() && newData.val() <= now && newData.val() >= now - 10000) || (data.exists() && newData.val() === data.val()))"
+            },
+            "createdBy": {
+              ".validate": "newData.isString() && newData.val() === auth.uid && (!data.exists() || newData.val() === data.val())"
+            },
+            "expectedUpdatedAt": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && (!data.exists() || newData.val() === data.val())"
+            },
+            "status": {
+              ".validate": "newData.isString() && (newData.val() === 'pending' || newData.val() === 'processing' || newData.val() === 'completed' || newData.val() === 'ignored' || newData.val() === 'error')"
+            },
+            "processedAt": {
+              ".validate": "newData.isNumber() && newData.val() <= now && newData.val() >= now - 1000"
+            },
+            "processingAt": {
+              ".validate": "newData.isNumber()"
+            },
+            "message": {
+              ".validate": "newData.isString() && newData.val().length <= 160"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
         "players": {
           ".read": "auth != null",
           "$uid": {

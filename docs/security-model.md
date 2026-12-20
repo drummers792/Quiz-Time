@@ -33,7 +33,8 @@ Only UIDs in this allowlist may:
 - read question packs containing correct answers;
 - read all submitted answers;
 - update scores;
-- reveal correct answers.
+- reveal correct answers;
+- write phone remote-control commands and host presence for sessions they own.
 
 Email/password sign-in is preferred for the TV browser because it does not require an attached Google account. Firebase verifies the credentials server-side, so the password is never embedded in or exposed by the public JavaScript.
 
@@ -62,6 +63,7 @@ The proposed controls are:
 9. **No client access to host allowlist** — `config/hostUids` is not publicly readable or writable.
 10. **Host-only room deletion** — a host can delete only a session whose `meta.hostUid` matches their authenticated UID; players and other hosts cannot delete it.
 11. **Host-private usage memory** — `hostPackUsage/{hostUid}` can be read, written, or reset only by that same allowlisted host, not by players or other hosts.
+12. **Host-only remote-control channel** — `hostCommands` and `hostPresence` are readable and writable only by the session host. Commands are constrained to five enumerated control types, immutable creation metadata, short status messages, and revision values. The TV executor additionally ignores commands whose `expectedUpdatedAt` no longer matches the live room revision, so delayed or repeated commands cannot retroactively alter a changed game state.
 
 See `database-rules.example.json` for the proposed starting point. It must be tested in the Firebase emulator before production use.
 
