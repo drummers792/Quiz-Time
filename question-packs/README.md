@@ -32,6 +32,8 @@ When generating a pack in a future session, follow this checklist before import:
 2. Choose a stable lowercase pack `id` using letters, numbers, and hyphens. This becomes the `questionPacks/{packId}` database key.
 3. Set a short `questionIdPrefix` using letters, numbers, and interior hyphens, maximum 48 characters and ending in a letter or number. If omitted, the pack manager derives the prefix from the pack ID.
 4. Give every question a stable unique `id`. For standard questions use the numbered form `<prefix>-q001`, `<prefix>-q002`, and so on, without gaps in a freshly generated pack. Omit `questionIdNextNumber` or set it one higher than the highest allocated number. Never renumber existing questions and never reuse a deleted question number because host usage memory may still reference it.
+
+   The bundled sample intentionally retains legacy two-digit IDs such as `sample-q01` so the pack manager can demonstrate migration; newly generated packs should use three-digit numbering such as `sample-q001`.
 5. Keep correct answers, explanations, and image metadata in the host-only pack JSON; do not copy correct answers into player-facing state or public repository content unless the pack is intentionally public sample material.
 6. Follow the type-specific rules in `docs/question-pack-schema.md`: exactly four options plus zero-based `correctIndex` for multiple choice, `correctBoolean` without author-supplied options/index for true/false, and `correctNumber` plus optional range/precision/unit for closest-number questions.
 7. Validate structurally with the JSON Schema command and semantically with `node tools/validate-question-pack.mjs path/to/pack.json`; fix every validation error before importing. Duplicate question text should also be reviewed even when it is only a warning.
@@ -43,7 +45,7 @@ Real packs are imported directly into the host-only Firebase database rather tha
 
 1. Give the file a top-level `"id"`; this becomes the `questionPacks/{packId}` database key.
 2. Sign in through `packs.html` (or open **Open pack manager** from `host.html`) with an approved host account.
-3. Choose **Import packs** and select one or more `.json` files.
+3. Choose **Import files** and select one or more `.json` files.
 4. Review the import summary before confirming. Invalid files are skipped, duplicate IDs within the batch are rejected, and replacement of an existing pack requires the explicit overwrite opt-in plus confirmation.
 5. After import, choose the main pack on `host.html` in **Standard question pack**. If a round uses **Specialist subject**, choose **All specialist packs** in **Specialist subject source** to merge every imported specialist-capable pack for players to pick from, or choose one source pack deliberately. Single-subject source packs must have an `id` or `title` beginning `Specialist`.
 

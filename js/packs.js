@@ -496,6 +496,7 @@ function selectPack(key, { force = false } = {}) {
   }
   selectedPackId = key;
   draftPack = clone(entry.pack);
+  ensureQuestionIdCounter(draftPack);
   selectedQuestionIndex = 0;
   draftDirty = false;
   renderPackList();
@@ -587,17 +588,33 @@ function questionIdsInPack(pack) {
   return ids;
 }
 
+function highestQuestionNumberForPrefix(pack, prefix) {
+  const pattern = new RegExp(`^${escapeRegExp(prefix)}-q(\\d+)$`);
+  let highest = 0;
+  questionIdsInPack(pack).forEach((id) => {
+    const match = pattern.exec(id);
+    if (match) {
+      highest = Math.max(highest, Number(match[1]));
+    }
+  });
+  return highest;
+}
+
+function ensureQuestionIdCounter(pack) {
+  if (!pack || typeof pack !== 'object' || Array.isArray(pack)) {
+    return;
+  }
+  if (pack.questionIdNextNumber !== undefined) {
+    return;
+  }
+  const prefix = sanitizeQuestionIdPrefix(pack.questionIdPrefix || pack.id) || 'question';
+  pack.questionIdNextNumber = highestQuestionNumberForPrefix(pack, prefix) + 1;
+}
+
 function nextPackQuestionId() {
   const prefix = effectiveQuestionIdPrefix();
   const used = questionIdsInPack(draftPack);
-  const pattern = new RegExp(`^${escapeRegExp(prefix)}-q(\\d+)$`);
-  let highestExistingNumber = 0;
-  used.forEach((id) => {
-    const match = pattern.exec(id);
-    if (match) {
-      highestExistingNumber = Math.max(highestExistingNumber, Number(match[1]));
-    }
-  });
+  const highestExistingNumber = highestQuestionNumberForPrefix(draftPack, prefix);
 
   const storedNextNumber = Number.isInteger(draftPack?.questionIdNextNumber) && draftPack.questionIdNextNumber >= 1
     ? draftPack.questionIdNextNumber
@@ -1263,6 +1280,7 @@ applyJsonButton.addEventListener('click', () => {
       throw new Error('The pack JSON must be an object.');
     }
     draftPack = parsed;
+    ensureQuestionIdCounter(draftPack);
     selectedQuestionIndex = 0;
     markDirty();
     renderEditor();
