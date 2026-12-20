@@ -2,6 +2,45 @@
 
 This roadmap breaks the project into small milestones that can become GitHub issues later. No time estimates are included; priority and verifiable acceptance criteria are more useful at this stage.
 
+## Current delivery status and remaining roadmap
+
+The original MVP milestones have been completed, along with these later presentation and gameplay phases:
+
+- GitHub Pages deployment and live Firebase-hosted gameplay;
+- large randomized question packs with host-level usage memory and reset controls;
+- concurrent specialist-subject rounds across embedded or separate `Specialist` packs;
+- configurable round types and independent per-round question counts;
+- true/false, picture, and closest-number question types;
+- theatrical round transitions, articulated Buzz animation, Ryan voice clips, and contextual commentary;
+- player avatar medallions and independent colour identities;
+- presentation-mode host controls for question flow, automation, and session ending;
+- wager rounds with secret staking, score-dependent caps, exact signed scoring, and public wager-result presentation.
+
+### Immediate operational follow-ups
+
+- Publish the current production Firebase Realtime Database rules after each rules-affecting merge; this is especially required before live wager rounds because staking writes use new answer fields.
+- Hard-refresh the deployed host/player pages and run one live smoke game after rules publication.
+- Import and validate the real standard and specialist question packs when their generation work is ready.
+
+### Remaining feature roadmap
+
+Recommended priority order:
+
+1. **Phone-based host remote control** — let the quizmaster control question flow, reveal timing, automation pause/resume, and session ending from a phone while the TV remains in presentation mode.
+2. **Question-pack authoring and management** — friendlier editing/import validation, duplicate detection, pack maintenance, and safer replacement workflows.
+3. **Music replacement** — properly licensed or generated music that fits the game show presentation without third-party licensing risk.
+
+### Larger optional platform work
+
+These are valuable but are not required for the current party-game experience:
+
+- Firebase App Check enforcement;
+- server-authoritative scoring with Cloud Functions;
+- automatic session cleanup/expiration;
+- multiple simultaneous rooms;
+- team play;
+- player accounts and persistent statistics.
+
 ## Product assumptions and proposed defaults
 
 These defaults can be changed before implementation:
@@ -417,14 +456,4 @@ Use browser developer tools only for defensive verification:
 
 ## Post-MVP enhancements
 
-Prioritized candidates:
-
-1. App Check enforcement.
-2. Server-authoritative scoring with Cloud Functions.
-3. Question-pack editor.
-4. Speed-based scoring.
-5. Images/media in questions.
-6. Session cleanup/expiration.
-7. Multiple simultaneous rooms.
-8. Teams.
-9. Player accounts and persistent statistics.
+The active enhancement roadmap is maintained in **Current delivery status and remaining roadmap** above. The immediate priority is phone-based host remote control, followed by question-pack authoring/management and properly licensed or generated replacement music. Larger optional platform work remains App Check, server-authoritative scoring, session cleanup, simultaneous rooms, teams, and persistent player accounts/statistics.
