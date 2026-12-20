@@ -25,10 +25,12 @@ import {
 } from './round-timeline.js';
 import { createQuizAudio } from './quiz-audio.js';
 import { createAvatarImage } from './avatars.js';
+import { normalizeWagerAmount, wagerCapForScore } from './wager.js';
 
 const AUTOMATION_QUESTION_GAP_MS = 2000;
 const AUTOMATION_REVIEW_PAUSE_MS = 4000;
 const ROUND_INTRO_MS = 4200;
+const WAGER_SELECTION_SECONDS = 15;
 const ALL_SPECIALIST_SOURCES_VALUE = 'all-specialist-sources';
 
 const panels = document.querySelectorAll('[data-state-panel]');
@@ -315,6 +317,7 @@ function riggedAnimationSource() {
   if (Date.now() < buzzAnnouncementUntil
     || hostVisualState === 'lobby'
     || hostVisualState === 'round-intro'
+    || hostVisualState === 'wager-select'
     || hostVisualState === 'finished') {
     return RIGGED_HOST_ANIMATION;
   }
@@ -386,7 +389,7 @@ function scheduleFinished() {
 function scheduleHost(state) {
   hostVisualState = state;
   if (Date.now() < buzzAnnouncementUntil) {
-    const moment = state === 'question' || state === 'round-intro' ? 'question' : state === 'reveal' ? 'correct' : state === 'finished' ? 'finale' : 'idle';
+    const moment = state === 'question' || state === 'round-intro' || state === 'wager-select' ? 'question' : state === 'reveal' ? 'correct' : state === 'finished' ? 'finale' : 'idle';
     const config = moments[moment];
     activeMoment = moment;
     presenter.dataset.pose = config.pose;
@@ -397,7 +400,7 @@ function scheduleHost(state) {
 
   clearHostTimers();
 
-  if (state === 'question' || state === 'round-intro') {
+  if (state === 'question' || state === 'round-intro' || state === 'wager-select') {
     scheduleQuestion();
   } else if (state === 'reveal') {
     scheduleReveal();
@@ -492,8 +495,12 @@ const endSessionButton = document.querySelector('#end-session-button');
 const deleteSessionButton = document.querySelector('#delete-session-button');
 const revealProgressLabel = document.querySelector('#reveal-progress-label');
 const specialistSelectBoard = document.querySelector('#specialist-select-board');
+const wagerProgressLabel = document.querySelector('#wager-progress-label');
+const hostWagerTimer = document.querySelector('#host-wager-timer');
+const wagerSelectBoard = document.querySelector('#wager-select-board');
 const specialistQuestionBoard = document.querySelector('#specialist-question-board');
 const specialistRevealBoard = document.querySelector('#specialist-reveal-board');
+const hostWagerResults = document.querySelector('#host-wager-results');
 const hostAnswerDistribution = document.querySelector('#host-answer-distribution');
 const hostNumericRevealList = document.querySelector('#host-numeric-reveal-list');
 const answerGrid = document.querySelector('.answer-grid');
@@ -1174,6 +1181,9 @@ async function initialiseHostFirebase() {
   const MAX_ROUND_COUNT = 10;
   const MAX_QUESTIONS_PER_ROUND = 20;
   function roundTypeLabel(type) {
+    if (type === 'wager') {
+      return 'Wager';
+    }
     if (type === 'true-false') {
       return 'True/False';
     }
@@ -1196,6 +1206,13 @@ async function initialiseHostFirebase() {
   }
 
   function roundIntroContent(round, type) {
+    if (type === 'wager') {
+      return {
+        title: 'Wager round!',
+        copy: 'Players stake up to their score, with a minimum 500 point cap. Correct answers win the stake; wrong or missing answers lose it.',
+        quip: `Round ${round}: Wager round! Choose your stake carefully. Fortune favours the brave, but bankruptcy is watching!`,
+      };
+    }
     if (type === 'true-false') {
       return {
         title: 'True or false round!',
@@ -1242,6 +1259,9 @@ async function initialiseHostFirebase() {
   }
 
   function defaultQuestionCountForRoundType(type) {
+    if (type === 'wager') {
+      return 1;
+    }
     if (type === 'lightning') {
       return 8;
     }
@@ -1282,6 +1302,7 @@ async function initialiseHostFirebase() {
         ['lightning', 'Lightning — half time'],
         ['double-points', 'Double Points'],
         ['true-false', 'True/False'],
+        ['wager', 'Wager — points at risk'],
         ['specialist', 'Specialist subject'],
       ].forEach(([value, text]) => {
         const option = document.createElement('option');
@@ -1970,6 +1991,14 @@ async function initialiseHostFirebase() {
   }
 
   function shouldRevealAfterQuestion(questionIndex) {
+    if (roundTypeForQuestionIndex(questionIndex) === 'wager') {
+      return true;
+    }
+    const location = questionLocationForIndex(questionIndex);
+    const nextLocation = questionLocationForIndex(questionIndex + 1);
+    if (nextLocation?.type === 'wager' && nextLocation.round !== location?.round) {
+      return true;
+    }
     const mode = activeRevealMode();
     if (mode === 'question') {
       return true;
@@ -1990,6 +2019,10 @@ async function initialiseHostFirebase() {
 
   function answersForCurrentQuestion() {
     return liveAnswers?.[currentQuestionIndex()] || {};
+  }
+
+  function answerHasSubmittedResponse(answer) {
+    return Number.isInteger(answer?.choice) || Number.isFinite(Number(answer?.value));
   }
 
   function currentRevealQuestionIndex() {
@@ -2410,6 +2443,40 @@ async function initialiseHostFirebase() {
     });
   }
 
+  function renderWagerResults(target, wagerResults) {
+    target.innerHTML = '';
+    const entries = arrayLikeToArray(wagerResults) || [];
+    if (entries.length === 0) {
+      target.hidden = true;
+      return;
+    }
+
+    const heading = document.createElement('h2');
+    heading.textContent = 'Wager results';
+    target.append(heading);
+    entries.forEach((entry) => {
+      const row = document.createElement('div');
+      row.className = 'wager-result-row';
+      row.classList.toggle('is-winner', entry?.won === true);
+      row.classList.toggle('is-loser', entry?.won !== true && Number(entry?.wager) > 0);
+      const name = document.createElement('span');
+      name.className = 'avatar-name';
+      name.append(createAvatarImage(entry, { className: 'avatar-image avatar-image--tiny' }));
+      const nameText = document.createElement('span');
+      nameText.textContent = entry?.name || 'Player';
+      name.append(nameText);
+      const stake = document.createElement('strong');
+      stake.textContent = `Stake ${(Number(entry?.wager) || 0).toLocaleString()}`;
+      const points = document.createElement('span');
+      points.className = 'wager-result-points';
+      const pointValue = Number(entry?.points) || 0;
+      points.textContent = `${pointValue >= 0 ? '+' : ''}${pointValue.toLocaleString()}`;
+      row.append(name, stake, points);
+      target.append(row);
+    });
+    target.hidden = false;
+  }
+
   function renderAnswerDistribution(target, distribution, correctIndex, title = 'How players answered') {
     target.innerHTML = '';
     if (!distribution) {
@@ -2459,13 +2526,20 @@ async function initialiseHostFirebase() {
     target.hidden = !rendered;
   }
 
+  function wagerProgress() {
+    const entries = connectedPlayerEntries();
+    const answers = liveAnswers?.[currentQuestionIndex()] || {};
+    const submitted = entries.filter(([uid]) => Number.isFinite(Number(answers?.[uid]?.wager))).length;
+    return { expected: entries.length, submitted, entries, answers };
+  }
+
   function answerProgress() {
     const questionIndex = currentQuestionIndex();
     const eligibleEntries = connectedPlayerEntries()
       .filter(([, player]) => !isSpecialistQuestionIndex(questionIndex) || playerHasValidSpecialistSubject(player));
     const expected = eligibleEntries.length;
     const eligibleUids = new Set(eligibleEntries.map(([uid]) => uid));
-    const submitted = Object.keys(answersForCurrentQuestion()).filter((uid) => eligibleUids.has(uid)).length;
+    const submitted = Object.entries(answersForCurrentQuestion()).filter(([uid, answer]) => eligibleUids.has(uid) && answerHasSubmittedResponse(answer)).length;
     return { expected, submitted, entries: eligibleEntries };
   }
 
@@ -2478,7 +2552,7 @@ async function initialiseHostFirebase() {
       hostAnswerAvatarTrack.innerHTML = '';
     }
     entries.forEach(([uid, player]) => {
-      const answered = Boolean(answers[uid]);
+      const answered = answerHasSubmittedResponse(answers[uid]);
       const chip = document.createElement('span');
       chip.className = 'answer-avatar-chip';
       chip.classList.toggle('is-answered', answered);
@@ -2487,6 +2561,22 @@ async function initialiseHostFirebase() {
       chip.append(createAvatarImage(player, { className: 'avatar-image avatar-image--tiny' }));
       hostAnswerAvatarTrack?.append(chip);
     });
+  }
+
+  function renderWagerSelectionBoard() {
+    const { entries, answers } = wagerProgress();
+    renderSpecialistRows(
+      wagerSelectBoard,
+      entries.map(([uid, player]) => {
+        const wagered = Number.isFinite(Number(answers?.[uid]?.wager));
+        return {
+          label: player.name || 'Player',
+          value: wagered ? 'Stake locked' : 'Choosing…',
+          complete: wagered,
+          player,
+        };
+      }),
+    );
   }
 
   function renderSpecialistRows(target, rows) {
@@ -2528,8 +2618,8 @@ async function initialiseHostFirebase() {
       specialistQuestionBoard,
       connectedPlayerEntries().map(([uid, player]) => ({
         label: `${player.name || 'Player'} — ${specialistTitle(player.specialistSubject)}`,
-        value: answers[uid] ? 'Answered' : 'Waiting',
-        complete: Boolean(answers[uid]),
+        value: answerHasSubmittedResponse(answers[uid]) ? 'Answered' : 'Waiting',
+        complete: answerHasSubmittedResponse(answers[uid]),
         player,
       })),
     );
@@ -2553,6 +2643,9 @@ async function initialiseHostFirebase() {
     } else if (state === 'specialist-select') {
       const selected = connectedPlayerEntries().filter(([, player]) => playerHasValidSpecialistSubject(player)).length;
       roomStatus.textContent = `Specialist selection — ${selected}/${connectedPlayerCount()} connected players ready.`;
+    } else if (state === 'wager-select') {
+      const { expected, submitted } = wagerProgress();
+      roomStatus.textContent = `Wager selection — ${submitted}/${expected} connected players have staked.`;
     } else if (state === 'round-intro') {
       roomStatus.textContent = `Round ${liveMeta?.roundIntroRound || ''} introduction is playing.`;
     } else if (state === 'reveal') {
@@ -2562,6 +2655,21 @@ async function initialiseHostFirebase() {
     } else {
       roomStatus.textContent = `Room ${activeRoomCode} live — ${connectedCount}/${maxPlayers} players connected.`;
     }
+  }
+
+  function renderWagerCountdown() {
+    const endsAt = liveMeta?.wagerEndsAt;
+    if (!activeRoomCode || liveMeta?.state !== 'wager-select' || !Number.isFinite(endsAt)) {
+      hostWagerTimer.textContent = '—';
+      hostWagerTimer.classList.remove('is-low');
+      hostWagerTimer.setAttribute('aria-label', 'No active wager timer');
+      return;
+    }
+
+    const remaining = Math.max(0, Math.ceil((endsAt - serverNow()) / 1000));
+    hostWagerTimer.textContent = String(remaining);
+    hostWagerTimer.classList.toggle('is-low', remaining <= 5);
+    hostWagerTimer.setAttribute('aria-label', `${remaining} seconds remaining`);
   }
 
   function renderHostCountdown() {
@@ -2607,7 +2715,9 @@ async function initialiseHostFirebase() {
         ? 'Chosen subjects'
         : type === 'true-false'
           ? 'Binary answers'
-          : `${roundTypeLabel(type)} rules`;
+          : type === 'wager'
+            ? 'Points at risk'
+            : `${roundTypeLabel(type)} rules`;
     roundIntroCopy.textContent = content.copy;
     roundIntroPanel.dataset.roundType = type;
 
@@ -2622,6 +2732,18 @@ async function initialiseHostFirebase() {
         }
       });
     }
+  }
+
+  function renderHostWagerSelection() {
+    const questionIndex = currentQuestionIndex();
+    const location = questionLocationForIndex(questionIndex);
+    const totalQuestions = totalQuestionCount();
+    const round = location?.round || roundForStandardIndex(standardQuestionIndexFor(questionIndex));
+    wagerProgressLabel.textContent = totalQuestions > 0
+      ? `Round ${round} · Wager · Question ${questionIndex + 1} of ${totalQuestions}`
+      : `Round ${round} · Wager`;
+    renderWagerSelectionBoard();
+    renderWagerCountdown();
   }
 
   function renderHostQuestion() {
@@ -2856,6 +2978,7 @@ async function initialiseHostFirebase() {
       renderSpecialistRows(specialistRevealBoard, rows);
       renderSpecialistDistributions(hostAnswerDistribution);
       renderSpecialistNumericRevealLists(hostNumericRevealList);
+      renderWagerResults(hostWagerResults, null);
       renderLeaderboard(revealLeaderboard);
       return;
     }
@@ -2897,6 +3020,7 @@ async function initialiseHostFirebase() {
       renderNumericRevealList(hostNumericRevealList, null, liveReveal || packQuestion);
     }
     revealExplanation.textContent = liveReveal?.explanation || packQuestion?.explanation || 'No explanation is available for this question.';
+    renderWagerResults(hostWagerResults, liveReveal?.wagerResults);
     renderLeaderboard(revealLeaderboard);
   }
 
@@ -2935,7 +3059,7 @@ async function initialiseHostFirebase() {
     if (hostSoundSignature !== soundSignature) {
       hostSoundSignature = soundSignature;
       hostAudio.startMusic();
-      if (state === 'question') {
+      if (state === 'question' || state === 'wager-select') {
         hostAudio.play('question');
       } else if (state === 'reveal') {
         hostAudio.play('reveal');
@@ -2954,6 +3078,9 @@ async function initialiseHostFirebase() {
     if (state === 'question') {
       showState('question');
       renderHostQuestion();
+    } else if (state === 'wager-select') {
+      showState('wager-select');
+      renderHostWagerSelection();
     } else if (state === 'round-intro') {
       showState('round-intro');
       renderHostRoundIntro();
@@ -2992,6 +3119,7 @@ async function initialiseHostFirebase() {
     const inQuestion = Boolean(activeRoomCode && state === 'question');
     const inReveal = Boolean(activeRoomCode && state === 'reveal');
     const inRoundIntro = Boolean(activeRoomCode && state === 'round-intro');
+    const inWagerSelect = Boolean(activeRoomCode && state === 'wager-select');
     const mustRevealNow = inQuestion && shouldRevealAfterQuestion(questionIndex);
     const revealIndex = Number.isInteger(liveMeta?.revealIndex) ? liveMeta.revealIndex : questionIndex;
     const revealThrough = Number.isInteger(liveMeta?.revealThrough) ? liveMeta.revealThrough : questionIndex;
@@ -3000,7 +3128,7 @@ async function initialiseHostFirebase() {
     startGameButton.textContent = state === 'specialist-select' ? 'Start specialist round' : 'Start game';
     revealAnswerButton.disabled = !mustRevealNow;
     revealAnswerButton.textContent = activeRevealMode() === 'question' ? 'Reveal answer' : 'Reveal answers';
-    nextQuestionButton.disabled = !(inRoundIntro || (inQuestion && !mustRevealNow) || inReveal);
+    nextQuestionButton.disabled = !(inRoundIntro || inWagerSelect || (inQuestion && !mustRevealNow) || inReveal);
     automationPauseButton.disabled = !(activeRoomCode && activeAutomationMode() !== 'manual' && state !== 'finished');
     automationPauseButton.textContent = liveMeta?.automationPaused === true ? 'Resume auto-flow' : 'Pause auto-flow';
     endSessionButton.disabled = !activeRoomCode;
@@ -3008,6 +3136,8 @@ async function initialiseHostFirebase() {
 
     if (inRoundIntro) {
       nextQuestionButton.textContent = 'Start round';
+    } else if (inWagerSelect) {
+      nextQuestionButton.textContent = 'Start question';
     } else if (inReveal && revealIndex < revealThrough) {
       nextQuestionButton.textContent = 'Next answer';
     } else if (totalQuestions > 0 && questionIndex >= totalQuestions - 1) {
@@ -3028,6 +3158,7 @@ async function initialiseHostFirebase() {
     await update(ref(firebaseDatabase), {
       [`sessions/${activeRoomCode}/meta/state`]: 'finished',
       [`sessions/${activeRoomCode}/meta/questionEndsAt`]: null,
+      [`sessions/${activeRoomCode}/meta/wagerEndsAt`]: null,
       [`sessions/${activeRoomCode}/meta/revealIndex`]: null,
       [`sessions/${activeRoomCode}/meta/revealThrough`]: null,
       [`sessions/${activeRoomCode}/meta/roundIntroRound`]: null,
@@ -3054,8 +3185,16 @@ async function initialiseHostFirebase() {
     return 500 + Math.round(500 * remainingRatio);
   }
 
-  function pointsForAnswer(uid, player, answer, question, questionAnswers, timing, scoringMode, questionIndex, players, meta = liveMeta) {
-    if (!answerIsWinning(uid, player, answer, question, questionAnswers, players, questionIndex, meta)) {
+  function pointsForAnswer(uid, player, answer, question, questionAnswers, timing, scoringMode, questionIndex, players, meta = liveMeta, scoreBefore = 0) {
+    const winning = answerIsWinning(uid, player, answer, question, questionAnswers, players, questionIndex, meta);
+    if (roundTypeForQuestionIndex(questionIndex, meta) === 'wager') {
+      const wager = normalizeWagerAmount(answer?.wager, wagerCapForScore(scoreBefore));
+      if (wager <= 0) {
+        return 0;
+      }
+      return winning ? wager : -wager;
+    }
+    if (!winning) {
       return 0;
     }
     const points = pointsForWinningAnswer(answer, timing, scoringMode);
@@ -3072,6 +3211,7 @@ async function initialiseHostFirebase() {
 
   function scoreUpdatesThrough(pack, players, answers, throughIndex, questionTiming = {}, scoringMode = 'fixed', meta = liveMeta) {
     const updates = {};
+    const wagerResults = [];
 
     Object.entries(players || {}).forEach(([uid, player]) => {
       let total = 0;
@@ -3079,10 +3219,12 @@ async function initialiseHostFirebase() {
       const roundPoints = {};
       for (let index = 0; index <= throughIndex; index += 1) {
         const question = questionForPlayerAt(pack, index, player, meta);
+        const answer = answers?.[index]?.[uid];
+        const scoreBefore = total;
         const points = pointsForAnswer(
           uid,
           player,
-          answers?.[index]?.[uid],
+          answer,
           question,
           answers?.[index],
           questionTiming?.[index],
@@ -3090,11 +3232,25 @@ async function initialiseHostFirebase() {
           index,
           players,
           meta,
+          scoreBefore,
         );
         total += points;
         questionPoints[String(index)] = points;
         const roundKey = scoreRoundKeyForQuestionIndex(index, meta);
         roundPoints[roundKey] = (roundPoints[roundKey] || 0) + points;
+
+        if (index === throughIndex && roundTypeForQuestionIndex(index, meta) === 'wager') {
+          wagerResults.push({
+            uid,
+            name: player?.name || 'Player',
+            avatarId: player?.avatarId || '',
+            avatarColor: player?.avatarColor || '',
+            joinedAt: player?.joinedAt || 0,
+            wager: normalizeWagerAmount(answer?.wager, wagerCapForScore(scoreBefore)),
+            points,
+            won: points > 0,
+          });
+        }
       }
 
       const lastAwarded = questionPoints[String(throughIndex)] || 0;
@@ -3108,7 +3264,8 @@ async function initialiseHostFirebase() {
       };
     });
 
-    return updates;
+    wagerResults.sort((a, b) => (a.joinedAt - b.joinedAt) || a.name.localeCompare(b.name));
+    return { updates, wagerResults };
   }
 
   async function revealQuestionAt(questionIndex, revealThrough) {
@@ -3125,6 +3282,15 @@ async function initialiseHostFirebase() {
     const players = playersSnapshot.val() || {};
     const answers = answersSnapshot.val() || {};
     const sessionMeta = metaSnapshot.val() || liveMeta || {};
+    const scoringResult = scoreUpdatesThrough(
+      pack,
+      players,
+      answers,
+      questionIndex,
+      sessionMeta.questionTiming || {},
+      activeScoringMode(sessionMeta),
+      sessionMeta,
+    );
     const specialistRevealItem = isSpecialistQuestionIndex(questionIndex, sessionMeta);
     const now = serverNow();
     const updates = {
@@ -3134,6 +3300,7 @@ async function initialiseHostFirebase() {
       [`sessions/${activeRoomCode}/meta/revealThrough`]: revealThrough,
       [`sessions/${activeRoomCode}/meta/nextRevealIndex`]: questionIndex + 1,
       [`sessions/${activeRoomCode}/meta/questionEndsAt`]: null,
+      [`sessions/${activeRoomCode}/meta/wagerEndsAt`]: null,
       [`sessions/${activeRoomCode}/meta/updatedAt`]: now,
     };
 
@@ -3165,23 +3332,16 @@ async function initialiseHostFirebase() {
         answers?.[questionIndex],
         players,
         null,
-        { questionIndex, round: roundForStandardIndex(standardIndex, sessionMeta) },
+        {
+          questionIndex,
+          round: roundForStandardIndex(standardIndex, sessionMeta),
+          ...(scoringResult.wagerResults.length > 0 ? { wagerResults: scoringResult.wagerResults } : {}),
+        },
       );
       updates[`sessions/${activeRoomCode}/specialistReveal`] = null;
     }
 
-    Object.assign(
-      updates,
-      scoreUpdatesThrough(
-        pack,
-        players,
-        answers,
-        questionIndex,
-        sessionMeta.questionTiming || {},
-        activeScoringMode(sessionMeta),
-        sessionMeta,
-      ),
-    );
+    Object.assign(updates, scoringResult.updates);
 
     await update(ref(firebaseDatabase), updates);
   }
@@ -3198,6 +3358,40 @@ async function initialiseHostFirebase() {
 
   function shouldIntroduceRoundQuestion(questionIndex) {
     return questionLocationForIndex(questionIndex)?.firstInRound === true;
+  }
+
+  async function startWagerSelection(questionIndex) {
+    if (!activeRoomCode) {
+      return;
+    }
+
+    const now = serverNow();
+    await update(ref(firebaseDatabase), {
+      [`sessions/${activeRoomCode}/publicQuestion`]: null,
+      [`sessions/${activeRoomCode}/specialistPublicQuestions`]: null,
+      [`sessions/${activeRoomCode}/reveal`]: null,
+      [`sessions/${activeRoomCode}/specialistReveal`]: null,
+      [`sessions/${activeRoomCode}/meta/state`]: 'wager-select',
+      [`sessions/${activeRoomCode}/meta/questionMode`]: 'standard',
+      [`sessions/${activeRoomCode}/meta/questionIndex`]: questionIndex,
+      [`sessions/${activeRoomCode}/meta/questionKey`]: String(questionIndex),
+      [`sessions/${activeRoomCode}/meta/questionEndsAt`]: null,
+      [`sessions/${activeRoomCode}/meta/wagerEndsAt`]: now + (WAGER_SELECTION_SECONDS * 1000),
+      [`sessions/${activeRoomCode}/meta/revealIndex`]: null,
+      [`sessions/${activeRoomCode}/meta/revealThrough`]: null,
+      [`sessions/${activeRoomCode}/meta/roundIntroRound`]: null,
+      [`sessions/${activeRoomCode}/meta/roundIntroType`]: null,
+      [`sessions/${activeRoomCode}/meta/roundIntroEndsAt`]: null,
+      [`sessions/${activeRoomCode}/meta/updatedAt`]: now,
+    });
+  }
+
+  async function startQuestionOrWager(questionIndex) {
+    if (roundTypeForQuestionIndex(questionIndex) === 'wager') {
+      await startWagerSelection(questionIndex);
+      return;
+    }
+    await startQuestion(questionIndex);
   }
 
   async function startRoundIntro(questionIndex) {
@@ -3219,6 +3413,7 @@ async function initialiseHostFirebase() {
       [`sessions/${activeRoomCode}/meta/questionIndex`]: questionIndex,
       [`sessions/${activeRoomCode}/meta/questionKey`]: null,
       [`sessions/${activeRoomCode}/meta/questionEndsAt`]: null,
+      [`sessions/${activeRoomCode}/meta/wagerEndsAt`]: null,
       [`sessions/${activeRoomCode}/meta/roundIntroRound`]: round,
       [`sessions/${activeRoomCode}/meta/roundIntroType`]: roundType,
       [`sessions/${activeRoomCode}/meta/roundIntroEndsAt`]: now + ROUND_INTRO_MS,
@@ -3243,7 +3438,7 @@ async function initialiseHostFirebase() {
       await startRoundIntro(questionIndex);
       return;
     }
-    await startQuestion(questionIndex);
+    await startQuestionOrWager(questionIndex);
   }
 
   async function advanceGame(meta = liveMeta) {
@@ -3265,8 +3460,13 @@ async function initialiseHostFirebase() {
       return;
     }
 
-    if (state === 'round-intro') {
+    if (state === 'wager-select') {
       await startQuestion(questionIndex);
+      return;
+    }
+
+    if (state === 'round-intro') {
+      await startQuestionOrWager(questionIndex);
       return;
     }
 
@@ -3375,6 +3575,7 @@ async function initialiseHostFirebase() {
       [`sessions/${activeRoomCode}/meta/questionMode`]: specialistQuestion ? 'specialist' : 'standard',
       [`sessions/${activeRoomCode}/meta/questionIndex`]: questionIndex,
       [`sessions/${activeRoomCode}/meta/questionKey`]: String(questionIndex),
+      [`sessions/${activeRoomCode}/meta/wagerEndsAt`]: null,
       [`sessions/${activeRoomCode}/meta/questionEndsAt`]: questionEndsAt,
       [`sessions/${activeRoomCode}/meta/questionTiming/${questionIndex}`]: {
         startedAt: now,
@@ -3444,6 +3645,7 @@ async function initialiseHostFirebase() {
       [`sessions/${activeRoomCode}/meta/questionIndex`]: questionIndex,
       [`sessions/${activeRoomCode}/meta/questionKey`]: null,
       [`sessions/${activeRoomCode}/meta/questionEndsAt`]: null,
+      [`sessions/${activeRoomCode}/meta/wagerEndsAt`]: null,
       [`sessions/${activeRoomCode}/meta/revealIndex`]: null,
       [`sessions/${activeRoomCode}/meta/revealThrough`]: null,
       [`sessions/${activeRoomCode}/meta/roundIntroRound`]: null,
@@ -3468,6 +3670,7 @@ async function initialiseHostFirebase() {
       await update(ref(firebaseDatabase), {
         [`sessions/${endingRoomCode}/meta/state`]: 'finished',
         [`sessions/${endingRoomCode}/meta/questionEndsAt`]: null,
+        [`sessions/${endingRoomCode}/meta/wagerEndsAt`]: null,
         [`sessions/${endingRoomCode}/meta/updatedAt`]: now,
       });
     }
@@ -3497,6 +3700,7 @@ async function initialiseHostFirebase() {
       meta.revealIndex ?? '',
       meta.revealThrough ?? '',
       meta.questionEndsAt ?? '',
+      meta.wagerEndsAt ?? '',
       meta.roundIntroEndsAt ?? '',
     ].join(':');
   }
@@ -3544,7 +3748,7 @@ async function initialiseHostFirebase() {
       if (roundIntroStepKey(meta) !== stepKey) {
         return;
       }
-      await startQuestion(Number.isInteger(meta.questionIndex) ? meta.questionIndex : 0);
+      await startQuestionOrWager(Number.isInteger(meta.questionIndex) ? meta.questionIndex : 0);
     } catch (error) {
       showRoomError(packOperationError(error));
     } finally {
@@ -3593,6 +3797,24 @@ async function initialiseHostFirebase() {
     if (state === 'specialist-select') {
       const updatedAt = Number.isFinite(liveMeta.updatedAt) ? liveMeta.updatedAt : 0;
       if (!allConnectedPlayersSelected() || serverNow() < updatedAt + AUTOMATION_QUESTION_GAP_MS) {
+        return;
+      }
+      const stepKey = automationStepKey(liveMeta);
+      if (stepKey !== automationLastStepKey) {
+        automationLastStepKey = stepKey;
+        void runAutomationStep(stepKey, { ...liveMeta });
+      }
+      return;
+    }
+
+    if (state === 'wager-select') {
+      const { expected, submitted, entries, answers } = wagerProgress();
+      const latestWagerAt = Math.max(0, ...entries.map(([uid]) => Number(answers?.[uid]?.wageredAt) || 0));
+      const allWagered = expected > 0 && submitted >= expected;
+      const endsAt = Number(liveMeta.wagerEndsAt);
+      const wageringExpired = Number.isFinite(endsAt) && serverNow() >= endsAt + AUTOMATION_QUESTION_GAP_MS;
+      const readyAfterAllWagers = allWagered && serverNow() >= latestWagerAt + 1200;
+      if (!readyAfterAllWagers && !wageringExpired) {
         return;
       }
       const stepKey = automationStepKey(liveMeta);
@@ -3803,6 +4025,9 @@ async function initialiseHostFirebase() {
         renderAnswerProgress();
         if ((liveMeta?.state || 'lobby') === 'question' && isSpecialistQuestionIndex(currentQuestionIndex())) {
           renderSpecialistQuestionBoard();
+        }
+        if ((liveMeta?.state || 'lobby') === 'wager-select') {
+          renderWagerSelectionBoard();
         }
         renderRoomStatus();
       },
@@ -4171,6 +4396,7 @@ async function initialiseHostFirebase() {
 
   window.setInterval(() => {
     renderHostCountdown();
+    renderWagerCountdown();
     maybeAutomateGame();
   }, 250);
 

@@ -79,9 +79,10 @@ Recommended states stored under `sessions/{roomCode}/meta/state`:
 1. `lobby` — players may join; host can start the game.
 2. `specialist-select` — players independently choose a specialist subject when that optional round is enabled.
 3. `round-intro` — a synchronized theatrical transition introduces the next standard round while answers are closed.
-4. `question` — public question is visible and answers are accepted.
-5. `reveal` — correct answer and scoring outcome are shown.
-6. `finished` — final leaderboard is shown.
+4. `wager-select` — players secretly choose stake amounts before a wager question is shown.
+5. `question` — public question is visible and answers are accepted.
+6. `reveal` — correct answer and scoring outcome are shown.
+7. `finished` — final leaderboard is shown.
 
 The host is the only client allowed to transition these states.
 
@@ -127,13 +128,14 @@ sessions/
     meta/
       hostUid: string
       packId: string
-      state: lobby | specialist-select | round-intro | question | reveal | finished
+      state: lobby | specialist-select | round-intro | wager-select | question | reveal | finished
       questionMode: standard | specialist, optional
       questionIndex: number
       questionKey: string, optional
       questionEndsAt: timestamp, optional
+      wagerEndsAt: timestamp, optional
       roundIntroRound: number, optional
-      roundIntroType: standard | lightning | double-points | true-false | specialist, optional
+      roundIntroType: standard | lightning | double-points | true-false | wager | specialist, optional
       roundIntroEndsAt: timestamp, optional
       revealMode: question | round | game
       automationMode: manual | questions | full
@@ -145,10 +147,10 @@ sessions/
       questionCount: number
       roundCount: number
       roundTypes/
-        ROUND_INDEX: standard | lightning | double-points | true-false | specialist
+        ROUND_INDEX: standard | lightning | double-points | true-false | wager | specialist
       roundConfigs/
         ROUND_INDEX/
-          type: standard | lightning | double-points | true-false | specialist
+          type: standard | lightning | double-points | true-false | wager | specialist
           questionCount: number
       specialistEnabled: boolean
       specialistPackId: string, optional legacy single-source key
@@ -264,6 +266,8 @@ sessions/
           choice: number, multiple-choice only
           value: number, closest-number only
           submittedAt: timestamp
+          wager: number, wager rounds only
+          wageredAt: timestamp, wager rounds only
 
     scores/
       PLAYER_UID/
@@ -313,6 +317,14 @@ Because only approved hosts can create sessions, room-code guessing mainly expos
 3. After the short intro pause (or when the host chooses **Start round**), the host writes the question text/options to `publicQuestion`.
 4. Host updates `meta/state` to `question` and writes `questionIndex`, string `questionKey`, and `questionEndsAt`. `questionEndsAt` uses the room-level `questionTimeLimitSeconds` override when present, otherwise the question's pack-defined `timeLimitSeconds`.
 5. Player clients subscribe to these public nodes and render large True/False buttons, four multiple-choice buttons, or the closest-number input.
+
+### Running a wager round
+
+1. A wager round begins with the normal round introduction, then enters `wager-select` before the question is published. Players choose whole-number stakes for up to 15 seconds while `meta.wagerEndsAt` is active; the host may start the question early and full automation starts it when all connected players have staked.
+2. Stakes are stored in the same private `answers/{questionIndex}/{uid}` object as the later answer, using `wager` and `wageredAt`. Rules allow stake writes only during `wager-select`; when the state changes to `question`, the player client uses an update so the answer is added without altering the locked wager.
+3. The player-facing cap is the greater of the player's current score and 500 points. To make that score meaningful, any pending per-round/per-game reveal batch is forced before the first wager round begins. The host recalculates and clamps stakes against the score immediately before the wager question.
+4. Correct answers gain exactly the stake; wrong or missing answers lose it. Zero is allowed and has no scoring effect. Wager rounds always reveal immediately and are not multiplied by Lightning or Double Points rules.
+5. Reveal payloads include public `wagerResults` rows with display name/avatar, stake, signed points, and outcome so the TV can show the result without exposing private answer data.
 
 ### Running a specialist-subject round
 

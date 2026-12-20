@@ -141,7 +141,7 @@ When creating a room, the host chooses:
 - how many rounds the game should have and what type each round uses;
 - whether to reset usage history for the selected pack.
 
-The total standard-question count is the sum of the per-round counts for non-specialist rounds. The app shuffles all currently unused standard questions without replacement and stores the selected question IDs in `sessions/{roomCode}/meta.questionOrder`. The room then uses that order instead of the pack's original ordering. Dynamic rounds are calculated from the configured round count, so per-round reveal still has meaningful boundaries. Each round can be Standard, Lightning, Double Points, True/False, or one permitted Specialist round.
+The total standard-question count is the sum of the per-round counts for non-specialist rounds. The app shuffles all currently unused standard questions without replacement and stores the selected question IDs in `sessions/{roomCode}/meta.questionOrder`. The room then uses that order instead of the pack's original ordering. Dynamic rounds are calculated from the configured round count, so per-round reveal still has meaningful boundaries. Each round can be Standard, Lightning, Double Points, True/False, Wager, or one permitted Specialist round. Wager rounds draw from the general unused question pool.
 
 Usage memory is host-level and stored under `hostPackUsage/{hostUid}/{packId}/{questionId}`. A question is written there only after it is publicly shown in a room. Abandoned lobbies therefore do not consume questions. The host can delete the standard pack's usage node through the standard reset control, or the selected specialist sources' usage nodes through the specialist reset control, when they want the full pack available again.
 
