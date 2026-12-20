@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#07101f">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Quiz-Time Packs">
+  <link rel="icon" href="assets/icons/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+  <link rel="manifest" href="site.webmanifest">
+  <title>Question packs — Quiz-Time</title>
+  <meta name="description" content="Host-only Quiz-Time question-pack authoring and maintenance.">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body class="packs-body">
+  <header class="app-header">
+    <a class="brand-lockup" href="index.html" aria-label="Quiz-Time home">
+      <span class="brand-mark">QT</span>
+      <span>Quiz-Time Packs</span>
+    </a>
+    <div class="header-actions">
+      <span class="status-pill">Host-only pack manager</span>
+      <a class="button button--ghost button--small" href="host.html">Host console</a>
+      <a class="button button--ghost button--small" href="index.html">Back home</a>
+    </div>
+  </header>
+
+  <main class="packs-shell">
+    <section class="control-card packs-auth-card" id="packs-auth-card" aria-labelledby="packs-auth-title">
+      <p class="eyebrow">Question packs</p>
+      <h1 id="packs-auth-title">Author and maintain packs.</h1>
+      <p>Sign in with the host account to edit standard questions, validate imports, find duplicates, export backups, and maintain host-only question packs.</p>
+
+      <form class="auth-form" id="packs-signin-form">
+        <label for="packs-email">Email</label>
+        <input id="packs-email" name="email" type="email" autocomplete="email" required>
+        <label for="packs-password">Password</label>
+        <input id="packs-password" name="password" type="password" autocomplete="current-password" required>
+        <button class="button button--primary" type="submit" id="packs-email-signin-button">Sign in</button>
+      </form>
+      <div class="control-stack auth-secondary-actions">
+        <button class="button button--ghost" type="button" id="packs-google-signin-button">Sign in with Google</button>
+      </div>
+      <p class="form-error" id="packs-auth-error" role="alert" hidden></p>
+      <p class="pack-status" id="packs-auth-diagnostic">Loading Firebase</p>
+    </section>
+
+    <section class="packs-manager" id="packs-manager" hidden aria-labelledby="packs-manager-title">
+      <div class="packs-manager-header control-card">
+        <div>
+          <p class="eyebrow">Question packs</p>
+          <h1 id="packs-manager-title">Pack manager</h1>
+          <p>Structured editing covers standard questions. Specialist rounds, picture metadata, and advanced structures are preserved and can be edited in the JSON editor.</p>
+        </div>
+        <div class="packs-toolbar">
+          <button class="button button--secondary" type="button" id="new-pack-button">New pack</button>
+          <button class="button button--secondary" type="button" id="import-packs-button">Import files</button>
+          <button class="button button--ghost" type="button" id="refresh-packs-button">Refresh</button>
+          <button class="button button--ghost" type="button" id="packs-signout-button">Sign out</button>
+        </div>
+      </div>
+
+      <input id="packs-import-input" type="file" accept="application/json,.json" multiple hidden>
+
+      <section class="control-card import-review" id="import-review" hidden aria-labelledby="import-review-title">
+        <div class="import-review-header">
+          <div>
+            <h2 id="import-review-title">Import review</h2>
+            <p>Valid files import together. Invalid files are skipped. Existing pack IDs are never replaced unless you explicitly allow it.</p>
+          </div>
+          <button class="button button--ghost button--small" type="button" id="cancel-import-button">Cancel</button>
+        </div>
+        <div class="import-candidate-list" id="import-candidate-list"></div>
+        <label class="overwrite-check" id="overwrite-import-label" hidden>
+          <input type="checkbox" id="overwrite-import-checkbox">
+          <span>Replace the existing packs listed above. Export a backup first if you may need the old versions.</span>
+        </label>
+        <div class="packs-toolbar import-actions">
+          <button class="button button--primary" type="button" id="confirm-import-button">Import valid packs</button>
+        </div>
+      </section>
+
+      <div class="packs-layout">
+        <aside class="control-card pack-list-panel" aria-labelledby="pack-list-title">
+          <h2 id="pack-list-title">Stored packs</h2>
+          <p class="pack-status" id="packs-list-status">Loading packs…</p>
+          <div class="pack-list" id="pack-list"></div>
+        </aside>
+
+        <section class="control-card pack-editor-panel" id="pack-editor-panel" hidden aria-labelledby="pack-editor-title">
+          <div class="pack-editor-header">
+            <div>
+              <p class="eyebrow" id="editor-mode-label">Editing</p>
+              <h2 id="pack-editor-title">Question pack</h2>
+            </div>
+            <div class="packs-toolbar">
+              <button class="button button--primary" type="button" id="save-pack-button">Save pack</button>
+              <button class="button button--secondary" type="button" id="duplicate-pack-button">Duplicate</button>
+              <button class="button button--ghost" type="button" id="export-pack-button">Export JSON</button>
+              <button class="button button--ghost pack-danger-button" type="button" id="delete-pack-button">Delete</button>
+            </div>
+          </div>
+
+          <div class="pack-metadata-grid">
+            <label>Pack ID
+              <input id="pack-id-input" type="text" autocomplete="off" spellcheck="false" maxlength="64">
+            </label>
+            <label>Title
+              <input id="pack-title-input" type="text" maxlength="120">
+            </label>
+            <label>Version
+              <input id="pack-version-input" type="number" min="1" step="1">
+            </label>
+            <label class="pack-description-label">Description
+              <input id="pack-description-input" type="text" maxlength="240">
+            </label>
+          </div>
+
+          <div class="pack-validation-panel" id="pack-validation-panel" aria-live="polite"></div>
+          <p class="form-error" id="packs-editor-error" role="alert" hidden></p>
+          <p class="pack-status" id="packs-editor-status"></p>
+
+          <div class="question-workspace">
+            <div class="question-list-column">
+              <div class="question-list-header">
+                <h3>Standard questions</h3>
+                <button class="button button--secondary button--small" type="button" id="add-question-button">Add question</button>
+              </div>
+              <div class="question-list" id="question-list"></div>
+            </div>
+
+            <form class="question-editor" id="question-editor">
+              <div class="question-editor-header">
+                <h3 id="question-editor-title">Question</h3>
+                <div class="question-order-actions">
+                  <button class="button button--ghost button--small" type="button" id="move-question-up-button">Up</button>
+                  <button class="button button--ghost button--small" type="button" id="move-question-down-button">Down</button>
+                  <button class="button button--ghost button--small" type="button" id="duplicate-question-button">Duplicate</button>
+                  <button class="button button--ghost button--small pack-danger-button" type="button" id="delete-question-button">Delete</button>
+                </div>
+              </div>
+
+              <div class="question-field-grid">
+                <label>Type
+                  <select id="question-type-input">
+                    <option value="multiple-choice">Multiple choice</option>
+                    <option value="true-false">True/false</option>
+                    <option value="closest-number">Closest number</option>
+                  </select>
+                </label>
+                <label>Question ID
+                  <input id="question-id-input" type="text" autocomplete="off" spellcheck="false" maxlength="64">
+                </label>
+                <label>Timer seconds
+                  <input id="question-time-input" type="number" min="5" max="120" step="1">
+                </label>
+              </div>
+
+              <label class="question-wide-field">Question text
+                <textarea id="question-text-input" rows="3" maxlength="500"></textarea>
+              </label>
+
+              <div class="question-type-fields" data-question-type="multiple-choice">
+                <div class="option-grid">
+                  <label>Answer A<input id="question-option-0" type="text" maxlength="160"></label>
+                  <label>Answer B<input id="question-option-1" type="text" maxlength="160"></label>
+                  <label>Answer C<input id="question-option-2" type="text" maxlength="160"></label>
+                  <label>Answer D<input id="question-option-3" type="text" maxlength="160"></label>
+                </div>
+                <label>Correct answer
+                  <select id="question-correct-index-input">
+                    <option value="0">A</option>
+                    <option value="1">B</option>
+                    <option value="2">C</option>
+                    <option value="3">D</option>
+                  </select>
+                </label>
+              </div>
+
+              <div class="question-type-fields" data-question-type="true-false" hidden>
+                <label>Correct answer
+                  <select id="question-correct-boolean-input">
+                    <option value="true">True</option>
+                    <option value="false">False</option>
+                  </select>
+                </label>
+              </div>
+
+              <div class="question-type-fields question-number-grid" data-question-type="closest-number" hidden>
+                <label>Correct number<input id="question-correct-number-input" type="number" step="any"></label>
+                <label>Minimum hint<input id="question-min-input" type="number" step="any"></label>
+                <label>Maximum hint<input id="question-max-input" type="number" step="any"></label>
+                <label>Decimal places<input id="question-decimals-input" type="number" min="0" max="3" step="1"></label>
+                <label>Unit<input id="question-unit-input" type="text" maxlength="40"></label>
+              </div>
+
+              <label class="question-wide-field">Explanation shown after reveal
+                <textarea id="question-explanation-input" rows="2" maxlength="500"></textarea>
+              </label>
+            </form>
+          </div>
+
+          <div class="specialist-summary" id="specialist-summary" hidden></div>
+
+          <details class="advanced-json-panel">
+            <summary>Advanced JSON editor</summary>
+            <p>Use this for specialist rounds, picture metadata, or structural edits. Apply JSON replaces the current draft after parsing; validation still runs before saving.</p>
+            <div class="packs-toolbar">
+              <button class="button button--ghost button--small" type="button" id="copy-draft-json-button">Copy current draft into editor</button>
+              <button class="button button--secondary button--small" type="button" id="apply-json-button">Apply JSON to draft</button>
+            </div>
+            <textarea id="pack-json-input" rows="14" spellcheck="false"></textarea>
+          </details>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="js/packs.js"></script>
+</body>
+</html>

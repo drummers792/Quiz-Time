@@ -1880,12 +1880,16 @@ async function initialiseHostFirebase() {
         if (validatedPacks.some(([packId]) => packId === validation.pack.id)) {
           throw new Error(`Two selected files use the question-pack id “${validation.pack.id}”.`);
         }
+        if (loadedPacks.has(validation.pack.id)) {
+          throw new Error(`A stored pack already uses the id “${validation.pack.id}”. Open the pack manager to review or replace it safely.`);
+        }
         validatedPacks.push([validation.pack.id, validation.pack]);
       }
 
-      for (const [packId, pack] of validatedPacks) {
-        await set(ref(firebaseDatabase, `questionPacks/${packId}`), pack);
-      }
+      await update(
+        ref(firebaseDatabase),
+        Object.fromEntries(validatedPacks.map(([packId, pack]) => [`questionPacks/${packId}`, pack])),
+      );
 
       packStatus.textContent = validatedPacks.length === 1
         ? `Imported “${validatedPacks[0][1].title}”. Refreshing packs…`
