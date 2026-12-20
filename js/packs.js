@@ -657,8 +657,7 @@ async function savePack() {
   try {
     await firebaseApi.set(firebaseApi.ref(firebaseApi.firebaseDatabase, `questionPacks/${targetId}`), pack);
     draftDirty = false;
-    setEditorStatus(`Saved “${pack.title}”.`);
-    await loadPacks({ selectKey: targetId, forceSelect: true });
+    await loadPacks({ selectKey: targetId, forceSelect: true, statusMessage: `Saved “${pack.title}”.` });
   } catch (error) {
     showEditorError(friendlyDatabaseError(error));
   } finally {
@@ -684,8 +683,7 @@ async function duplicatePack() {
   duplicatePackButton.disabled = true;
   try {
     await firebaseApi.set(firebaseApi.ref(firebaseApi.firebaseDatabase, `questionPacks/${copy.id}`), validation.pack);
-    setEditorStatus(`Duplicated as “${copy.title}”.`);
-    await loadPacks({ selectKey: copy.id, forceSelect: true });
+    await loadPacks({ selectKey: copy.id, forceSelect: true, statusMessage: `Duplicated as “${copy.title}”.` });
   } catch (error) {
     showEditorError(friendlyDatabaseError(error));
   } finally {
@@ -892,7 +890,7 @@ async function confirmImport() {
   }
 }
 
-async function loadPacks({ selectKey = '', forceSelect = false } = {}) {
+async function loadPacks({ selectKey = '', forceSelect = false, statusMessage = '' } = {}) {
   if (!firebaseApi || !activeUser) {
     return;
   }
@@ -932,6 +930,9 @@ async function loadPacks({ selectKey = '', forceSelect = false } = {}) {
       draftPack = null;
       draftDirty = false;
       renderEditor();
+    }
+    if (statusMessage) {
+      setEditorStatus(statusMessage);
     }
   } catch (error) {
     packListStatus.textContent = 'Question packs could not be loaded.';
