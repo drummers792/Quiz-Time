@@ -149,11 +149,20 @@
         </div>
 
         <div class="stage-state" data-state-panel="finished" hidden>
+          <div class="finale-confetti" aria-hidden="true">
+            <span></span><span></span><span></span><span></span><span></span><span></span>
+            <span></span><span></span><span></span><span></span><span></span><span></span>
+          </div>
           <p class="stage-kicker">Final results</p>
           <h1 class="stage-title" id="finished-title">Quiz-Time finished.</h1>
           <p class="stage-copy" id="finished-copy">Final scores are calculated from correct answers in this room.</p>
 
-          <ol class="leaderboard" id="finished-leaderboard" aria-label="Final leaderboard"></ol>
+          <div class="final-podium" id="final-podium" aria-label="Winners podium" hidden></div>
+          <div class="final-podium-rest" id="final-podium-rest" aria-label="Remaining final positions" hidden></div>
+          <details class="final-score-details">
+            <summary>Full score breakdown</summary>
+            <ol class="leaderboard final-score-list" id="finished-leaderboard" aria-label="Final leaderboard"></ol>
+          </details>
         </div>
 
         <div class="host-presenter" data-pose="idle" aria-label="Buzz, the virtual quiz host">

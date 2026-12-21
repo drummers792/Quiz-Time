@@ -18,6 +18,7 @@ The original MVP milestones have been completed, along with these later presenta
 - phone-based host remote control, with the TV browser remaining authoritative for timing, scoring, reveal execution, and automation;
 - question-pack authoring and management, including structured standard-question editing, pack-level numbered question-ID allocation, per-file import validation, duplicate detection, JSON export, duplication, and safeguarded replacement/deletion;
 - automatic host-operated cleanup of inactive indexed sessions, plus optional Firebase App Check client initialization for a staged reCAPTCHA Enterprise rollout.
+- showtime presentation polish, including a finale podium ceremony, circular countdown urgency, question/reveal choreography, animated answer distribution, and leaderboard score/rank movement.
 
 ### Immediate operational follow-ups
 
@@ -25,6 +26,15 @@ The original MVP milestones have been completed, along with these later presenta
 - To activate App Check, create and register a score-based reCAPTCHA Enterprise key, copy the public site key into `js/firebase-config.js`, deploy the site, monitor App Check metrics, and only then enforce Realtime Database access in the Firebase console.
 - Hard-refresh the deployed host/player pages and run one live smoke game after rules publication.
 - Import and validate the real standard and specialist question packs in the pack manager when their generation work is ready.
+
+### Presentation polish roadmap
+
+Recommended order after the presentation audit:
+
+1. **Phase A — showtime polish (implemented)** — finale ceremony, circular timer urgency, answer/reveal choreography, animated answer distribution, and leaderboard score movement.
+2. **Phase B — phone experience polish** — player selection/reveal reactions, winner feedback, avatar and lobby presentation, and optional haptics.
+3. **Phase C — host presentation operations** — auto-fading presentation controls, clearer host-sidebar grouping, destructive-action separation, and remote-control hierarchy.
+4. **Phase D — audio/visual refinement** — effect remastering, additional stingers, distinct round-type visual treatments, and picture-question composition. Music replacement remains paused.
 
 ### Remaining feature roadmap
 

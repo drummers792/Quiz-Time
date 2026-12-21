@@ -528,6 +528,9 @@ const revealExplanation = document.querySelector('#reveal-explanation');
 const revealLeaderboard = document.querySelector('#reveal-leaderboard');
 const finishedTitle = document.querySelector('#finished-title');
 const finishedCopy = document.querySelector('#finished-copy');
+const finalPodium = document.querySelector('#final-podium');
+const finalPodiumRest = document.querySelector('#final-podium-rest');
+const finalScoreDetails = document.querySelector('.final-score-details');
 const finishedLeaderboard = document.querySelector('#finished-leaderboard');
 const roundIntroPanel = document.querySelector('.round-intro-panel');
 const roundIntroKicker = document.querySelector('#round-intro-kicker');
@@ -823,6 +826,10 @@ async function initialiseHostFirebase() {
   let liveSpecialistPublicQuestions = {};
   let liveSpecialistReveal = {};
   let liveScores = {};
+  const animatedScoreTotals = new Map();
+  let finalPodiumAnimatedFor = '';
+  let questionPresentationKey = '';
+  let revealPresentationKey = '';
   let serverTimeOffset = 0;
   let automationActionInFlight = false;
   let automationRetryAt = 0;
@@ -2535,6 +2542,8 @@ async function initialiseHostFirebase() {
       const percent = total > 0 ? Math.round((count / total) * 100) : 0;
       const row = document.createElement('div');
       row.className = 'distribution-row';
+      row.style.setProperty('--row-index', index);
+      row.style.setProperty('--row-delay', `${index * 70}ms`);
       row.classList.toggle('is-correct', index === correctIndex);
       const choiceLabel = binaryLabels ? ['T', 'F'][index] || answerLetter(index) : answerLetter(index);
       row.setAttribute('aria-label', `${choiceLabel}: ${count} answers, ${percent} percent`);
@@ -2773,13 +2782,17 @@ async function initialiseHostFirebase() {
     if (!activeRoomCode || liveMeta?.state !== 'wager-select' || !Number.isFinite(endsAt)) {
       hostWagerTimer.textContent = '—';
       hostWagerTimer.classList.remove('is-low');
+      hostWagerTimer.style.setProperty('--timer-progress-angle', '0deg');
       hostWagerTimer.setAttribute('aria-label', 'No active wager timer');
       return;
     }
 
-    const remaining = Math.max(0, Math.ceil((endsAt - serverNow()) / 1000));
+    const remainingMs = Math.max(0, endsAt - serverNow());
+    const remaining = Math.ceil(remainingMs / 1000);
+    const progressAngle = Math.max(0, Math.min(1, remainingMs / (WAGER_SELECTION_SECONDS * 1000))) * 360;
     hostWagerTimer.textContent = String(remaining);
     hostWagerTimer.classList.toggle('is-low', remaining <= 5);
+    hostWagerTimer.style.setProperty('--timer-progress-angle', `${progressAngle}deg`);
     hostWagerTimer.setAttribute('aria-label', `${remaining} seconds remaining`);
   }
 
@@ -2788,6 +2801,7 @@ async function initialiseHostFirebase() {
     if (!activeRoomCode || liveMeta?.state !== 'question' || !Number.isFinite(endsAt)) {
       hostTimer.textContent = '—';
       hostTimer.classList.remove('is-low');
+      hostTimer.style.setProperty('--timer-progress-angle', '0deg');
       hostTimer.setAttribute('aria-label', 'No active question timer');
       hostCountdownSoundKey = '';
       hostCountdownSecond = null;
@@ -2799,9 +2813,16 @@ async function initialiseHostFirebase() {
       hostCountdownSoundKey = countdownKey;
       hostCountdownSecond = null;
     }
-    const remaining = Math.max(0, Math.ceil((endsAt - serverNow()) / 1000));
+    const remainingMs = Math.max(0, endsAt - serverNow());
+    const remaining = Math.ceil(remainingMs / 1000);
+    const configuredSeconds = Number(livePublicQuestion?.timeLimitSeconds);
+    const totalMs = Number.isFinite(configuredSeconds) && configuredSeconds > 0
+      ? configuredSeconds * 1000
+      : Math.max(remainingMs, 1000);
+    const progressAngle = Math.max(0, Math.min(1, remainingMs / totalMs)) * 360;
     hostTimer.textContent = String(remaining);
     hostTimer.classList.toggle('is-low', remaining <= 5);
+    hostTimer.style.setProperty('--timer-progress-angle', `${progressAngle}deg`);
     hostTimer.setAttribute('aria-label', `${remaining} seconds remaining`);
     if (hostCountdownSecond !== remaining) {
       if (remaining > 0 && remaining <= 5) {
@@ -2857,11 +2878,32 @@ async function initialiseHostFirebase() {
     renderWagerCountdown();
   }
 
+  function restartCssAnimation(element) {
+    if (!element || reducedMotionQuery?.matches) {
+      return;
+    }
+    element.classList.add('animation-reset');
+    void element.offsetWidth;
+    element.classList.remove('animation-reset');
+  }
+
+  function restartQuestionPresentation() {
+    restartCssAnimation(hostQuestionText);
+    hostOptionLabels.forEach((label) => {
+      restartCssAnimation(label.closest('.answer-tile'));
+    });
+  }
+
   function renderHostQuestion() {
     const pack = packForActiveRoom();
     const totalQuestions = totalQuestionCount();
     const questionIndex = currentQuestionIndex();
     const specialistQuestion = isSpecialistQuestionIndex(questionIndex);
+    const nextQuestionPresentationKey = `${activeRoomCode}:${questionIndex}:${livePublicQuestion?.text || ''}`;
+    if (questionPresentationKey !== nextQuestionPresentationKey) {
+      questionPresentationKey = nextQuestionPresentationKey;
+      restartQuestionPresentation();
+    }
 
     if (specialistQuestion) {
       const location = questionLocationForIndex(questionIndex);
@@ -2941,10 +2983,57 @@ async function initialiseHostFirebase() {
       .sort((a, b) => (b.total - a.total) || (a.joinedAt - b.joinedAt));
   }
 
+  function animateNumberText(element, from, to, duration = 900, delay = 0) {
+    if (!Number.isFinite(from) || !Number.isFinite(to) || from === to || reducedMotionQuery?.matches) {
+      element.textContent = (Number.isFinite(to) ? to : 0).toLocaleString();
+      return;
+    }
+
+    const startedAt = performance.now() + delay;
+    element.textContent = from.toLocaleString();
+    element.classList.add('score--counting');
+    const update = (now) => {
+      if (!element.isConnected) {
+        return;
+      }
+      const progress = Math.max(0, Math.min(1, (now - startedAt) / duration));
+      const eased = 1 - Math.pow(1 - progress, 3);
+      const value = Math.round(from + ((to - from) * eased));
+      element.textContent = value.toLocaleString();
+      if (progress < 1) {
+        window.requestAnimationFrame(update);
+      } else {
+        element.textContent = to.toLocaleString();
+        element.classList.remove('score--counting');
+        element.classList.add('score--settled');
+      }
+    };
+    window.requestAnimationFrame(update);
+  }
+
+  function renderAnimatedScore(scoreElement, entry) {
+    const key = `${activeRoomCode}:${entry.uid}`;
+    const previousTotal = animatedScoreTotals.get(key);
+    animatedScoreTotals.set(key, entry.total);
+    if (Number.isInteger(previousTotal) && previousTotal !== entry.total) {
+      animateNumberText(scoreElement, previousTotal, entry.total, 900, 260);
+      return;
+    }
+    scoreElement.textContent = entry.total.toLocaleString();
+  }
+
   function renderLeaderboard(target) {
+    const previousPositions = new Map(
+      [...target.children].map((row) => [row.dataset.uid, row.getBoundingClientRect()]),
+    );
     target.innerHTML = '';
+    const renderedRows = [];
     scoreEntries().forEach((entry, index) => {
       const row = document.createElement('li');
+      row.dataset.uid = entry.uid;
+      row.classList.toggle('leaderboard-row--moving', previousPositions.has(entry.uid));
+      row.style.setProperty('--row-index', index);
+      row.style.setProperty('--row-delay', `${index * 70}ms`);
       const rank = document.createElement('span');
       rank.className = 'rank';
       rank.textContent = String(index + 1);
@@ -2956,10 +3045,31 @@ async function initialiseHostFirebase() {
       name.append(nameText);
       const score = document.createElement('span');
       score.className = 'score';
-      score.textContent = entry.total.toLocaleString();
+      renderAnimatedScore(score, entry);
       row.append(rank, name, score);
       target.append(row);
+      renderedRows.push(row);
     });
+
+    if (!reducedMotionQuery?.matches) {
+      renderedRows.forEach((row) => {
+        const previousPosition = previousPositions.get(row.dataset.uid);
+        if (!previousPosition) {
+          return;
+        }
+        const nextPosition = row.getBoundingClientRect();
+        const verticalMovement = previousPosition.top - nextPosition.top;
+        if (Math.abs(verticalMovement) > 2) {
+          row.animate([
+            { transform: `translateY(${verticalMovement}px)` },
+            { transform: 'translateY(0)' },
+          ], {
+            duration: 430,
+            easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
+          });
+        }
+      });
+    }
   }
 
   function breakdownRoundEntries(breakdown) {
@@ -3004,17 +3114,141 @@ async function initialiseHostFirebase() {
     });
   }
 
+  function competitionRanks(entries) {
+    const ranks = new Map();
+    let previousTotal = null;
+    let currentRank = 0;
+    entries.forEach((entry, index) => {
+      if (entry.total !== previousTotal) {
+        currentRank = index + 1;
+        previousTotal = entry.total;
+      }
+      ranks.set(entry.uid, currentRank);
+    });
+    return ranks;
+  }
+
+  function ordinalPlaceLabel(rank) {
+    const mod100 = rank % 100;
+    const mod10 = rank % 10;
+    const suffix = mod100 >= 11 && mod100 <= 13
+      ? 'th'
+      : mod10 === 1
+        ? 'st'
+        : mod10 === 2
+          ? 'nd'
+          : mod10 === 3
+            ? 'rd'
+            : 'th';
+    return `${rank}${suffix} place`;
+  }
+
+  function renderFinalPodium(entries) {
+    finalPodium.innerHTML = '';
+    finalPodiumRest.innerHTML = '';
+    if (entries.length === 0) {
+      finalPodium.hidden = true;
+      finalPodiumRest.hidden = true;
+      return;
+    }
+
+    const topScore = entries[0]?.total || 0;
+    const tiedWinners = entries.filter((entry) => entry.total === topScore);
+    const displayEntries = tiedWinners.length > 1
+      ? tiedWinners
+      : [entries[1], entries[0], entries[2]].filter(Boolean);
+    const shouldAnimate = finalPodiumAnimatedFor !== activeRoomCode;
+    const ranks = competitionRanks(entries);
+    finalPodium.style.setProperty('--podium-count', Math.max(1, displayEntries.length));
+
+    displayEntries.forEach((entry, displayIndex) => {
+      const rank = ranks.get(entry.uid) || 1;
+      const isChampion = entry.total === topScore;
+      const card = document.createElement('article');
+      card.className = 'final-podium-card';
+      card.classList.toggle('is-champion', isChampion);
+      card.style.setProperty('--podium-index', displayIndex);
+      card.style.setProperty('--podium-delay', `${displayIndex * 110}ms`);
+
+      const rankLabel = document.createElement('p');
+      rankLabel.className = 'final-podium-rank';
+      rankLabel.textContent = isChampion
+        ? tiedWinners.length > 1 ? 'Joint winner' : 'Winner'
+        : ordinalPlaceLabel(rank);
+
+      const avatarWrap = document.createElement('div');
+      avatarWrap.className = 'final-podium-avatar';
+      avatarWrap.append(createAvatarImage(entry, { className: 'avatar-image avatar-image--podium' }));
+
+      const name = document.createElement('strong');
+      name.className = 'final-podium-name';
+      name.textContent = entry.name;
+
+      const score = document.createElement('span');
+      score.className = 'final-podium-score';
+      if (shouldAnimate) {
+        animateNumberText(score, 0, entry.total, 1050 + displayIndex * 120);
+      } else {
+        score.textContent = entry.total.toLocaleString();
+      }
+
+      const pedestal = document.createElement('div');
+      pedestal.className = 'final-podium-pedestal';
+      const pedestalRank = document.createElement('span');
+      pedestalRank.textContent = String(isChampion ? 1 : rank);
+      pedestal.append(pedestalRank);
+
+      card.append(rankLabel, avatarWrap, name, score, pedestal);
+      finalPodium.append(card);
+    });
+
+    finalPodium.hidden = false;
+
+    const displayedUids = new Set(displayEntries.map((entry) => entry.uid));
+    const restEntries = entries.filter((entry) => !displayedUids.has(entry.uid));
+    restEntries.forEach((entry, restIndex) => {
+      const rank = ranks.get(entry.uid) || entries.indexOf(entry) + 1;
+      const chip = document.createElement('div');
+      chip.className = 'final-rest-chip';
+      chip.style.setProperty('--row-delay', `${260 + restIndex * 65}ms`);
+      const rankElement = document.createElement('span');
+      rankElement.className = 'rank';
+      rankElement.textContent = String(rank);
+      const name = document.createElement('span');
+      name.className = 'avatar-name final-rest-name';
+      name.append(createAvatarImage(entry, { className: 'avatar-image avatar-image--small' }));
+      const nameText = document.createElement('span');
+      nameText.textContent = entry.name;
+      name.append(nameText);
+      const score = document.createElement('strong');
+      score.textContent = entry.total.toLocaleString();
+      chip.append(rankElement, name, score);
+      finalPodiumRest.append(chip);
+    });
+    finalPodiumRest.hidden = restEntries.length === 0;
+
+    if (shouldAnimate) {
+      finalPodiumAnimatedFor = activeRoomCode;
+    }
+  }
+
   function renderFinalLeaderboard() {
+    const entries = scoreEntries();
+    renderFinalPodium(entries);
+    const ranks = competitionRanks(entries);
+    finalScoreDetails.hidden = entries.length === 0;
     finishedLeaderboard.innerHTML = '';
-    scoreEntries().forEach((entry, index) => {
+    entries.forEach((entry, index) => {
       const row = document.createElement('li');
       row.className = 'final-result-row';
+      row.style.setProperty('--row-index', index);
+      row.style.setProperty('--row-delay', `${index * 70}ms`);
 
       const main = document.createElement('div');
       main.className = 'final-result-main';
       const rank = document.createElement('span');
       rank.className = 'rank';
-      rank.textContent = String(index + 1);
+      rank.textContent = String(ranks.get(entry.uid) || index + 1);
       const name = document.createElement('span');
       name.className = 'final-result-name avatar-name leaderboard-player';
       name.append(createAvatarImage(entry, { className: 'avatar-image avatar-image--leaderboard' }));
@@ -3023,7 +3257,7 @@ async function initialiseHostFirebase() {
       name.append(finalNameText);
       const score = document.createElement('span');
       score.className = 'score';
-      score.textContent = entry.total.toLocaleString();
+      renderAnimatedScore(score, entry);
       main.append(rank, name, score);
       row.append(main);
 
@@ -3112,6 +3346,12 @@ async function initialiseHostFirebase() {
     renderImageFrame(hostRevealImageFrame, hostRevealImage, hostRevealImageCredit, liveReveal?.image || packQuestion?.image);
     revealAnswerBox.hidden = false;
     specialistRevealBoard.hidden = true;
+    const nextRevealPresentationKey = `${activeRoomCode}:${questionIndex}:${liveMeta?.revealIndex ?? questionIndex}:${correctIndex ?? correctNumber ?? 'unknown'}`;
+    if (revealPresentationKey !== nextRevealPresentationKey) {
+      revealPresentationKey = nextRevealPresentationKey;
+      restartCssAnimation(revealAnswerBox);
+      restartCssAnimation(revealCorrectAnswer);
+    }
     if (numericQuestion) {
       revealCorrectAnswer.textContent = correctNumber !== null
         ? formatNumberWithUnit(correctNumber, liveReveal || packQuestion)
@@ -4183,6 +4423,10 @@ async function initialiseHostFirebase() {
     liveSpecialistPublicQuestions = {};
     liveSpecialistReveal = {};
     liveScores = {};
+    animatedScoreTotals.clear();
+    finalPodiumAnimatedFor = '';
+    questionPresentationKey = '';
+    revealPresentationKey = '';
     automationActionInFlight = false;
     automationRetryAt = 0;
     automationLastStepKey = '';
@@ -4429,6 +4673,10 @@ async function initialiseHostFirebase() {
     liveSpecialistPublicQuestions = {};
     liveSpecialistReveal = {};
     liveScores = {};
+    animatedScoreTotals.clear();
+    finalPodiumAnimatedFor = '';
+    questionPresentationKey = '';
+    revealPresentationKey = '';
     automationActionInFlight = false;
     automationRetryAt = 0;
     automationLastStepKey = '';
@@ -4726,7 +4974,7 @@ async function initialiseHostFirebase() {
     renderHostCountdown();
     renderWagerCountdown();
     maybeAutomateGame();
-  }, 250);
+  }, 100);
 
   window.setInterval(() => {
     void cleanupExpiredSessions();
