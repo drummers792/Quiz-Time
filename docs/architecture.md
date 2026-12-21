@@ -86,6 +86,8 @@ Recommended states stored under `sessions/{roomCode}/meta/state`:
 
 The host is the only client allowed to transition these states.
 
+The host console maintains a host-private `hostSessions` index when creating or updating a room. Entries expire approximately 24 hours after their last observed host activity; while a signed-in host console is open, it removes expired room data in small batches. This is client-operated lifecycle maintenance rather than server scheduling, so it requires no Cloud Functions and runs only when a host console is active. Rooms created before the index existed cannot be enumerated automatically, and manual deletion remains available for the active room.
+
 ## Proposed data model
 
 ```text
@@ -122,6 +124,14 @@ hostPackUsage/
         firstShownAt: timestamp
         lastShownAt: timestamp
         roomCode: string
+
+hostSessions/
+  HOST_FIREBASE_UID/
+    ROOM_CODE/
+      createdAt: timestamp
+      updatedAt: timestamp
+      cleanupAfter: timestamp
+      finishedAt: timestamp, optional
 
 sessions/
   ROOM_CODE/
@@ -443,6 +453,4 @@ The design leaves room for:
 - richer image-based questions;
 - team play;
 - multiple simultaneous rooms;
-- server-authoritative scoring;
-- App Check enforcement;
-- session expiration and automatic cleanup.
+- server-authoritative scoring.

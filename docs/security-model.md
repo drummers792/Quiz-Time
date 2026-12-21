@@ -35,7 +35,8 @@ Only UIDs in this allowlist may:
 - read all submitted answers;
 - update scores;
 - reveal correct answers;
-- write phone remote-control commands and host presence for sessions they own.
+- write phone remote-control commands and host presence for sessions they own;
+- read and maintain their own host-private session-cleanup index.
 
 Email/password sign-in is preferred for the TV browser because it does not require an attached Google account. Firebase verifies the credentials server-side, so the password is never embedded in or exposed by the public JavaScript.
 
@@ -66,6 +67,7 @@ The proposed controls are:
 11. **Host-private usage memory** — `hostPackUsage/{hostUid}` can be read, written, or reset only by that same allowlisted host, not by players or other hosts.
 12. **Host-only remote-control channel** — `hostCommands` and `hostPresence` are readable and writable only by the session host. Commands are constrained to five enumerated control types, immutable creation metadata, short status messages, and revision values. The TV executor additionally ignores commands whose `expectedUpdatedAt` no longer matches the live room revision, so delayed or repeated commands cannot retroactively alter a changed game state.
 13. **Host-only pack maintenance** — `questionPacks` remains readable and writable only by allowlisted host UIDs. The pack manager validates content before writing and requires explicit client-side confirmation for replacement or deletion; the database rules enforce the host boundary rather than distinguishing create, update, and delete operations.
+14. **Host-private session-cleanup indexes** — `hostSessions/{hostUid}` can be read and written only by that same allowlisted host. Entries contain lifecycle timestamps rather than game content and let the host console enumerate only its own rooms for automatic cleanup.
 
 See `database-rules.example.json` for the proposed starting point. It must be tested in the Firebase emulator before production use.
 
@@ -85,10 +87,10 @@ This is mitigated because:
 
 Additional optional protections:
 
-- enable Firebase App Check;
+- complete App Check registration, deploy the public site key, monitor request metrics, and enforce Realtime Database access in the Firebase console;
 - monitor Firebase usage in the console;
 - remove or rotate unused question packs;
-- use the host-controlled room-data deletion flow for finished sessions;
+- use the automatic or host-controlled room-data deletion flows for finished sessions;
 - keep the project on the Spark plan so exceeding free quotas does not silently create charges.
 
 App Check raises the cost of abuse but is not a complete guarantee against a determined attacker.
@@ -137,7 +139,7 @@ Stronger protection would require server-authoritative logic using Cloud Functio
 
 ## Browser and transport security
 
-Firebase client connections use encrypted transport. GitHub Pages is served over HTTPS. No quiz secrets should be stored in browser local storage beyond ordinary Firebase authentication tokens managed by the SDK.
+Firebase client connections use encrypted transport. GitHub Pages is served over HTTPS. No quiz secrets should be stored in browser local storage beyond ordinary Firebase authentication tokens managed by the SDK. A localhost-only App Check debug token may be placed in local storage explicitly during development; it must never be committed and should be removed after testing.
 
 Players should not be asked for personal information. Nicknames should be treated as untrusted text and rendered safely to prevent HTML/script injection.
 

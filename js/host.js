@@ -37,6 +37,10 @@ const AUTOMATION_REVIEW_PAUSE_MS = 4000;
 const ROUND_INTRO_MS = 4200;
 const WAGER_SELECTION_SECONDS = 15;
 const ALL_SPECIALIST_SOURCES_VALUE = 'all-specialist-sources';
+const SESSION_INACTIVITY_RETENTION_MS = 24 * 60 * 60 * 1000;
+const SESSION_INDEX_TOUCH_INTERVAL_MS = 5 * 60 * 1000;
+const SESSION_CLEANUP_INTERVAL_MS = 15 * 60 * 1000;
+const SESSION_CLEANUP_BATCH_SIZE = 12;
 
 const panels = document.querySelectorAll('[data-state-panel]');
 const buttons = document.querySelectorAll('[data-state-button]');
@@ -828,10 +832,99 @@ async function initialiseHostFirebase() {
   let hostRoundIntroAnnouncementKey = '';
   let hostCountdownSoundKey = '';
   let hostCountdownSecond = null;
+  let sessionIndexLastTouchedAt = 0;
+  let sessionCleanupInProgress = false;
   hostHasActiveRoom = () => Boolean(activeRoomCode);
 
   function serverNow() {
     return Date.now() + serverTimeOffset;
+  }
+
+  function sessionCleanupDeadline(activityAt = serverNow()) {
+    return activityAt + SESSION_INACTIVITY_RETENTION_MS;
+  }
+
+  async function writeSessionIndex(roomCode, entry) {
+    if (!activeHostUser || !roomCode) {
+      return;
+    }
+    try {
+      await set(ref(firebaseDatabase, `hostSessions/${activeHostUser.uid}/${roomCode}`), entry);
+    } catch (error) {
+      console.warn('Quiz-Time session index write failed; automatic cleanup may be unavailable until the latest rules are published.', error);
+    }
+  }
+
+  async function updateSessionIndex(roomCode, fields) {
+    if (!activeHostUser || !roomCode) {
+      return;
+    }
+    const prefix = `hostSessions/${activeHostUser.uid}/${roomCode}`;
+    const updates = Object.fromEntries(Object.entries(fields).map(([key, value]) => [`${prefix}/${key}`, value]));
+    try {
+      await update(ref(firebaseDatabase), updates);
+    } catch (error) {
+      console.warn('Quiz-Time session index update failed; automatic cleanup may be unavailable until the latest rules are published.', error);
+    }
+  }
+
+  async function removeSessionIndex(roomCode) {
+    if (!activeHostUser || !roomCode) {
+      return;
+    }
+    try {
+      await set(ref(firebaseDatabase, `hostSessions/${activeHostUser.uid}/${roomCode}`), null);
+    } catch (error) {
+      console.warn('Quiz-Time session index removal failed.', error);
+    }
+  }
+
+  function touchSessionIndex(roomCode) {
+    if (!activeHostUser || !roomCode) {
+      return;
+    }
+    const now = serverNow();
+    if (now - sessionIndexLastTouchedAt < SESSION_INDEX_TOUCH_INTERVAL_MS) {
+      return;
+    }
+    sessionIndexLastTouchedAt = now;
+    void updateSessionIndex(roomCode, {
+      updatedAt: now,
+      cleanupAfter: sessionCleanupDeadline(now),
+    });
+  }
+
+  async function cleanupExpiredSessions(user = activeHostUser) {
+    if (!user || sessionCleanupInProgress) {
+      return;
+    }
+    sessionCleanupInProgress = true;
+    try {
+      const snapshot = await get(ref(firebaseDatabase, `hostSessions/${user.uid}`));
+      const expiredEntries = Object.entries(snapshot.val() || {})
+        .filter(([roomCode, entry]) => roomCode !== activeRoomCode && Number.isFinite(Number(entry?.cleanupAfter)) && Number(entry.cleanupAfter) <= serverNow())
+        .sort(([, a], [, b]) => Number(a.cleanupAfter) - Number(b.cleanupAfter))
+        .slice(0, SESSION_CLEANUP_BATCH_SIZE);
+      if (expiredEntries.length === 0) {
+        return;
+      }
+
+      const updates = {};
+      for (const [roomCode] of expiredEntries) {
+        const metaSnapshot = await get(ref(firebaseDatabase, `sessions/${roomCode}/meta`)).catch(() => null);
+        const meta = metaSnapshot?.val?.() || null;
+        if (meta?.hostUid === user.uid) {
+          updates[`sessions/${roomCode}`] = null;
+        }
+        updates[`hostSessions/${user.uid}/${roomCode}`] = null;
+      }
+      await update(ref(firebaseDatabase), updates);
+      console.info(`Quiz-Time cleaned up ${expiredEntries.length} expired session${expiredEntries.length === 1 ? '' : 's'}.`);
+    } catch (error) {
+      console.warn('Quiz-Time automatic session cleanup failed; automatic cleanup may be unavailable until the latest rules are published.', error);
+    } finally {
+      sessionCleanupInProgress = false;
+    }
   }
 
   function connectedPlayerCount() {
@@ -3153,6 +3246,11 @@ async function initialiseHostFirebase() {
       [`sessions/${activeRoomCode}/meta/roundIntroEndsAt`]: null,
       [`sessions/${activeRoomCode}/meta/updatedAt`]: now,
     });
+    await updateSessionIndex(activeRoomCode, {
+      updatedAt: now,
+      finishedAt: now,
+      cleanupAfter: sessionCleanupDeadline(now),
+    });
   }
 
   function pointsForWinningAnswer(answer, timing, scoringMode) {
@@ -3661,6 +3759,11 @@ async function initialiseHostFirebase() {
         [`sessions/${endingRoomCode}/meta/updatedAt`]: now,
       });
     }
+    await updateSessionIndex(endingRoomCode, {
+      updatedAt: serverNow(),
+      finishedAt: serverNow(),
+      cleanupAfter: sessionCleanupDeadline(),
+    });
 
     resetRoomUi();
     roomStatus.textContent = `Room ${endingRoomCode} ended. Create a new room when ready.`;
@@ -3672,8 +3775,11 @@ async function initialiseHostFirebase() {
     }
 
     const deletingRoomCode = activeRoomCode;
+    const presenceRef = ref(firebaseDatabase, `sessions/${deletingRoomCode}/hostPresence`);
+    await onDisconnect(presenceRef).cancel().catch(() => {});
     await set(ref(firebaseDatabase, `sessions/${deletingRoomCode}`), null);
-    resetRoomUi();
+    await removeSessionIndex(deletingRoomCode);
+    resetRoomUi({ writeHostPresence: false });
     roomStatus.textContent = `Room ${deletingRoomCode} data was deleted. Create a new room when ready.`;
   }
 
@@ -4063,6 +4169,7 @@ async function initialiseHostFirebase() {
 
   function activateRoom(roomCode) {
     activeRoomCode = roomCode;
+    sessionIndexLastTouchedAt = 0;
     hostSoundSignature = '';
     hostCountdownSoundKey = '';
     hostCountdownSecond = null;
@@ -4183,6 +4290,7 @@ async function initialiseHostFirebase() {
           );
         });
         renderLiveStage();
+        touchSessionIndex(roomCode);
         void processHostCommands(roomCode);
       },
       (error) => showRoomError(friendlyDatabaseError(error)),
@@ -4263,10 +4371,10 @@ async function initialiseHostFirebase() {
     updateCreateRoomButton();
   }
 
-  function resetRoomUi() {
+  function resetRoomUi({ writeHostPresence = true } = {}) {
     roomRestoreToken += 1;
     const previousRoomCode = activeRoomCode;
-    if (previousRoomCode) {
+    if (previousRoomCode && writeHostPresence) {
       const presenceRef = ref(firebaseDatabase, `sessions/${previousRoomCode}/hostPresence`);
       void onDisconnect(presenceRef).cancel().catch(() => {});
       markHostPresence(previousRoomCode, false);
@@ -4515,6 +4623,12 @@ async function initialiseHostFirebase() {
     try {
       for (let attempt = 0; attempt < 6; attempt += 1) {
         const roomCode = generateRoomCode();
+        const indexedAt = serverNow();
+        await writeSessionIndex(roomCode, {
+          createdAt: indexedAt,
+          updatedAt: indexedAt,
+          cleanupAfter: sessionCleanupDeadline(indexedAt),
+        });
         const result = await runTransaction(
           ref(firebaseDatabase, `sessions/${roomCode}/meta`),
           (current) => {
@@ -4556,6 +4670,7 @@ async function initialiseHostFirebase() {
           announceLobbyIntroduction();
           return;
         }
+        await removeSessionIndex(roomCode);
       }
       throw new Error('Could not allocate an unused room code. Try again.');
     } catch (error) {
@@ -4613,6 +4728,10 @@ async function initialiseHostFirebase() {
     maybeAutomateGame();
   }, 250);
 
+  window.setInterval(() => {
+    void cleanupExpiredSessions();
+  }, SESSION_CLEANUP_INTERVAL_MS);
+
   packSelect.addEventListener('change', updateSelectedPackStatus);
   specialistPackSelect.addEventListener('change', updateSelectedSpecialistPackStatus);
   refreshPacksButton.addEventListener('click', () => {
@@ -4653,6 +4772,7 @@ async function initialiseHostFirebase() {
       showHostAuthError('');
       void resumeActiveRoom(user);
       void loadQuestionPacks();
+      void cleanupExpiredSessions(user);
     } else {
       packLoadToken += 1;
       usageLoadToken += 1;
