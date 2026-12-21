@@ -3684,3 +3684,336 @@ input[aria-invalid="true"] {
 .leaderboard li.leaderboard-row--moving {
   animation: none;
 }
+
+/* Landscape TV presentation fit */
+.question-media-layout,
+.reveal-media-layout,
+.reveal-lower-grid,
+.reveal-detail-column {
+  display: contents;
+  min-width: 0;
+}
+
+@media (min-width: 981px) and (orientation: landscape) {
+  .presentation-mode .host-main {
+    padding-bottom: 0;
+  }
+
+  .presentation-mode .stage-state:not(.round-intro-panel) {
+    min-height: calc(100vh - 9.5rem);
+    padding-bottom: 2.25rem;
+  }
+
+  .presentation-mode .answer-tile {
+    min-height: clamp(5rem, 11vh, 7.5rem);
+  }
+
+  .presentation-mode .answer-grid--binary .answer-tile {
+    min-height: clamp(6rem, 14vh, 10rem);
+  }
+
+  .presentation-mode .question-media-layout--with-image {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(10rem, 26%);
+    gap: clamp(1rem, 2vw, 2rem);
+    align-items: center;
+  }
+
+  .presentation-mode .question-media-layout--with-image .question-text {
+    margin: 1rem 0;
+  }
+
+  .presentation-mode .question-media-layout--with-image .question-image-frame {
+    width: 100%;
+    margin: 0;
+    justify-self: end;
+  }
+
+  .presentation-mode .question-media-layout--with-image .question-image-frame img {
+    max-width: 100%;
+    max-height: 24vh;
+  }
+
+  .presentation-mode .reveal-media-layout--with-image {
+    display: grid;
+    grid-template-columns: minmax(8rem, 22%) minmax(0, 1fr);
+    gap: clamp(0.9rem, 1.8vw, 1.6rem);
+    align-items: center;
+    margin: 1rem 0;
+  }
+
+  .presentation-mode .reveal-media-layout--with-image .question-image-frame {
+    width: 100%;
+    margin: 0;
+  }
+
+  .presentation-mode .reveal-media-layout--with-image .question-image-frame img {
+    max-width: 100%;
+    max-height: 19vh;
+  }
+
+  .presentation-mode .reveal-media-layout--with-image .reveal-answer {
+    margin: 0;
+  }
+
+  .presentation-mode .stage-state[data-state-panel="reveal"] .reveal-lower-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    gap: clamp(0.9rem, 1.6vw, 1.5rem);
+    align-items: start;
+  }
+
+  .presentation-mode .stage-state[data-state-panel="reveal"] .reveal-detail-column {
+    display: grid;
+    gap: 0.65rem;
+  }
+
+  .presentation-mode .stage-state[data-state-panel="reveal"] .reveal-detail-column .stage-copy,
+  .presentation-mode .stage-state[data-state-panel="reveal"] .answer-distribution,
+  .presentation-mode .stage-state[data-state-panel="reveal"] .numeric-reveal-list,
+  .presentation-mode .stage-state[data-state-panel="reveal"] .specialist-board,
+  .presentation-mode .stage-state[data-state-panel="reveal"] .wager-results {
+    margin-top: 0;
+    margin-bottom: 0;
+  }
+
+  .presentation-mode #reveal-leaderboard {
+    gap: 0.42rem;
+    margin-top: 0;
+  }
+
+  .presentation-mode #reveal-leaderboard li {
+    gap: 0.65rem;
+    padding: 0.42rem 0.7rem;
+    font-size: clamp(1rem, 1.45vw, 1.28rem);
+  }
+
+  .presentation-mode #reveal-leaderboard .rank {
+    width: 2.05rem;
+    height: 2.05rem;
+  }
+
+  .presentation-mode #reveal-leaderboard .avatar-image--leaderboard {
+    width: 2.05rem;
+    height: 2.05rem;
+  }
+
+  .presentation-mode .final-score-details[open] {
+    margin-bottom: 5rem;
+  }
+}
+
+@media (min-width: 981px) and (max-height: 900px) and (orientation: landscape) {
+  .presentation-mode .stage-card {
+    grid-template-columns: minmax(0, 1fr) clamp(140px, 16vw, 220px);
+    gap: 0.9rem;
+    padding: clamp(1rem, 2vw, 1.5rem);
+  }
+
+  .presentation-mode .stage-title {
+    font-size: clamp(2rem, 4.4vw, 3.8rem);
+  }
+
+  .presentation-mode .stage-copy {
+    font-size: clamp(0.95rem, 1.55vw, 1.2rem);
+    line-height: 1.35;
+  }
+
+  .presentation-mode .timer-disc {
+    width: clamp(4.8rem, 9vw, 7rem);
+    border-width: 0.5rem;
+    font-size: clamp(2rem, 4vw, 3.4rem);
+  }
+
+  .presentation-mode .question-text {
+    margin: 0.9rem 0;
+    font-size: clamp(1.7rem, 4.2vw, 3.4rem);
+  }
+
+  .presentation-mode .answer-grid {
+    gap: 0.7rem;
+    margin-top: 0.9rem;
+  }
+
+  .presentation-mode .answer-tile {
+    min-height: clamp(4rem, 8vh, 5.4rem);
+    padding: 0.65rem;
+    font-size: clamp(1.05rem, 1.8vw, 1.45rem);
+  }
+
+  .presentation-mode .answer-grid--binary .answer-tile {
+    min-height: clamp(4.6rem, 10vh, 6.5rem);
+  }
+
+  .presentation-mode .answer-letter {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+
+  .presentation-mode .answer-progress {
+    margin-top: 0.75rem;
+    padding: 0.65rem;
+  }
+
+  .presentation-mode .answer-progress strong {
+    font-size: 1.15rem;
+  }
+
+  .presentation-mode .progress-track {
+    height: 0.6rem;
+    margin-top: 0.45rem;
+  }
+
+  .presentation-mode .answer-avatar-track {
+    margin-top: 0.4rem;
+  }
+
+  .presentation-mode .answer-avatar-chip {
+    width: 1.8rem;
+    height: 1.8rem;
+  }
+
+  .presentation-mode .reveal-answer {
+    margin: 0.8rem 0;
+    padding: 0.8rem 1rem;
+  }
+
+  .presentation-mode .reveal-answer strong {
+    font-size: clamp(1.8rem, 4.4vw, 3.7rem);
+  }
+
+  .presentation-mode .answer-distribution {
+    gap: 0.45rem;
+    padding: 0.65rem;
+    font-size: 0.9rem;
+  }
+
+  .presentation-mode .answer-distribution h2,
+  .presentation-mode .answer-distribution h3 {
+    font-size: 1rem;
+  }
+
+  .presentation-mode .distribution-track {
+    height: 0.7rem;
+  }
+
+  .presentation-mode #reveal-leaderboard {
+    gap: 0.3rem;
+  }
+
+  .presentation-mode #reveal-leaderboard li {
+    padding: 0.28rem 0.55rem;
+    font-size: clamp(0.92rem, 1.2vw, 1.05rem);
+  }
+
+  .presentation-mode #reveal-leaderboard .rank,
+  .presentation-mode #reveal-leaderboard .avatar-image--leaderboard {
+    width: 1.7rem;
+    height: 1.7rem;
+  }
+
+  .presentation-mode .lobby-layout {
+    gap: 0.8rem;
+    margin-top: 1rem;
+  }
+
+  .presentation-mode .room-code-panel {
+    padding: 0.8rem;
+  }
+
+  .presentation-mode .room-code {
+    font-size: clamp(2.2rem, 11cqw, 5.2rem);
+  }
+
+  .presentation-mode .join-url {
+    font-size: clamp(0.85rem, 1.45vw, 1.1rem);
+  }
+
+  .presentation-mode .qr-panel {
+    gap: 0.45rem;
+    padding: 0.7rem;
+  }
+
+  .presentation-mode .qr-placeholder {
+    width: min(100%, 180px);
+    padding: 0.45rem;
+  }
+
+  .presentation-mode .player-roster {
+    gap: 0.5rem;
+    margin-top: 0.8rem;
+  }
+
+  .presentation-mode .player-slot {
+    min-height: 5.4rem;
+    padding: 0.5rem 0.3rem;
+  }
+
+  .presentation-mode .avatar-image--slot {
+    width: 2.5rem;
+    height: 2.5rem;
+    margin-bottom: 0.2rem;
+  }
+
+  .presentation-mode .player-slot strong {
+    margin-top: 0.3rem;
+  }
+
+  .presentation-mode .stage-state[data-state-panel="finished"] {
+    padding: clamp(0.55rem, 1.4vw, 1rem);
+  }
+
+  .presentation-mode .final-podium {
+    width: min(44rem, 100%);
+    margin-top: clamp(0.45rem, 1.5vh, 0.9rem);
+  }
+
+  .presentation-mode .final-podium-avatar {
+    width: clamp(3.6rem, 6vw, 5.2rem);
+    height: clamp(3.6rem, 6vw, 5.2rem);
+    margin-bottom: 0.35rem;
+  }
+
+  .presentation-mode .final-podium-name {
+    font-size: clamp(0.9rem, 1.5vw, 1.15rem);
+  }
+
+  .presentation-mode .final-podium-score {
+    font-size: clamp(1.1rem, 2vw, 1.6rem);
+  }
+
+  .presentation-mode .final-podium-pedestal {
+    min-height: clamp(2.6rem, 6vh, 3.8rem);
+    margin-top: 0.45rem;
+    font-size: clamp(1.1rem, 2vw, 1.6rem);
+  }
+
+  .presentation-mode .final-podium-card.is-champion .final-podium-pedestal {
+    min-height: clamp(3.8rem, 9vh, 5.5rem);
+  }
+
+  .presentation-mode .final-podium-rest {
+    gap: 0.35rem;
+    margin-top: 0.5rem;
+  }
+
+  .presentation-mode .final-rest-chip {
+    min-width: min(12rem, 100%);
+    padding: 0.28rem 0.45rem;
+    font-size: 0.85rem;
+  }
+
+  .presentation-mode .final-rest-chip .rank {
+    width: 1.7rem;
+    height: 1.7rem;
+  }
+
+  .presentation-mode .final-rest-chip .avatar-image--small {
+    width: 1.7rem;
+    height: 1.7rem;
+  }
+
+  .presentation-mode .final-score-details {
+    margin-top: 0.45rem;
+  }
+}

@@ -103,11 +103,13 @@
             <div class="timer-disc" id="host-timer" aria-label="20 seconds remaining">20</div>
           </div>
 
-          <p class="question-text" id="host-question-text">Which planet is known as the Red Planet?</p>
-          <figure class="question-image-frame" id="host-question-image-frame" hidden>
-            <img id="host-question-image" alt="">
-            <figcaption id="host-question-image-credit"></figcaption>
-          </figure>
+          <div class="question-media-layout">
+            <p class="question-text" id="host-question-text">Which planet is known as the Red Planet?</p>
+            <figure class="question-image-frame" id="host-question-image-frame" hidden>
+              <img id="host-question-image" alt="">
+              <figcaption id="host-question-image-credit"></figcaption>
+            </figure>
+          </div>
 
           <div class="answer-grid" aria-label="Answer options">
             <div class="answer-tile answer-a"><span class="answer-letter">A</span><img class="answer-option-image" data-host-option-image="0" alt="" hidden><span data-host-option="0">Venus</span></div>
@@ -131,21 +133,27 @@
           <p class="stage-kicker" id="reveal-progress-label">Answer reveal</p>
           <h1 class="stage-title">The correct answer is…</h1>
           <p class="stage-copy" id="reveal-question-text">The question will appear here.</p>
-          <figure class="question-image-frame question-image-frame--reveal" id="host-reveal-image-frame" hidden>
-            <img id="host-reveal-image" alt="">
-            <figcaption id="host-reveal-image-credit"></figcaption>
-          </figure>
-          <div class="reveal-answer">
-            <p>Correct answer</p>
-            <strong id="reveal-correct-answer">Waiting for reveal…</strong>
+          <div class="reveal-media-layout">
+            <figure class="question-image-frame question-image-frame--reveal" id="host-reveal-image-frame" hidden>
+              <img id="host-reveal-image" alt="">
+              <figcaption id="host-reveal-image-credit"></figcaption>
+            </figure>
+            <div class="reveal-answer">
+              <p>Correct answer</p>
+              <strong id="reveal-correct-answer">Waiting for reveal…</strong>
+            </div>
           </div>
-          <p class="stage-copy" id="reveal-explanation">The correct answer will appear here.</p>
-          <div class="specialist-board" id="specialist-reveal-board" hidden aria-label="Specialist correct answers"></div>
-          <div class="wager-results" id="host-wager-results" hidden aria-label="Wager results"></div>
-          <div class="answer-distribution" id="host-answer-distribution" hidden aria-label="How players answered"></div>
-          <div class="numeric-reveal-list" id="host-numeric-reveal-list" hidden aria-label="Closest-number answers"></div>
+          <div class="reveal-lower-grid">
+            <div class="reveal-detail-column">
+              <p class="stage-copy" id="reveal-explanation">The correct answer will appear here.</p>
+              <div class="specialist-board" id="specialist-reveal-board" hidden aria-label="Specialist correct answers"></div>
+              <div class="wager-results" id="host-wager-results" hidden aria-label="Wager results"></div>
+              <div class="answer-distribution" id="host-answer-distribution" hidden aria-label="How players answered"></div>
+              <div class="numeric-reveal-list" id="host-numeric-reveal-list" hidden aria-label="Closest-number answers"></div>
+            </div>
 
-          <ol class="leaderboard" id="reveal-leaderboard" aria-label="Leaderboard after this question"></ol>
+            <ol class="leaderboard" id="reveal-leaderboard" aria-label="Leaderboard after this question"></ol>
+          </div>
         </div>
 
         <div class="stage-state" data-state-panel="finished" hidden>

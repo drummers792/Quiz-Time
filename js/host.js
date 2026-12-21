@@ -496,6 +496,7 @@ const hostQuestionText = document.querySelector('#host-question-text');
 const hostQuestionImageFrame = document.querySelector('#host-question-image-frame');
 const hostQuestionImage = document.querySelector('#host-question-image');
 const hostQuestionImageCredit = document.querySelector('#host-question-image-credit');
+const questionMediaLayout = document.querySelector('.question-media-layout');
 const hostOptionLabels = document.querySelectorAll('[data-host-option]');
 const hostOptionImages = document.querySelectorAll('[data-host-option-image]');
 const hostNumberQuestionHint = document.querySelector('#host-number-question-hint');
@@ -523,6 +524,7 @@ const revealQuestionText = document.querySelector('#reveal-question-text');
 const hostRevealImageFrame = document.querySelector('#host-reveal-image-frame');
 const hostRevealImage = document.querySelector('#host-reveal-image');
 const hostRevealImageCredit = document.querySelector('#host-reveal-image-credit');
+const revealMediaLayout = document.querySelector('.reveal-media-layout');
 const revealCorrectAnswer = document.querySelector('#reveal-correct-answer');
 const revealExplanation = document.querySelector('#reveal-explanation');
 const revealLeaderboard = document.querySelector('#reveal-leaderboard');
@@ -2915,6 +2917,7 @@ async function initialiseHostFirebase() {
       hostNumberQuestionHint.hidden = true;
       specialistQuestionBoard.hidden = false;
       renderImageFrame(hostQuestionImageFrame, hostQuestionImage, hostQuestionImageCredit, null);
+      questionMediaLayout.classList.toggle('question-media-layout--with-image', false);
       hostOptionLabels.forEach((label) => {
         const optionIndex = Number(label.dataset.hostOption);
         renderOptionWithImage(label, hostOptionImages[optionIndex], null);
@@ -2933,6 +2936,7 @@ async function initialiseHostFirebase() {
         : `Round ${round}${roundTypeCopy} · Question ${questionIndex + 1}`;
       hostQuestionText.textContent = livePublicQuestion?.text || 'Waiting for the question to load…';
       renderImageFrame(hostQuestionImageFrame, hostQuestionImage, hostQuestionImageCredit, livePublicQuestion?.image);
+      questionMediaLayout.classList.toggle('question-media-layout--with-image', Boolean(livePublicQuestion?.image?.url));
       const numericQuestion = isClosestNumberQuestion(livePublicQuestion);
       const binaryQuestion = !numericQuestion && (questionType(livePublicQuestion) === 'true-false' || options.length === 2);
       answerGrid.hidden = numericQuestion;
@@ -3317,6 +3321,7 @@ async function initialiseHostFirebase() {
       revealProgressLabel.textContent = `Specialist answer reveal — question ${specialistStepIndexFor(questionIndex) + 1}`;
       revealQuestionText.textContent = 'Players answered different questions from their chosen subjects.';
       renderImageFrame(hostRevealImageFrame, hostRevealImage, hostRevealImageCredit, null);
+      revealMediaLayout.classList.toggle('reveal-media-layout--with-image', false);
       revealAnswerBox.hidden = true;
       specialistRevealBoard.hidden = false;
       revealExplanation.textContent = 'Correct answers for each specialist subject are shown below.';
@@ -3343,7 +3348,9 @@ async function initialiseHostFirebase() {
 
     revealProgressLabel.textContent = `Answer reveal — question ${questionIndex + 1}`;
     revealQuestionText.textContent = liveReveal?.text || packQuestion?.text || 'Question text unavailable';
-    renderImageFrame(hostRevealImageFrame, hostRevealImage, hostRevealImageCredit, liveReveal?.image || packQuestion?.image);
+    const revealImage = liveReveal?.image || packQuestion?.image;
+    renderImageFrame(hostRevealImageFrame, hostRevealImage, hostRevealImageCredit, revealImage);
+    revealMediaLayout.classList.toggle('reveal-media-layout--with-image', Boolean(revealImage?.url));
     revealAnswerBox.hidden = false;
     specialistRevealBoard.hidden = true;
     const nextRevealPresentationKey = `${activeRoomCode}:${questionIndex}:${liveMeta?.revealIndex ?? questionIndex}:${correctIndex ?? correctNumber ?? 'unknown'}`;
