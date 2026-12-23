@@ -7,5 +7,5 @@ Background music: “Brightly Fancy” by Kevin MacLeod (incompetech.com), licen
 
 The 32-second application loop was edited/compressed from the original recording.
 
-Game-effect WAV files in this directory are generated locally by `tools/generate-audio.py`.
+Game-effect and round-stinger WAV files in this directory are generated locally by `tools/generate-audio.py`.
 Buzz voice MP3 files are generated locally with Microsoft Edge neural text-to-speech by `tools/generate-round-voice.py` and `tools/generate-commentary-voice.py`.

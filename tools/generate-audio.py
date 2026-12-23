@@ -153,6 +153,15 @@ def add_noise_hit(dst, start, duration=0.18, volume=0.2):
     add(dst, noise, start, volume)
 
 
+def add_riser(dst, start, duration=0.55, volume=0.11):
+    t = np.arange(int(duration * SAMPLE_RATE)) / SAMPLE_RATE
+    freq = 220 * (2 ** (t / max(duration, 0.01) * 2.2))
+    phase = np.cumsum(freq) / SAMPLE_RATE
+    tone = np.sin(2 * np.pi * phase) * np.linspace(0.15, 1, len(t)) * np.exp(-t * 0.55)
+    noise = highpass_noise(duration) * np.linspace(0.05, 0.8, len(t)) * np.exp(-t * 2.4)
+    add(dst, tone + noise * 0.22, start, volume)
+
+
 def polish(data, peak=0.84):
     data = data.copy()
     for delay, gain in [(0.071, 0.16), (0.137, 0.1), (0.241, 0.06)]:
@@ -266,44 +275,52 @@ def effect_timeup():
 
 
 def effect_reveal():
-    data = np.zeros(int(1.25 * SAMPLE_RATE), dtype=np.float32)
-    for index in range(18):
-        add_snare(data, index * 0.037, 0.055 + index * 0.004)
-    add_kick(data, 0.68, 0.52)
-    add_cymbal(data, 0.68, 0.5, 0.22)
-    add_chord(data, [60, 64, 67, 72], 0.69, 0.5, 0.22)
+    data = np.zeros(int(1.35 * SAMPLE_RATE), dtype=np.float32)
+    add_riser(data, 0.02, 0.62, 0.12)
+    for index in range(14):
+        add_snare(data, 0.05 + index * 0.041, 0.045 + index * 0.004)
+    add_kick(data, 0.68, 0.54)
+    add_cymbal(data, 0.68, 0.56, 0.22)
+    add_chord(data, [60, 64, 67, 72], 0.69, 0.54, 0.23)
+    add_sparkle(data, 88, 0.78, 0.36, 0.13)
     return polish(data)
 
 
 def effect_correct():
-    data = np.zeros(int(0.9 * SAMPLE_RATE), dtype=np.float32)
-    for index, note in enumerate([72, 76, 79, 84]):
-        add_sparkle(data, note, index * 0.075, 0.32, 0.19)
-    add_chord(data, [72, 76, 79], 0.24, 0.48, 0.12)
+    data = np.zeros(int(1.0 * SAMPLE_RATE), dtype=np.float32)
+    add_kick(data, 0.01, 0.24)
+    for index, note in enumerate([72, 76, 79, 84, 88]):
+        add_sparkle(data, note, index * 0.065, 0.3, 0.18)
+    add_chord(data, [72, 76, 79, 84], 0.25, 0.52, 0.13)
+    add_cymbal(data, 0.25, 0.34, 0.055)
     return polish(data)
 
 
 def effect_wrong():
-    data = np.zeros(int(0.9 * SAMPLE_RATE), dtype=np.float32)
-    for note, start, duration in [(64, 0, 0.24), (59, 0.2, 0.38), (55, 0.48, 0.28)]:
+    data = np.zeros(int(0.95 * SAMPLE_RATE), dtype=np.float32)
+    add_noise_hit(data, 0, 0.12, 0.08)
+    for note, start, duration in [(64, 0.02, 0.22), (59, 0.21, 0.34), (54, 0.49, 0.3)]:
         tone_data = waveform(midi(note), duration, 'brass')
-        tone_data = lowpass(tone_data, 0.2)
+        tone_data = lowpass(tone_data, 0.18)
         env = adsr(len(tone_data), 0.018, 0.04, 0.65, 0.08)
-        add(data, tone_data * env, start, 0.23)
+        add(data, tone_data * env, start, 0.22)
+    add_kick(data, 0.49, 0.22)
     return polish(data)
 
 
 def effect_finish():
-    data = np.zeros(int(2.2 * SAMPLE_RATE), dtype=np.float32)
+    data = np.zeros(int(2.35 * SAMPLE_RATE), dtype=np.float32)
     add_kick(data, 0, 0.55)
     add_cymbal(data, 0, 0.7, 0.18)
-    sequence = [(60, 0, 0.28), (64, 0.16, 0.28), (67, 0.32, 0.28), (72, 0.48, 0.55), (76, 0.82, 0.7)]
+    sequence = [(60, 0, 0.24), (64, 0.14, 0.24), (67, 0.28, 0.24), (72, 0.42, 0.48), (76, 0.76, 0.72)]
     for note, start, duration in sequence:
-        add_lead(data, note, start, duration, 0.2)
-    add_chord(data, [60, 64, 67, 72, 76], 0.82, 1.05, 0.22)
+        add_lead(data, note, start, duration, 0.21)
+    add_chord(data, [60, 64, 67, 72, 76], 0.76, 1.12, 0.23)
+    for index, note in enumerate([84, 83, 84, 88]):
+        add_sparkle(data, note, 0.88 + index * 0.16, 0.25, 0.09)
     for index in range(4):
-        add_kick(data, 1.0 + index * 0.22, 0.24)
-    add_cymbal(data, 1.25, 0.8, 0.16)
+        add_kick(data, 1.0 + index * 0.22, 0.22)
+    add_cymbal(data, 1.25, 0.9, 0.17)
     return polish(data)
 
 
@@ -329,6 +346,65 @@ def effect_join():
     return polish(data)
 
 
+def stinger_round_standard():
+    data = np.zeros(int(0.85 * SAMPLE_RATE), dtype=np.float32)
+    add_kick(data, 0, 0.3)
+    add_sparkle(data, 72, 0.04, 0.22, 0.18)
+    add_sparkle(data, 79, 0.18, 0.34, 0.2)
+    add_chord(data, [60, 64, 67], 0.26, 0.42, 0.12)
+    return polish(data)
+
+
+def stinger_round_true_false():
+    data = np.zeros(int(0.8 * SAMPLE_RATE), dtype=np.float32)
+    add_kick(data, 0, 0.28)
+    add_sparkle(data, 81, 0.04, 0.18, 0.2)
+    add_tone(data, midi(57), 0.25, 0.16, 'triangle', 0.2, 0.01, 0.05)
+    add_sparkle(data, 81, 0.43, 0.24, 0.18)
+    return polish(data)
+
+
+def stinger_round_lightning():
+    data = np.zeros(int(0.85 * SAMPLE_RATE), dtype=np.float32)
+    add_noise_hit(data, 0, 0.14, 0.075)
+    for index, note in enumerate([72, 76, 79, 84, 88]):
+        add_sparkle(data, note, 0.03 + index * 0.055, 0.17, 0.14)
+    add_kick(data, 0.36, 0.36)
+    add_cymbal(data, 0.36, 0.28, 0.065)
+    return polish(data)
+
+
+def stinger_round_double_points():
+    data = np.zeros(int(0.95 * SAMPLE_RATE), dtype=np.float32)
+    add_kick(data, 0, 0.32)
+    for start in [0.04, 0.25]:
+        add_sparkle(data, 72, start, 0.19, 0.17)
+        add_sparkle(data, 84, start + 0.07, 0.23, 0.18)
+    add_chord(data, [60, 64, 67, 72], 0.48, 0.36, 0.14)
+    return polish(data)
+
+
+def stinger_round_wager():
+    data = np.zeros(int(1.05 * SAMPLE_RATE), dtype=np.float32)
+    add_kick(data, 0, 0.46)
+    add_tone(data, midi(45), 0.04, 0.42, 'triangle', 0.22, 0.012, 0.14)
+    add_chord(data, [48, 51, 55], 0.12, 0.48, 0.11)
+    add_snare(data, 0.52, 0.17)
+    add_kick(data, 0.68, 0.32)
+    add_sparkle(data, 78, 0.75, 0.2, 0.075)
+    add_tone(data, midi(47), 0.72, 0.22, 'triangle', 0.15, 0.01, 0.08)
+    return polish(data)
+
+
+def stinger_round_specialist():
+    data = np.zeros(int(1.0 * SAMPLE_RATE), dtype=np.float32)
+    add_riser(data, 0, 0.46, 0.09)
+    for index, note in enumerate([67, 70, 74, 79]):
+        add_sparkle(data, note, 0.08 + index * 0.09, 0.28, 0.15)
+    add_chord(data, [55, 62, 67, 70], 0.44, 0.44, 0.12)
+    return polish(data)
+
+
 def main():
     for name, factory in [
         ('sound-start.wav', effect_start),
@@ -342,6 +418,12 @@ def main():
         ('sound-submit.wav', effect_submit),
         ('sound-select.wav', effect_select),
         ('sound-join.wav', effect_join),
+        ('sound-round-standard.wav', stinger_round_standard),
+        ('sound-round-true-false.wav', stinger_round_true_false),
+        ('sound-round-lightning.wav', stinger_round_lightning),
+        ('sound-round-double-points.wav', stinger_round_double_points),
+        ('sound-round-wager.wav', stinger_round_wager),
+        ('sound-round-specialist.wav', stinger_round_specialist),
     ]:
         write_wav(name, factory())
 

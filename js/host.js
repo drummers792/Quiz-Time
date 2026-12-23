@@ -43,6 +43,7 @@ const SESSION_CLEANUP_INTERVAL_MS = 15 * 60 * 1000;
 const SESSION_CLEANUP_BATCH_SIZE = 12;
 
 const panels = document.querySelectorAll('[data-state-panel]');
+const stageCard = document.querySelector('.stage-card');
 const buttons = document.querySelectorAll('[data-state-button]');
 const presenter = document.querySelector('.host-presenter');
 const poseImage = document.querySelector('#host-pose');
@@ -1354,6 +1355,12 @@ async function initialiseHostFirebase() {
       : `assets/audio/buzz-round-${round}-${type}.mp3`;
   }
 
+  function setStageRoundType(type) {
+    if (stageCard) {
+      stageCard.dataset.roundType = normalizeRoundType(type);
+    }
+  }
+
   function roundIntroContent(round, type) {
     if (type === 'wager') {
       return {
@@ -2529,12 +2536,22 @@ async function initialiseHostFirebase() {
   function renderImageFrame(frame, imageElement, creditElement, image) {
     if (!image?.url) {
       frame.hidden = true;
+      frame.dataset.orientation = '';
+      imageElement.onload = null;
       imageElement.removeAttribute('src');
       imageElement.alt = '';
       creditElement.textContent = '';
       return;
     }
+    frame.dataset.orientation = '';
+    imageElement.onload = () => {
+      const ratio = imageElement.naturalWidth / Math.max(1, imageElement.naturalHeight);
+      frame.dataset.orientation = ratio >= 1.35 ? 'landscape' : ratio <= 0.78 ? 'portrait' : 'square';
+    };
     imageElement.src = image.url;
+    if (imageElement.complete && imageElement.naturalWidth > 0) {
+      imageElement.onload();
+    }
     imageElement.alt = image.alt || 'Question image';
     creditElement.textContent = image.credit || '';
     creditElement.hidden = !image.credit;
@@ -2756,6 +2773,7 @@ async function initialiseHostFirebase() {
   }
 
   function renderSpecialistSelectionBoard() {
+    setStageRoundType('specialist');
     renderSpecialistRows(
       specialistSelectBoard,
       connectedPlayerEntries().map(([, player]) => ({
@@ -2887,12 +2905,13 @@ async function initialiseHostFirebase() {
             : `${roundTypeLabel(type)} rules`;
     roundIntroCopy.textContent = content.copy;
     roundIntroPanel.dataset.roundType = type;
+    setStageRoundType(type);
 
     const announcementKey = `${activeRoomCode}:${currentQuestionIndex()}:${liveMeta?.roundIntroEndsAt || ''}`;
     if (hostRoundIntroAnnouncementKey !== announcementKey) {
       hostRoundIntroAnnouncementKey = announcementKey;
       setQuip(content.quip);
-      hostAudio.play('start');
+      hostAudio.play(`round-${type}`);
       void hostAudio.playVoiceClip(roundIntroAudioPath(round, type)).then((speaking) => {
         if (!speaking && liveMeta?.state === 'round-intro' && hostRoundIntroAnnouncementKey === announcementKey) {
           hostAudio.speak(content.quip, { rate: 1.02, pitch: 0.95 });
@@ -2902,6 +2921,7 @@ async function initialiseHostFirebase() {
   }
 
   function renderHostWagerSelection() {
+    setStageRoundType('wager');
     const questionIndex = currentQuestionIndex();
     const location = questionLocationForIndex(questionIndex);
     const totalQuestions = totalQuestionCount();
@@ -2934,6 +2954,8 @@ async function initialiseHostFirebase() {
     const totalQuestions = totalQuestionCount();
     const questionIndex = currentQuestionIndex();
     const specialistQuestion = isSpecialistQuestionIndex(questionIndex);
+    const roundType = roundTypeForQuestionIndex(questionIndex);
+    setStageRoundType(roundType);
     const nextQuestionPresentationKey = `${activeRoomCode}:${questionIndex}:${livePublicQuestion?.text || ''}`;
     if (questionPresentationKey !== nextQuestionPresentationKey) {
       questionPresentationKey = nextQuestionPresentationKey;
@@ -2962,7 +2984,6 @@ async function initialiseHostFirebase() {
       const round = Number.isInteger(livePublicQuestion?.round)
         ? livePublicQuestion.round
         : roundForStandardIndex(standardIndex);
-      const roundType = roundTypeForQuestionIndex(questionIndex);
       const roundTypeCopy = roundType === 'standard' ? '' : ` · ${roundTypeLabel(roundType)}`;
       questionProgressLabel.textContent = totalQuestions > 0
         ? `Round ${round}${roundTypeCopy} · Question ${questionIndex + 1} of ${totalQuestions}`
@@ -3329,6 +3350,7 @@ async function initialiseHostFirebase() {
       : Number.isInteger(liveMeta?.revealIndex)
         ? liveMeta.revealIndex
         : currentQuestionIndex();
+    setStageRoundType(roundTypeForQuestionIndex(questionIndex));
 
     if (isSpecialistQuestionIndex(questionIndex)) {
       const rows = specialistSubjectEntries(specialistPackForActiveRoom()).map(([subjectId, subject]) => {
@@ -3416,6 +3438,7 @@ async function initialiseHostFirebase() {
   }
 
   function renderHostFinished() {
+    setStageRoundType('standard');
     const entries = scoreEntries();
     const topScore = entries[0]?.total || 0;
     const winners = entries.filter((entry) => entry.total === topScore);

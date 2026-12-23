@@ -557,12 +557,22 @@ function orderedOptionValues(options) {
 function renderImageFrame(frame, imageElement, creditElement, image) {
   if (!image?.url) {
     frame.hidden = true;
+    frame.dataset.orientation = '';
+    imageElement.onload = null;
     imageElement.removeAttribute('src');
     imageElement.alt = '';
     creditElement.textContent = '';
     return;
   }
+  frame.dataset.orientation = '';
+  imageElement.onload = () => {
+    const ratio = imageElement.naturalWidth / Math.max(1, imageElement.naturalHeight);
+    frame.dataset.orientation = ratio >= 1.35 ? 'landscape' : ratio <= 0.78 ? 'portrait' : 'square';
+  };
   imageElement.src = image.url;
+  if (imageElement.complete && imageElement.naturalWidth > 0) {
+    imageElement.onload();
+  }
   imageElement.alt = image.alt || 'Question image';
   creditElement.textContent = image.credit || '';
   creditElement.hidden = !image.credit;
@@ -750,6 +760,12 @@ function roundTypeCopy(round) {
     return ' · Wager';
   }
   return '';
+}
+
+function setPlayerRoundType(type) {
+  if (gameCard) {
+    gameCard.dataset.roundType = type;
+  }
 }
 
 function roundIntroContent(round, type) {
@@ -1172,12 +1188,13 @@ function renderPlayerRoundIntro() {
   playerRoundIntroType.textContent = content.typeLabel;
   playerRoundIntroCopy.textContent = content.copy;
   playerRoundIntroPanel.dataset.roundType = type;
+  setPlayerRoundType(type);
 
   const soundKey = `${activeLiveRoomCode}:round-intro:${currentQuestionIndex()}:${liveMeta?.roundIntroEndsAt || ''}`;
   if (playerRoundIntroSoundKey !== soundKey) {
     playerRoundIntroSoundKey = soundKey;
     playerAudio.startMusic();
-    playerAudio.play('start');
+    playerAudio.play(`round-${type}`);
   }
 }
 
@@ -1190,6 +1207,9 @@ function renderPlayerQuestion() {
   const choice = submittedAnswer?.choice ?? null;
   const round = Number.isInteger(question?.round) ? question.round : 1;
   const location = questionLocation(questionIndex);
+  const roundTypesForAccent = arrayLikeToArray(liveMeta?.roundTypes) || [];
+  const roundType = location?.type || roundTypesForAccent[round - 1] || 'standard';
+  setPlayerRoundType(roundType);
   const specialistStep = (location?.specialistStepIndex ?? 0) + 1;
   const specialistRoundPrefix = location?.round > 0 ? `Round ${location.round} · ` : '';
   playerQuestionLabel.textContent = specialistQuestionMode()
@@ -1322,6 +1342,10 @@ function renderPlayerReveal() {
   const revealQuestionIndex = Number.isInteger(reveal?.questionIndex)
     ? reveal.questionIndex
     : currentQuestionIndex();
+  const revealLocation = questionLocation(revealQuestionIndex);
+  const revealRoundTypes = arrayLikeToArray(liveMeta?.roundTypes) || [];
+  const revealRound = Number.isInteger(reveal?.round) ? reveal.round : revealLocation?.round || 1;
+  setPlayerRoundType(revealLocation?.type || revealRoundTypes[revealRound - 1] || 'standard');
   const numericQuestion = isClosestNumberQuestion(reveal);
   const correctIndex = Number.isInteger(reveal?.correctIndex) ? reveal.correctIndex : null;
   const submittedAnswer = currentSubmittedAnswer(revealQuestionIndex);

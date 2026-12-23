@@ -10,6 +10,12 @@ const EFFECT_ASSETS = {
   correct: 'assets/audio/sound-correct.wav',
   wrong: 'assets/audio/sound-wrong.wav',
   finish: 'assets/audio/sound-finish.wav',
+  'round-standard': 'assets/audio/sound-round-standard.wav',
+  'round-true-false': 'assets/audio/sound-round-true-false.wav',
+  'round-lightning': 'assets/audio/sound-round-lightning.wav',
+  'round-double-points': 'assets/audio/sound-round-double-points.wav',
+  'round-wager': 'assets/audio/sound-round-wager.wav',
+  'round-specialist': 'assets/audio/sound-round-specialist.wav',
 };
 const MUSIC_ASSET = 'assets/audio/quiz-music-loop.mp3';
 
