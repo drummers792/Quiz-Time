@@ -13,6 +13,7 @@ const avatarPickerGrid = document.querySelector('#avatar-picker-grid');
 const avatarColourGrid = document.querySelector('#avatar-colour-grid');
 const activePlayerAvatar = document.querySelector('#active-player-avatar');
 const waitingPlayerAvatar = document.querySelector('#waiting-player-avatar');
+const waitingBuzzMini = document.querySelector('.phone-buzz-mini');
 const waitingPlayerName = document.querySelector('#waiting-player-name');
 const joinError = document.querySelector('#join-error');
 const activeRoomCode = document.querySelector('#active-room-code');
@@ -557,12 +558,22 @@ function orderedOptionValues(options) {
 function renderImageFrame(frame, imageElement, creditElement, image) {
   if (!image?.url) {
     frame.hidden = true;
+    frame.dataset.orientation = '';
+    imageElement.onload = null;
     imageElement.removeAttribute('src');
     imageElement.alt = '';
     creditElement.textContent = '';
     return;
   }
+  frame.dataset.orientation = '';
+  imageElement.onload = () => {
+    const ratio = imageElement.naturalWidth / Math.max(1, imageElement.naturalHeight);
+    frame.dataset.orientation = ratio >= 1.35 ? 'landscape' : ratio <= 0.78 ? 'portrait' : 'square';
+  };
   imageElement.src = image.url;
+  if (imageElement.complete && imageElement.naturalWidth > 0) {
+    imageElement.onload();
+  }
   imageElement.alt = image.alt || 'Question image';
   creditElement.textContent = image.credit || '';
   creditElement.hidden = !image.credit;
@@ -750,6 +761,12 @@ function roundTypeCopy(round) {
     return ' · Wager';
   }
   return '';
+}
+
+function setPlayerRoundType(type) {
+  if (gameCard) {
+    gameCard.dataset.roundType = type;
+  }
 }
 
 function roundIntroContent(round, type) {
@@ -1172,12 +1189,13 @@ function renderPlayerRoundIntro() {
   playerRoundIntroType.textContent = content.typeLabel;
   playerRoundIntroCopy.textContent = content.copy;
   playerRoundIntroPanel.dataset.roundType = type;
+  setPlayerRoundType(type);
 
   const soundKey = `${activeLiveRoomCode}:round-intro:${currentQuestionIndex()}:${liveMeta?.roundIntroEndsAt || ''}`;
   if (playerRoundIntroSoundKey !== soundKey) {
     playerRoundIntroSoundKey = soundKey;
     playerAudio.startMusic();
-    playerAudio.play('start');
+    playerAudio.play(`round-${type}`);
   }
 }
 
@@ -1190,6 +1208,9 @@ function renderPlayerQuestion() {
   const choice = submittedAnswer?.choice ?? null;
   const round = Number.isInteger(question?.round) ? question.round : 1;
   const location = questionLocation(questionIndex);
+  const roundTypesForAccent = arrayLikeToArray(liveMeta?.roundTypes) || [];
+  const roundType = location?.type || roundTypesForAccent[round - 1] || 'standard';
+  setPlayerRoundType(roundType);
   const specialistStep = (location?.specialistStepIndex ?? 0) + 1;
   const specialistRoundPrefix = location?.round > 0 ? `Round ${location.round} · ` : '';
   playerQuestionLabel.textContent = specialistQuestionMode()
@@ -1293,6 +1314,10 @@ function formatPositionMovement(position, previousPosition) {
   return `${ordinal(position)} ↓${position - previousPosition}`;
 }
 
+function buzzImageFor(normalPath) {
+  return liveMeta?.christmasMode === true ? 'assets/host/buzz-christmas.webp' : normalPath;
+}
+
 function renderPlayerRevealReaction(outcome, scoreDelta) {
   const copy = {
     correct: ['assets/host/buzz-correct.webp', 'Correct answer'],
@@ -1302,7 +1327,7 @@ function renderPlayerRevealReaction(outcome, scoreDelta) {
     loading: ['assets/host/buzz-listen.webp', 'Waiting for the reveal'],
   }[outcome] || ['assets/host/buzz-idle.webp', 'Answer revealed'];
   playerReactionStrip.dataset.outcome = outcome;
-  playerReactionBuzz.src = copy[0];
+  playerReactionBuzz.src = buzzImageFor(copy[0]);
   playerReactionLabel.textContent = copy[1];
   playerReactionPoints.textContent = formatSignedPoints(scoreDelta);
   playerRevealCopy.classList.remove('result-card--correct', 'result-card--wrong', 'result-card--missed', 'result-card--loading');
@@ -1322,6 +1347,10 @@ function renderPlayerReveal() {
   const revealQuestionIndex = Number.isInteger(reveal?.questionIndex)
     ? reveal.questionIndex
     : currentQuestionIndex();
+  const revealLocation = questionLocation(revealQuestionIndex);
+  const revealRoundTypes = arrayLikeToArray(liveMeta?.roundTypes) || [];
+  const revealRound = Number.isInteger(reveal?.round) ? reveal.round : revealLocation?.round || 1;
+  setPlayerRoundType(revealLocation?.type || revealRoundTypes[revealRound - 1] || 'standard');
   const numericQuestion = isClosestNumberQuestion(reveal);
   const correctIndex = Number.isInteger(reveal?.correctIndex) ? reveal.correctIndex : null;
   const submittedAnswer = currentSubmittedAnswer(revealQuestionIndex);
@@ -1529,7 +1558,7 @@ function renderPlayerFinished() {
     : `Finished ${ordinal(position)}`;
   playerFinalScore.textContent = `${total.toLocaleString()} points`;
   playerFinalSpotlight.classList.toggle('is-winner', isWinner);
-  playerFinalBuzz.src = isWinner ? 'assets/host/buzz-correct.webp' : 'assets/host/buzz-idle.webp';
+  playerFinalBuzz.src = buzzImageFor(isWinner ? 'assets/host/buzz-correct.webp' : 'assets/host/buzz-idle.webp');
   playerFinishedCopy.textContent = isWinner
     ? isJointWinner
       ? `You shared first place on ${total.toLocaleString()} points.`
@@ -1845,6 +1874,8 @@ function watchPlayerRoom(roomCode) {
     (snapshot) => {
       if (!snapshot.exists()) {
         liveMeta = null;
+        document.body.classList.remove('christmas-mode');
+        waitingBuzzMini.src = 'assets/host/buzz-listen.webp';
         roomCleared = true;
         clearStoredRoomIf(roomCode);
         waitingCopy.textContent = 'The host has cleared this room. Use Join different room when a new code is ready.';
@@ -1852,6 +1883,8 @@ function watchPlayerRoom(roomCode) {
         return;
       }
       liveMeta = snapshot.val() || {};
+      document.body.classList.toggle('christmas-mode', liveMeta.christmasMode === true);
+      waitingBuzzMini.src = buzzImageFor('assets/host/buzz-listen.webp');
       renderLivePlayerState();
     },
     () => {
