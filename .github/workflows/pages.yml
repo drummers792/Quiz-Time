@@ -22,6 +22,30 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      - name: Add deployment cache version
+        env:
+          DEPLOY_VERSION: ${{ github.sha }}
+        run: |
+          python3 - <<'PYEOF'
+          import os
+          import re
+          from pathlib import Path
+
+          version = os.environ['DEPLOY_VERSION']
+          html_files = [Path(name) for name in ['index.html', 'host.html', 'play.html', 'remote.html', 'packs.html']]
+          asset_ref = re.compile(r'(href|src)="((?:css|js)/[^"?#]+\.(?:css|js))')
+          for html_file in html_files:
+              text = html_file.read_text()
+              text = asset_ref.sub(lambda match: f'{match.group(1)}="{match.group(2)}?v={version}', text)
+              html_file.write_text(text)
+
+          module_ref = re.compile(r'((?:from|import)\s*\(?\s*)(["\'])(\./[^"\']+\.js)\2')
+          for js_file in Path('js').glob('*.js'):
+              text = js_file.read_text()
+              text = module_ref.sub(lambda match: f'{match.group(1)}{match.group(2)}{match.group(3)}?v={version}{match.group(2)}', text)
+              js_file.write_text(text)
+          PYEOF
+
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v6
 
