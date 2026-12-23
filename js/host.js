@@ -137,6 +137,14 @@ if (!reducedMotionQuery?.matches) {
   const questionHostImage = new Image();
   questionHostImage.src = QUESTION_HOST_ANIMATION;
 }
+const festiveBuzzProbe = new Image();
+festiveBuzzProbe.onload = () => {
+  festiveBuzzAvailable = true;
+  if (christmasModeEnabled) {
+    setPresenterImage(moments[activeMoment]?.pose || 'idle');
+  }
+};
+festiveBuzzProbe.src = 'assets/host/buzz-christmas.webp';
 
 const hostAudio = createQuizAudio({ musicVolume: 0.16, effectVolume: 0.75, voiceVolume: 0.95 });
 const BUZZ_INTRODUCTIONS = {
@@ -237,6 +245,8 @@ let hostTimers = [];
 let buzzAnnouncementUntil = 0;
 let activeMoment = 'idle';
 let hostVisualState = 'lobby';
+let christmasModeEnabled = localStorage.getItem('quiz-time-christmas-mode') === 'true';
+let festiveBuzzAvailable = false;
 let revealOutcomeProvider = () => 'suspense';
 let contextualCommentarySignature = '';
 let contextualCommentaryScheduledFor = '';
@@ -338,15 +348,26 @@ function riggedAnimationSource() {
 }
 
 function setPresenterImage(pose) {
-  const riggedSource = riggedAnimationSource();
-  const src = riggedSource || `assets/host/buzz-${pose}.webp`;
+  const festiveSource = christmasModeEnabled && festiveBuzzAvailable ? 'assets/host/buzz-christmas.webp' : '';
+  const riggedSource = festiveSource ? '' : riggedAnimationSource();
+  const src = festiveSource || riggedSource || `assets/host/buzz-${pose}.webp`;
   presenter.dataset.motion = riggedSource ? 'animated' : 'pose';
   if (poseImage.getAttribute('src') !== src) {
     poseImage.src = src;
   }
-  poseImage.alt = riggedSource
-    ? 'Buzz, the robot quiz host, performing an animated routine'
-    : `Buzz, the robot quiz host — ${pose} pose`;
+  poseImage.alt = festiveSource
+    ? 'Buzz, the robot quiz host, dressed for Christmas'
+    : riggedSource
+      ? 'Buzz, the robot quiz host, performing an animated routine'
+      : `Buzz, the robot quiz host — ${pose} pose`;
+}
+
+function applyChristmasMode(enabled) {
+  christmasModeEnabled = Boolean(enabled);
+  document.body.classList.toggle('christmas-mode', christmasModeEnabled);
+  if (presenter && poseImage) {
+    setPresenterImage(moments[activeMoment]?.pose || 'idle');
+  }
 }
 
 function setMoment(moment, quipIndex = 0) {
@@ -475,6 +496,7 @@ const questionTimeLimitInput = document.querySelector('#question-time-limit-inpu
 const scoringModeSelect = document.querySelector('#scoring-mode-select');
 const roundCountInput = document.querySelector('#round-count-input');
 const roundTypeList = document.querySelector('#round-type-list');
+const christmasModeToggle = document.querySelector('#christmas-mode-toggle');
 const questionUsageStatus = document.querySelector('#question-usage-status');
 const resetUsageButton = document.querySelector('#reset-usage-button');
 const resetSpecialistUsageButton = document.querySelector('#reset-specialist-usage-button');
@@ -825,6 +847,25 @@ async function initialiseHostFirebase() {
     signOut,
     update,
   } = firebase;
+
+  christmasModeToggle.checked = christmasModeEnabled;
+  applyChristmasMode(christmasModeEnabled);
+  christmasModeToggle.addEventListener('change', () => {
+    const enabled = christmasModeToggle.checked;
+    localStorage.setItem('quiz-time-christmas-mode', String(enabled));
+    applyChristmasMode(enabled);
+    if (!activeRoomCode || !activeHostUser) {
+      return;
+    }
+    update(ref(firebaseDatabase, `sessions/${activeRoomCode}/meta`), {
+      christmasMode: enabled,
+    }).catch((error) => {
+      christmasModeToggle.checked = !enabled;
+      localStorage.setItem('quiz-time-christmas-mode', String(!enabled));
+      applyChristmasMode(!enabled);
+      showRoomError(friendlyDatabaseError(error));
+    });
+  });
 
   const loadedPacks = new Map();
   const maxPlayers = 7;
@@ -4561,6 +4602,12 @@ async function initialiseHostFirebase() {
       ref(firebaseDatabase, `sessions/${roomCode}/meta`),
       (snapshot) => {
         liveMeta = snapshot.val() || {};
+        const roomChristmasMode = liveMeta.christmasMode === true;
+        if (christmasModeToggle.checked !== roomChristmasMode) {
+          christmasModeToggle.checked = roomChristmasMode;
+          localStorage.setItem('quiz-time-christmas-mode', String(roomChristmasMode));
+        }
+        applyChristmasMode(roomChristmasMode);
         if (['question', 'round', 'game'].includes(liveMeta.revealMode)) {
           revealModeSelect.value = liveMeta.revealMode;
         }
@@ -4954,6 +5001,7 @@ async function initialiseHostFirebase() {
               revealMode: revealModeSelect.value,
               automationMode: automationModeSelect.value,
               automationPaused: false,
+              christmasMode: christmasModeToggle.checked,
               scoringMode: scoringModeSelect.value,
               questionOrder,
               questionCount: questionOrder.length,

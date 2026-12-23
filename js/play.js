@@ -13,6 +13,7 @@ const avatarPickerGrid = document.querySelector('#avatar-picker-grid');
 const avatarColourGrid = document.querySelector('#avatar-colour-grid');
 const activePlayerAvatar = document.querySelector('#active-player-avatar');
 const waitingPlayerAvatar = document.querySelector('#waiting-player-avatar');
+const waitingBuzzMini = document.querySelector('.phone-buzz-mini');
 const waitingPlayerName = document.querySelector('#waiting-player-name');
 const joinError = document.querySelector('#join-error');
 const activeRoomCode = document.querySelector('#active-room-code');
@@ -1313,6 +1314,10 @@ function formatPositionMovement(position, previousPosition) {
   return `${ordinal(position)} ↓${position - previousPosition}`;
 }
 
+function buzzImageFor(normalPath) {
+  return liveMeta?.christmasMode === true ? 'assets/host/buzz-christmas.webp' : normalPath;
+}
+
 function renderPlayerRevealReaction(outcome, scoreDelta) {
   const copy = {
     correct: ['assets/host/buzz-correct.webp', 'Correct answer'],
@@ -1322,7 +1327,7 @@ function renderPlayerRevealReaction(outcome, scoreDelta) {
     loading: ['assets/host/buzz-listen.webp', 'Waiting for the reveal'],
   }[outcome] || ['assets/host/buzz-idle.webp', 'Answer revealed'];
   playerReactionStrip.dataset.outcome = outcome;
-  playerReactionBuzz.src = copy[0];
+  playerReactionBuzz.src = buzzImageFor(copy[0]);
   playerReactionLabel.textContent = copy[1];
   playerReactionPoints.textContent = formatSignedPoints(scoreDelta);
   playerRevealCopy.classList.remove('result-card--correct', 'result-card--wrong', 'result-card--missed', 'result-card--loading');
@@ -1553,7 +1558,7 @@ function renderPlayerFinished() {
     : `Finished ${ordinal(position)}`;
   playerFinalScore.textContent = `${total.toLocaleString()} points`;
   playerFinalSpotlight.classList.toggle('is-winner', isWinner);
-  playerFinalBuzz.src = isWinner ? 'assets/host/buzz-correct.webp' : 'assets/host/buzz-idle.webp';
+  playerFinalBuzz.src = buzzImageFor(isWinner ? 'assets/host/buzz-correct.webp' : 'assets/host/buzz-idle.webp');
   playerFinishedCopy.textContent = isWinner
     ? isJointWinner
       ? `You shared first place on ${total.toLocaleString()} points.`
@@ -1869,6 +1874,8 @@ function watchPlayerRoom(roomCode) {
     (snapshot) => {
       if (!snapshot.exists()) {
         liveMeta = null;
+        document.body.classList.remove('christmas-mode');
+        waitingBuzzMini.src = 'assets/host/buzz-listen.webp';
         roomCleared = true;
         clearStoredRoomIf(roomCode);
         waitingCopy.textContent = 'The host has cleared this room. Use Join different room when a new code is ready.';
@@ -1876,6 +1883,8 @@ function watchPlayerRoom(roomCode) {
         return;
       }
       liveMeta = snapshot.val() || {};
+      document.body.classList.toggle('christmas-mode', liveMeta.christmasMode === true);
+      waitingBuzzMini.src = buzzImageFor('assets/host/buzz-listen.webp');
       renderLivePlayerState();
     },
     () => {

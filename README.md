@@ -12,7 +12,7 @@ The Firebase-backed game is implemented and emulator-tested, including:
 - multiple-choice, picture, true/false, and closest-number questions;
 - optional concurrent specialist-subject rounds;
 - configurable rounds with per-round question counts and Standard, Lightning, Double Points, True/False, Wager, and Specialist types;
-- theatrical round transitions with Buzz, type-specific stingers, and distinct round-type presentation;
+- theatrical round transitions with Buzz, type-specific stingers, distinct round-type presentation, and an optional Christmas display mode;
 - context-aware Buzz voice commentary for answer patterns, streaks, close games, and final results;
 - changeable answers, configurable reveal timing, automation, and question timer overrides;
 - fixed or speed-bonus scoring with final round/question breakdowns;
