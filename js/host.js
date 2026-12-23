@@ -34,6 +34,7 @@ import {
 
 const AUTOMATION_QUESTION_GAP_MS = 2000;
 const AUTOMATION_REVIEW_PAUSE_MS = 4000;
+const AUTOMATION_FINAL_REVIEW_PAUSE_MS = 7000;
 const ROUND_INTRO_MS = 4200;
 const WAGER_SELECTION_SECONDS = 15;
 const ALL_SPECIALIST_SOURCES_VALUE = 'all-specialist-sources';
@@ -4282,13 +4283,15 @@ async function initialiseHostFirebase() {
     }
 
     const updatedAt = Number.isFinite(liveMeta.updatedAt) ? liveMeta.updatedAt : 0;
-    if (serverNow() < updatedAt + AUTOMATION_REVIEW_PAUSE_MS) {
-      return;
-    }
-
     const revealIndex = Number.isInteger(liveMeta.revealIndex) ? liveMeta.revealIndex : questionIndex;
     const revealThrough = Number.isInteger(liveMeta.revealThrough) ? liveMeta.revealThrough : questionIndex;
     const revealBatchComplete = revealIndex >= revealThrough;
+    const finalReview = revealBatchComplete && questionIndex >= totalQuestionCount() - 1;
+    const reviewPauseMs = finalReview ? AUTOMATION_FINAL_REVIEW_PAUSE_MS : AUTOMATION_REVIEW_PAUSE_MS;
+    if (serverNow() < updatedAt + reviewPauseMs || hostAudio.isVoiceActive()) {
+      return;
+    }
+
     if (mode === 'full' || revealBatchComplete) {
       const stepKey = automationStepKey(liveMeta);
       if (stepKey !== automationLastStepKey) {

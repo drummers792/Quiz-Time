@@ -35,6 +35,7 @@ export function createQuizAudio({
   let musicWanted = false;
   let voiceSource = null;
   let voiceToken = 0;
+  let voiceActiveUntil = 0;
   let unlockPromise = null;
   let hasUnlocked = false;
   let muted = localStorage.getItem(storageKey) === 'true';
@@ -101,6 +102,31 @@ export function createQuizAudio({
   function canPlay() {
     return !muted && context?.state === 'running';
   }
+
+  function suspendForLifecycle() {
+    stopSpeaking();
+    if (context?.state === 'running') {
+      void context.suspend().catch(() => {});
+    }
+  }
+
+  function resumeFromLifecycle() {
+    if (document.hidden || muted || !hasUnlocked || context?.state !== 'suspended') {
+      return;
+    }
+    void context.resume().catch(() => {});
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      suspendForLifecycle();
+    } else {
+      resumeFromLifecycle();
+    }
+  });
+  window.addEventListener('pagehide', suspendForLifecycle);
+  window.addEventListener('pageshow', resumeFromLifecycle);
+  window.addEventListener('freeze', suspendForLifecycle);
 
   function decodeAudioData(audioContext, data) {
     return new Promise((resolve, reject) => {
@@ -337,6 +363,7 @@ export function createQuizAudio({
 
   function stopSpeaking() {
     voiceToken += 1;
+    voiceActiveUntil = 0;
     if (voiceSource) {
       try {
         voiceSource.stop();
@@ -355,15 +382,15 @@ export function createQuizAudio({
     if (muted || !url || !isCategoryEnabled('voice')) {
       return false;
     }
-    if (unlockPromise) {
-      await unlockPromise;
-    }
-    if (!canPlay()) {
-      return false;
-    }
-    stopSpeaking();
-    const token = ++voiceToken;
     try {
+      if (unlockPromise) {
+        await unlockPromise;
+      }
+      if (!canPlay()) {
+        return false;
+      }
+      stopSpeaking();
+      const token = ++voiceToken;
       const buffer = await loadBuffer(url);
       if (token !== voiceToken || !canPlay() || !isCategoryEnabled('voice')) {
         return false;
@@ -376,9 +403,11 @@ export function createQuizAudio({
         if (voiceSource?.buffer === buffer) {
           voiceSource.disconnect();
           voiceSource = null;
+          voiceActiveUntil = 0;
         }
       };
       voiceSource.start();
+      voiceActiveUntil = Date.now() + (buffer.duration * 1000) + 250;
       emit('speech');
       return true;
     } catch (error) {
@@ -415,7 +444,16 @@ export function createQuizAudio({
     utterance.rate = rate;
     utterance.pitch = pitch;
     utterance.volume = volume;
+    const speechToken = voiceToken;
+    const clearSpeechTimer = () => {
+      if (speechToken === voiceToken) {
+        voiceActiveUntil = 0;
+      }
+    };
     utterance.onstart = () => emit('speech');
+    utterance.onend = clearSpeechTimer;
+    utterance.onerror = clearSpeechTimer;
+    voiceActiveUntil = Date.now() + Math.min(11000, 1400 + ((text.length * 62) / rate));
     window.speechSynthesis.speak(utterance);
     return true;
   }
@@ -433,11 +471,16 @@ export function createQuizAudio({
     return muted;
   }
 
+  function isVoiceActive() {
+    return Date.now() < voiceActiveUntil;
+  }
+
   return {
     canPlay,
     isCategoryEnabled,
     isMuted: () => muted,
     isUnlocked: () => context?.state === 'running' && !unlockPromise,
+    isVoiceActive,
     play,
     playVoiceClip,
     setCategoryEnabled,
