@@ -542,6 +542,7 @@ const roundIntroCopy = document.querySelector('#round-intro-copy');
 const soundToggle = document.querySelector('#sound-toggle');
 const presentationToggle = document.querySelector('#presentation-toggle');
 const presentationExitButton = document.querySelector('#presentation-exit-button');
+const presentationControls = document.querySelector('.presentation-controls');
 const presentationStartGameButton = document.querySelector('#presentation-start-game-button');
 const presentationNextQuestionButton = document.querySelector('#presentation-next-question-button');
 const presentationRevealAnswerButton = document.querySelector('#presentation-reveal-answer-button');
@@ -566,6 +567,31 @@ function syncPresentationControls() {
   });
 }
 
+const PRESENTATION_CHROME_IDLE_MS = 3200;
+let presentationChromeIdleTimer = null;
+
+function setPresentationChromeIdle(idle) {
+  const shouldIdle = idle && document.body.classList.contains('presentation-mode');
+  presentationControls?.classList.toggle('presentation-controls--idle', shouldIdle);
+  presentationExitButton?.classList.toggle('presentation-exit--idle', shouldIdle);
+}
+
+function wakePresentationChrome() {
+  if (!document.body.classList.contains('presentation-mode')) {
+    return;
+  }
+  setPresentationChromeIdle(false);
+  window.clearTimeout(presentationChromeIdleTimer);
+  presentationChromeIdleTimer = window.setTimeout(() => setPresentationChromeIdle(true), PRESENTATION_CHROME_IDLE_MS);
+}
+
+function clearPresentationChromeIdle() {
+  window.clearTimeout(presentationChromeIdleTimer);
+  presentationChromeIdleTimer = null;
+  presentationControls?.classList.remove('presentation-controls--idle');
+  presentationExitButton?.classList.remove('presentation-exit--idle');
+}
+
 function setPresentationMode(enabled) {
   document.body.classList.toggle('presentation-mode', enabled);
   if (presentationToggle) {
@@ -577,8 +603,15 @@ function setPresentationMode(enabled) {
   }
   if (enabled) {
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+    wakePresentationChrome();
+  } else {
+    clearPresentationChromeIdle();
   }
 }
+
+['pointermove', 'pointerdown', 'touchstart', 'keydown', 'focusin'].forEach((eventName) => {
+  document.addEventListener(eventName, wakePresentationChrome, { passive: true });
+});
 
 if (presentationToggle) {
   presentationToggle.addEventListener('click', () => {

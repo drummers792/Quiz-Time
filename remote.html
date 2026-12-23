@@ -84,12 +84,22 @@
         <div><span>Auto-flow</span><strong id="remote-automation-label">Manual</strong></div>
       </div>
 
-      <div class="remote-control-grid" aria-label="Host remote controls">
-        <button class="button button--primary" type="button" id="remote-start-button" disabled>Start game</button>
-        <button class="button button--secondary" type="button" id="remote-next-button" disabled>Next question</button>
-        <button class="button button--ghost" type="button" id="remote-reveal-button" disabled>Reveal answer</button>
-        <button class="button button--ghost" type="button" id="remote-automation-button" disabled>Pause auto-flow</button>
-        <button class="button button--ghost remote-end-button" type="button" id="remote-end-button" disabled>End session</button>
+      <div class="remote-control-section" role="group" aria-labelledby="remote-flow-heading">
+        <h2 class="remote-section-heading" id="remote-flow-heading">Run the game</h2>
+        <div class="remote-control-grid remote-control-grid--flow" aria-label="Question flow controls">
+          <button class="button button--primary" type="button" id="remote-start-button" disabled>Start game</button>
+          <button class="button button--secondary" type="button" id="remote-next-button" disabled>Next question</button>
+          <button class="button button--ghost" type="button" id="remote-reveal-button" disabled>Reveal answer</button>
+        </div>
+      </div>
+
+      <div class="remote-control-section remote-control-section--session" role="group" aria-labelledby="remote-session-heading">
+        <h2 class="remote-section-heading" id="remote-session-heading">Session controls</h2>
+        <div class="remote-control-grid remote-control-grid--session" aria-label="Automation and ending controls">
+          <button class="button button--ghost" type="button" id="remote-automation-button" disabled>Pause auto-flow</button>
+          <button class="button button--danger remote-end-button" type="button" id="remote-end-button" disabled>End session</button>
+        </div>
+        <p class="remote-danger-note">Ending stops play but keeps scores. Room deletion stays on the TV host screen.</p>
       </div>
 
       <p class="remote-command-status" id="remote-command-status">The TV executes each command and reports back here.</p>
