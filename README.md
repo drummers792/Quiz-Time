@@ -19,7 +19,7 @@ The Firebase-backed game is implemented and emulator-tested, including:
 - randomized selection from large question packs with host-level usage memory;
 - a host-only pack manager for structured standard-question editing, validated imports, duplicate detection, JSON export, duplication, and safeguarded deletion/replacement;
 - host and player sound controls, plus optional player vibration feedback;
-- an audience presentation mode that hides host controls on the TV display;
+- an audience presentation mode that hides host chrome and auto-fades presentation controls on the TV display;
 - a signed-in phone host remote that queues start/advance/reveal/automation/end commands for the authoritative TV browser.
 
 ## Architecture
