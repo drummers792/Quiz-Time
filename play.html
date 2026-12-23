@@ -55,6 +55,11 @@
       <div class="phone-state" data-player-state-panel="waiting">
         <p class="eyebrow">You are in</p>
         <h1 class="phone-title">Waiting for the host…</h1>
+        <div class="phone-presence-card">
+          <img class="avatar-image avatar-image--presence" id="waiting-player-avatar" alt="">
+          <div class="phone-presence-copy"><span>Playing as</span><strong id="waiting-player-name">Player</strong></div>
+          <img class="phone-buzz-mini" src="assets/host/buzz-listen.webp" alt="">
+        </div>
         <div class="waiting-animation" aria-hidden="true"><span></span><span></span><span></span></div>
         <p class="phone-copy" id="waiting-copy">The game will begin when the quizmaster starts the first question.</p>
       </div>
@@ -142,6 +147,13 @@
           <img id="player-reveal-image" alt="">
           <figcaption id="player-reveal-image-credit"></figcaption>
         </figure>
+        <div class="phone-reaction-strip" id="player-reaction-strip" data-outcome="loading">
+          <img class="phone-reaction-buzz" id="player-reaction-buzz" src="assets/host/buzz-listen.webp" alt="">
+          <div class="phone-reaction-detail">
+            <span id="player-reaction-label">Waiting for the reveal</span>
+            <strong id="player-reaction-points">—</strong>
+          </div>
+        </div>
         <div class="result-card" id="player-reveal-copy">The correct answer will appear here.</div>
         <div class="answer-distribution answer-distribution--phone" id="player-answer-distribution" hidden aria-label="How players answered"></div>
         <div class="numeric-reveal-list numeric-reveal-list--phone" id="player-numeric-reveal-list" hidden aria-label="Closest-number answers"></div>
@@ -154,16 +166,25 @@
       <div class="phone-state" data-player-state-panel="finished" hidden>
         <p class="eyebrow">Game over</p>
         <h1 class="phone-title" id="player-finished-title">Game finished.</h1>
+        <div class="final-player-spotlight" id="player-final-spotlight">
+          <img class="avatar-image avatar-image--final" id="player-final-avatar" alt="">
+          <div class="final-player-copy">
+            <span id="player-final-rank">Final position</span>
+            <strong id="player-final-score">0 points</strong>
+          </div>
+          <img class="phone-reaction-buzz" id="player-final-buzz" src="assets/host/buzz-idle.webp" alt="">
+        </div>
         <div class="result-card" id="player-finished-copy">Your final score will appear here.</div>
         <div class="score-breakdown score-breakdown--phone" id="player-score-breakdown" hidden></div>
         <p class="phone-copy">The host can now close the session or start another room.</p>
       </div>
 
       <details class="sound-settings sound-settings--player">
-        <summary>Sound options</summary>
+        <summary>Sound and feedback options</summary>
         <label class="pack-check"><input type="checkbox" data-sound-category="music" checked> Background music</label>
         <label class="pack-check"><input type="checkbox" data-sound-category="effects" checked> Answer and result effects</label>
         <label class="pack-check"><input type="checkbox" data-sound-category="countdown" checked> Countdown ticks</label>
+        <label class="pack-check"><input type="checkbox" id="haptics-toggle" checked> Vibration feedback</label>
         <p class="sound-credit">Music: “Brightly Fancy” by Kevin MacLeod, incompetech.com, licensed CC BY 4.0.</p>
       </details>
 

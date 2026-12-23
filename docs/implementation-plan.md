@@ -32,7 +32,7 @@ The original MVP milestones have been completed, along with these later presenta
 Recommended order after the presentation audit:
 
 1. **Phase A — showtime polish (implemented)** — finale ceremony, circular timer urgency, answer/reveal choreography, animated answer distribution, and leaderboard score movement.
-2. **Phase B — phone experience polish** — player selection/reveal reactions, winner feedback, avatar and lobby presentation, and optional haptics.
+2. **Phase B — phone experience polish (implemented)** — player selection/reveal reactions, winner feedback, avatar and lobby presentation, and optional haptics.
 3. **Phase C — host presentation operations** — auto-fading presentation controls, clearer host-sidebar grouping, destructive-action separation, and remote-control hierarchy.
 4. **Phase D — audio/visual refinement** — effect remastering, additional stingers, distinct round-type visual treatments, and picture-question composition. Music replacement remains paused.
 

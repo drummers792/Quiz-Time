@@ -12,6 +12,8 @@ const nicknameInput = document.querySelector('#nickname');
 const avatarPickerGrid = document.querySelector('#avatar-picker-grid');
 const avatarColourGrid = document.querySelector('#avatar-colour-grid');
 const activePlayerAvatar = document.querySelector('#active-player-avatar');
+const waitingPlayerAvatar = document.querySelector('#waiting-player-avatar');
+const waitingPlayerName = document.querySelector('#waiting-player-name');
 const joinError = document.querySelector('#join-error');
 const activeRoomCode = document.querySelector('#active-room-code');
 const activePlayerName = document.querySelector('#active-player-name');
@@ -59,11 +61,21 @@ const playerRevealCopy = document.querySelector('#player-reveal-copy');
 const playerRevealImageFrame = document.querySelector('#player-reveal-image-frame');
 const playerRevealImage = document.querySelector('#player-reveal-image');
 const playerRevealImageCredit = document.querySelector('#player-reveal-image-credit');
+const playerReactionStrip = document.querySelector('#player-reaction-strip');
+const playerReactionBuzz = document.querySelector('#player-reaction-buzz');
+const playerReactionLabel = document.querySelector('#player-reaction-label');
+const playerReactionPoints = document.querySelector('#player-reaction-points');
 const playerAnswerDistribution = document.querySelector('#player-answer-distribution');
 const playerNumericRevealList = document.querySelector('#player-numeric-reveal-list');
 const playerRevealScore = document.querySelector('#player-reveal-score');
 const playerRevealPosition = document.querySelector('#player-reveal-position');
 const playerFinishedCopy = document.querySelector('#player-finished-copy');
+const playerFinishedTitle = document.querySelector('#player-finished-title');
+const playerFinalSpotlight = document.querySelector('#player-final-spotlight');
+const playerFinalAvatar = document.querySelector('#player-final-avatar');
+const playerFinalRank = document.querySelector('#player-final-rank');
+const playerFinalScore = document.querySelector('#player-final-score');
+const playerFinalBuzz = document.querySelector('#player-final-buzz');
 const playerScoreBreakdown = document.querySelector('#player-score-breakdown');
 const playerRoundIntroPanel = document.querySelector('.round-intro-phone');
 const playerRoundIntroKicker = document.querySelector('#player-round-intro-kicker');
@@ -72,6 +84,7 @@ const playerRoundIntroType = document.querySelector('#player-round-intro-type');
 const playerRoundIntroCopy = document.querySelector('#player-round-intro-copy');
 const leaveRoomButton = document.querySelector('#leave-room-button');
 const soundToggle = document.querySelector('#sound-toggle');
+const hapticsToggle = document.querySelector('#haptics-toggle');
 
 const playerAudio = createQuizAudio({ musicVolume: 0.09, effectVolume: 0.58, voiceVolume: 0.9 });
 let selectedAvatarId = normalizeAvatarId(localStorage.getItem('quiz-time-player-avatar') || DEFAULT_AVATAR_ID);
@@ -106,6 +119,22 @@ function renderAvatarPicker() {
 
 function activeAvatar(avatarId = selectedAvatarId) {
   return avatarById(avatarId) || avatarById(DEFAULT_AVATAR_ID);
+}
+
+function syncPlayerAvatarElements(avatarId, avatarColor, nickname = activePlayerName.textContent) {
+  const avatar = activeAvatar(avatarId);
+  const color = normalizeAvatarColor(avatarColor);
+  [activePlayerAvatar, waitingPlayerAvatar, playerFinalAvatar].forEach((element) => {
+    if (!element) {
+      return;
+    }
+    element.src = avatar.src;
+    element.alt = `${avatar.label} avatar`;
+    element.style.borderColor = color;
+  });
+  if (waitingPlayerName) {
+    waitingPlayerName.textContent = nickname || 'Player';
+  }
 }
 
 function renderAvatarColourPicker() {
@@ -201,6 +230,25 @@ document.querySelectorAll('[data-sound-category]').forEach((input) => {
   });
 });
 
+let hapticsEnabled = localStorage.getItem('quiz-time-player-haptics') !== 'off';
+if (hapticsToggle) {
+  hapticsToggle.checked = hapticsEnabled;
+  hapticsToggle.addEventListener('change', () => {
+    hapticsEnabled = hapticsToggle.checked;
+    localStorage.setItem('quiz-time-player-haptics', hapticsEnabled ? 'on' : 'off');
+    if (hapticsEnabled) {
+      playHaptic(18);
+    }
+  });
+}
+
+function playHaptic(pattern) {
+  if (!hapticsEnabled || typeof navigator.vibrate !== 'function') {
+    return;
+  }
+  navigator.vibrate(pattern);
+}
+
 renderSoundToggle();
 
 function normaliseRoomCode(value) {
@@ -230,9 +278,7 @@ function enterLiveRoom(roomCode, nickname, avatarId = selectedAvatarId, avatarCo
   selectedAvatarColor = color;
   localStorage.setItem('quiz-time-player-avatar', avatar.id);
   localStorage.setItem('quiz-time-player-avatar-color', color);
-  activePlayerAvatar.src = avatar.src;
-  activePlayerAvatar.alt = `${avatar.label} avatar`;
-  activePlayerAvatar.style.borderColor = color;
+  syncPlayerAvatarElements(avatar.id, color, nickname);
   activeLiveRoomCode = roomCode;
   activeRoomCode.textContent = roomCode;
   activePlayerName.textContent = nickname;
@@ -254,9 +300,7 @@ function enterLiveRoom(roomCode, nickname, avatarId = selectedAvatarId, avatarCo
 
 function enterDemoPreview() {
   const avatar = activeAvatar();
-  activePlayerAvatar.src = avatar.src;
-  activePlayerAvatar.alt = `${avatar.label} avatar`;
-  activePlayerAvatar.style.borderColor = selectedAvatarColor;
+  syncPlayerAvatarElements(avatar.id, selectedAvatarColor, 'Preview');
   activeRoomCode.textContent = 'DEMO';
   activePlayerName.textContent = 'Preview';
   joinCard.hidden = true;
@@ -329,6 +373,7 @@ answerButtons.forEach((button) => {
   button.addEventListener('click', () => {
     const choiceText = button.querySelector('span:last-child')?.textContent || 'that answer';
     if (activeLiveRoomCode && liveMeta?.state === 'question') {
+      playHaptic(12);
       void unlockPlayerSound();
       void submitLiveAnswer(Number(button.dataset.choice), choiceText);
       return;
@@ -461,6 +506,8 @@ let playerRevealSoundKey = '';
 let playerWagerSoundKey = '';
 let playerCountdownSoundKey = '';
 let playerCountdownSecond = null;
+let scoreAtQuestionStart = null;
+let positionAtQuestionStart = null;
 const demoPreviewMode = new URLSearchParams(window.location.search).get('demo') === '1';
 
 function showJoinError(message) {
@@ -775,6 +822,7 @@ async function chooseSpecialistSubject(subjectId, subjectTitle) {
       specialistSubject: subjectId,
     });
     playerAudio.play('select');
+    playHaptic(18);
     specialistSelectCopy.textContent = `You chose ${subjectTitle}. Waiting for the host to start the round.`;
   } catch (error) {
     specialistSelectCopy.textContent = friendlyPlayerDatabaseError(error);
@@ -898,6 +946,7 @@ async function submitLiveWager() {
     submittedQuestionIndex = questionIndex;
     wagerInput.dataset.dirty = 'false';
     playerAudio.play('submit');
+    playHaptic(20);
   } catch (error) {
     showWagerError('Your stake was not accepted. Wagering may have closed.');
   } finally {
@@ -1218,6 +1267,56 @@ function showSubmittedForCurrentQuestion() {
   showPlayerState('submitted');
 }
 
+function formatSignedPoints(points) {
+  if (!Number.isFinite(points)) {
+    return '—';
+  }
+  if (points > 0) {
+    return `+${points.toLocaleString()} pts`;
+  }
+  if (points < 0) {
+    return `${points.toLocaleString()} pts`;
+  }
+  return 'No change';
+}
+
+function formatPositionMovement(position, previousPosition) {
+  if (!Number.isFinite(position)) {
+    return '—';
+  }
+  if (!Number.isFinite(previousPosition) || previousPosition === position) {
+    return ordinal(position);
+  }
+  if (position < previousPosition) {
+    return `${ordinal(position)} ↑${previousPosition - position}`;
+  }
+  return `${ordinal(position)} ↓${position - previousPosition}`;
+}
+
+function renderPlayerRevealReaction(outcome, scoreDelta) {
+  const copy = {
+    correct: ['assets/host/buzz-correct.webp', 'Correct answer'],
+    wrong: ['assets/host/buzz-wrong.webp', 'Wrong answer'],
+    missed: ['assets/host/buzz-listen.webp', 'No answer locked'],
+    reveal: ['assets/host/buzz-idle.webp', 'Answer revealed'],
+    loading: ['assets/host/buzz-listen.webp', 'Waiting for the reveal'],
+  }[outcome] || ['assets/host/buzz-idle.webp', 'Answer revealed'];
+  playerReactionStrip.dataset.outcome = outcome;
+  playerReactionBuzz.src = copy[0];
+  playerReactionLabel.textContent = copy[1];
+  playerReactionPoints.textContent = formatSignedPoints(scoreDelta);
+  playerRevealCopy.classList.remove('result-card--correct', 'result-card--wrong', 'result-card--missed', 'result-card--loading');
+  if (outcome === 'correct') {
+    playerRevealCopy.classList.add('result-card--correct');
+  } else if (outcome === 'wrong') {
+    playerRevealCopy.classList.add('result-card--wrong');
+  } else if (outcome === 'missed') {
+    playerRevealCopy.classList.add('result-card--missed');
+  } else if (outcome === 'loading') {
+    playerRevealCopy.classList.add('result-card--loading');
+  }
+}
+
 function renderPlayerReveal() {
   const reveal = currentRevealSource();
   const revealQuestionIndex = Number.isInteger(reveal?.questionIndex)
@@ -1233,6 +1332,7 @@ function renderPlayerReveal() {
   renderImageFrame(playerRevealImageFrame, playerRevealImage, playerRevealImageCredit, reveal?.image);
 
   let soundOutcome = null;
+  let reactionOutcome = 'loading';
   if (numericQuestion) {
     const correctNumber = Number(reveal?.correctNumber);
     const submittedValue = Number(submittedAnswer?.value);
@@ -1255,14 +1355,17 @@ function renderPlayerReveal() {
       playerRevealTitle.textContent = 'No answer submitted.';
       playerRevealCopy.textContent = `${correctLabel} was the correct number.`;
       soundOutcome = 'reveal';
+      reactionOutcome = 'missed';
     } else if (isWinner) {
       playerRevealTitle.textContent = ownDifference === 0 ? 'Exact answer. Well played.' : 'Closest answer. Well played.';
       playerRevealCopy.textContent = `You guessed ${formatNumberWithUnit(submittedValue, reveal)} — ${formatNumberWithUnit(ownDifference, reveal)} off.${wagerResult ? '' : ` You gained ${lastAwarded.toLocaleString()} points.`}`;
       soundOutcome = 'correct';
+      reactionOutcome = 'correct';
     } else {
       playerRevealTitle.textContent = 'Not closest this time.';
       playerRevealCopy.textContent = `You guessed ${formatNumberWithUnit(submittedValue, reveal)} — ${formatNumberWithUnit(ownDifference, reveal)} off. ${correctLabel} was the correct number.`;
       soundOutcome = 'wrong';
+      reactionOutcome = 'wrong';
     }
   } else {
     const correctText = Number.isInteger(correctIndex) ? choiceText(correctIndex, reveal) : 'the correct answer';
@@ -1281,14 +1384,17 @@ function renderPlayerReveal() {
       playerRevealTitle.textContent = 'No answer submitted.';
       playerRevealCopy.textContent = `${correctLabel} was the correct answer.`;
       soundOutcome = 'reveal';
+      reactionOutcome = 'missed';
     } else if (choice === correctIndex) {
       playerRevealTitle.textContent = 'Correct. Well played.';
       playerRevealCopy.textContent = `${correctLabel} was the correct answer.${wagerResult ? '' : ` You gained ${lastAwarded.toLocaleString()} points.`}`;
       soundOutcome = 'correct';
+      reactionOutcome = 'correct';
     } else {
       playerRevealTitle.textContent = 'Not this time.';
       playerRevealCopy.textContent = `You chose ${choiceText(choice, reveal)}. ${correctLabel} was the correct answer.`;
       soundOutcome = 'wrong';
+      reactionOutcome = 'wrong';
     }
   }
 
@@ -1300,10 +1406,12 @@ function renderPlayerReveal() {
       playerRevealTitle.textContent = 'Your stake paid off.';
       playerRevealCopy.textContent = `${baseCopy} Your ${wager.toLocaleString()}-point stake won ${points.toLocaleString()} points.`;
       soundOutcome = 'correct';
+      reactionOutcome = 'correct';
     } else if (points < 0) {
       playerRevealTitle.textContent = 'Your stake was lost.';
       playerRevealCopy.textContent = `${baseCopy} Your ${wager.toLocaleString()}-point stake was lost.`;
       soundOutcome = 'wrong';
+      reactionOutcome = 'wrong';
     } else if (wager === 0) {
       playerRevealTitle.textContent = 'No stake placed.';
       playerRevealCopy.textContent = `${baseCopy} No points were at risk.`;
@@ -1311,8 +1419,14 @@ function renderPlayerReveal() {
     }
   }
 
-  playerRevealScore.textContent = ownScore().toLocaleString();
-  playerRevealPosition.textContent = ordinal(ownScorePosition());
+  const currentScore = ownScore();
+  const currentPosition = ownScorePosition();
+  const baselineScore = Number.isFinite(scoreAtQuestionStart) ? scoreAtQuestionStart : currentScore;
+  const baselinePosition = Number.isFinite(positionAtQuestionStart) ? positionAtQuestionStart : currentPosition;
+  const scoreDelta = currentScore - baselineScore;
+  playerRevealScore.textContent = currentScore.toLocaleString();
+  playerRevealPosition.textContent = formatPositionMovement(currentPosition, baselinePosition);
+  renderPlayerRevealReaction(reactionOutcome, scoreDelta);
 
   if (soundOutcome) {
     const answerKey = numericQuestion ? submittedAnswer?.value : choice;
@@ -1320,6 +1434,13 @@ function renderPlayerReveal() {
     if (playerRevealSoundKey !== soundKey) {
       playerRevealSoundKey = soundKey;
       playerAudio.play(soundOutcome);
+      if (reactionOutcome === 'correct') {
+        playHaptic([28, 45, 28]);
+      } else if (reactionOutcome === 'wrong') {
+        playHaptic(90);
+      } else if (reactionOutcome === 'missed') {
+        playHaptic(45);
+      }
     }
   }
 }
@@ -1395,8 +1516,28 @@ function renderPlayerScoreBreakdown() {
 function renderPlayerFinished() {
   const total = ownScore();
   const position = ownScorePosition();
-  playerFinishedCopy.textContent = `You finished ${ordinal(position)} with ${total.toLocaleString()} points.`;
+  const totals = Object.values(liveScores || {}).map((score) => Number(score?.total) || 0);
+  const topScore = totals.length > 0 ? Math.max(...totals) : 0;
+  const winnerCount = totals.filter((score) => score === topScore).length;
+  const isWinner = totals.length > 0 && total === topScore;
+  const isJointWinner = isWinner && winnerCount > 1;
+  playerFinishedTitle.textContent = isWinner
+    ? isJointWinner ? 'You are a joint winner!' : 'You win Quiz-Time!'
+    : 'Game finished.';
+  playerFinalRank.textContent = isWinner
+    ? isJointWinner ? 'Joint champion' : 'Champion'
+    : `Finished ${ordinal(position)}`;
+  playerFinalScore.textContent = `${total.toLocaleString()} points`;
+  playerFinalSpotlight.classList.toggle('is-winner', isWinner);
+  playerFinalBuzz.src = isWinner ? 'assets/host/buzz-correct.webp' : 'assets/host/buzz-idle.webp';
+  playerFinishedCopy.textContent = isWinner
+    ? isJointWinner
+      ? `You shared first place on ${total.toLocaleString()} points.`
+      : `You finished first with ${total.toLocaleString()} points.`
+    : `You finished ${ordinal(position)} with ${total.toLocaleString()} points.`;
+  playerFinishedCopy.classList.toggle('result-card--correct', isWinner);
   renderPlayerScoreBreakdown();
+  return { isWinner, isJointWinner };
 }
 
 function renderLivePlayerState() {
@@ -1452,6 +1593,8 @@ function renderLivePlayerState() {
     if (renderedQuestionIndex !== questionIndex) {
       renderedQuestionIndex = questionIndex;
       numberInputQuestionIndex = null;
+      scoreAtQuestionStart = ownScore();
+      positionAtQuestionStart = ownScorePosition();
       showAnswerError('');
     }
 
@@ -1475,12 +1618,13 @@ function renderLivePlayerState() {
     renderPlayerReveal();
     showPlayerState('reveal');
   } else if (state === 'finished') {
-    renderPlayerFinished();
+    const finishedResult = renderPlayerFinished();
     showPlayerState('finished');
     const finishedKey = `${activeLiveRoomCode}:finished`;
     if (playerFinishedSoundKey !== finishedKey) {
       playerFinishedSoundKey = finishedKey;
       playerAudio.play('finish');
+      playHaptic(finishedResult.isWinner ? [35, 55, 35, 55, 90] : 35);
     }
   } else {
     renderedQuestionIndex = null;
@@ -1520,6 +1664,7 @@ async function submitLiveAnswer(choice, choiceLabel) {
     submittedQuestionIndex = questionIndex;
     rememberAnswerChoice(activeLiveRoomCode, questionIndex, choice);
     playerAudio.play('submit');
+    playHaptic(20);
     submittedChoiceTitle.textContent = `You chose ${choiceLabel}.`;
   } catch (error) {
     showAnswerError('Your answer was not accepted. Time may have expired.');
@@ -1591,6 +1736,7 @@ async function submitLiveNumberAnswer() {
     rememberAnswer(activeLiveRoomCode, questionIndex, { ...(currentSubmittedAnswer(questionIndex) || {}), value });
     numberAnswerInput.value = String(value);
     playerAudio.play('submit');
+    playHaptic(20);
   } catch (error) {
     showAnswerError('Your answer was not accepted. Time may have expired.');
   } finally {
