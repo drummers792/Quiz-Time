@@ -1539,7 +1539,7 @@ input[aria-invalid="true"] {
 body.christmas-mode .christmas-decor {
   position: absolute;
   inset: 0;
-  z-index: 1;
+  z-index: 2;
   display: block;
   overflow: hidden;
   pointer-events: none;
@@ -1570,6 +1570,73 @@ body.christmas-mode .stage-card {
   filter: drop-shadow(0 0 0.35rem rgba(255, 212, 71, 0.45));
   animation: christmasLightsTwinkle 1.8s ease-in-out infinite alternate;
 }
+
+.christmas-garland--bottom {
+  position: absolute;
+  right: 1.1rem;
+  bottom: 0.35rem;
+  left: 1.1rem;
+  height: 0.9rem;
+  opacity: 0.78;
+  background:
+    radial-gradient(circle at 0.55rem 0.34rem, #ffd447 0 0.16rem, transparent 0.18rem),
+    radial-gradient(circle at 1.55rem 0.48rem, #ff6262 0 0.16rem, transparent 0.18rem),
+    radial-gradient(circle at 2.55rem 0.3rem, #58e39a 0 0.16rem, transparent 0.18rem);
+  background-repeat: repeat-x;
+  background-size: 3rem 100%;
+  filter: drop-shadow(0 0 0.35rem rgba(255, 212, 71, 0.45));
+  animation: christmasLightsTwinkle 2.1s ease-in-out infinite alternate;
+}
+
+.christmas-garland--side {
+  position: absolute;
+  top: 3.4rem;
+  bottom: 3.4rem;
+  width: 0.9rem;
+  opacity: 0.62;
+  background:
+    radial-gradient(circle at 0.34rem 0.55rem, #ff6262 0 0.15rem, transparent 0.17rem),
+    radial-gradient(circle at 0.48rem 1.55rem, #58e39a 0 0.15rem, transparent 0.17rem),
+    radial-gradient(circle at 0.3rem 2.55rem, #ffd447 0 0.15rem, transparent 0.17rem);
+  background-repeat: repeat-y;
+  background-size: 100% 3rem;
+  filter: drop-shadow(0 0 0.28rem rgba(255, 212, 71, 0.38));
+  animation: christmasLightsTwinkle 1.9s ease-in-out infinite alternate;
+}
+
+.christmas-garland--left { left: 0.35rem; }
+.christmas-garland--right { right: 0.35rem; }
+
+.christmas-snow {
+  position: absolute;
+  inset: 0;
+  opacity: 0.24;
+  background-image:
+    radial-gradient(circle, rgba(255, 255, 255, 0.9) 0 0.08rem, transparent 0.1rem),
+    radial-gradient(circle, rgba(255, 255, 255, 0.68) 0 0.06rem, transparent 0.08rem),
+    radial-gradient(circle, rgba(255, 255, 255, 0.55) 0 0.05rem, transparent 0.07rem);
+  background-position: 0 0, 3.7rem 2.4rem, 7.2rem 5.8rem;
+  background-size: 10rem 10rem, 13rem 13rem, 17rem 17rem;
+  animation: christmasSnowDrift 15s linear infinite;
+  pointer-events: none;
+}
+
+.christmas-corner {
+  position: absolute;
+  top: 1.25rem;
+  width: 3.1rem;
+  height: 2.8rem;
+  opacity: 0.82;
+  background:
+    radial-gradient(circle at 35% 42%, #ff6262 0 0.43rem, transparent 0.46rem),
+    radial-gradient(circle at 62% 56%, #ffd447 0 0.39rem, transparent 0.42rem),
+    radial-gradient(circle at 50% 26%, #58e39a 0 0.36rem, transparent 0.39rem),
+    linear-gradient(90deg, transparent 0 48%, rgba(255, 255, 255, 0.44) 48% 52%, transparent 52%);
+  filter: drop-shadow(0 0.2rem 0.2rem rgba(0, 0, 0, 0.24));
+}
+
+.christmas-corner--left { left: 1rem; }
+.christmas-corner--right { right: 1rem; }
 
 .christmas-tree {
   position: absolute;
@@ -1606,9 +1673,9 @@ body.christmas-mode .stage-card {
 .christmas-tree--small {
   bottom: 0.2rem;
   left: 0.3rem;
-  width: 4rem;
-  height: 5.2rem;
-  opacity: 0.24;
+  width: 4.8rem;
+  height: 6.2rem;
+  opacity: 0.42;
 }
 
 body.christmas-mode .round-intro-panel {
@@ -1633,13 +1700,12 @@ body.christmas-mode #game-card {
 
 body.christmas-mode .phone-christmas-garland {
   position: absolute;
-  top: 0.3rem;
   right: 0.9rem;
   left: 0.9rem;
   z-index: 1;
   display: block;
   height: 0.72rem;
-  opacity: 0.72;
+  opacity: 0.78;
   background:
     radial-gradient(circle at 0.55rem 0.3rem, #ff6262 0 0.14rem, transparent 0.16rem),
     radial-gradient(circle at 1.55rem 0.42rem, #58e39a 0 0.14rem, transparent 0.16rem),
@@ -1650,14 +1716,42 @@ body.christmas-mode .phone-christmas-garland {
   pointer-events: none;
 }
 
+body.christmas-mode .phone-christmas-garland--top { top: 0.3rem; }
+body.christmas-mode .phone-christmas-garland--bottom { bottom: 0.3rem; opacity: 0.62; }
+
+.phone-christmas-snow {
+  display: none;
+}
+
+body.christmas-mode .phone-christmas-snow {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: block;
+  opacity: 0.18;
+  background-image:
+    radial-gradient(circle, rgba(255, 255, 255, 0.9) 0 0.07rem, transparent 0.09rem),
+    radial-gradient(circle, rgba(255, 255, 255, 0.62) 0 0.05rem, transparent 0.07rem);
+  background-position: 0 0, 3.2rem 2.8rem;
+  background-size: 8rem 8rem, 11rem 11rem;
+  animation: christmasSnowDrift 14s linear infinite;
+  pointer-events: none;
+}
+
+body.christmas-mode .round-intro-phone {
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 98, 98, 0.18),
+    inset 0 0 2rem rgba(88, 227, 154, 0.14);
+}
+
 body.christmas-mode #game-card::after {
   position: absolute;
   right: 0.45rem;
   bottom: 0.35rem;
   z-index: 0;
-  width: 4.3rem;
-  height: 5.6rem;
-  opacity: 0.22;
+  width: 4.9rem;
+  height: 6.3rem;
+  opacity: 0.32;
   background:
     radial-gradient(circle at 48% 28%, #ffd447 0 0.16rem, transparent 0.18rem),
     radial-gradient(circle at 38% 51%, #ff6262 0 0.17rem, transparent 0.19rem),
@@ -1671,6 +1765,32 @@ body.christmas-mode #game-card::after {
 
 body.christmas-mode .host-presenter__figure img {
   animation: festiveBuzzBob 3.8s ease-in-out infinite;
+}
+
+
+body.christmas-mode .round-intro-panel::after {
+  position: absolute;
+  inset: 0.5rem;
+  z-index: 0;
+  border-radius: calc(var(--radius-lg) - 0.35rem);
+  background:
+    radial-gradient(circle at 0.55rem 0.32rem, #ff6262 0 0.13rem, transparent 0.15rem),
+    radial-gradient(circle at 1.55rem 0.44rem, #58e39a 0 0.13rem, transparent 0.15rem),
+    radial-gradient(circle at 2.55rem 0.29rem, #ffd447 0 0.13rem, transparent 0.15rem),
+    radial-gradient(circle at 0.55rem calc(100% - 0.32rem), #ffd447 0 0.13rem, transparent 0.15rem),
+    radial-gradient(circle at 1.55rem calc(100% - 0.44rem), #ff6262 0 0.13rem, transparent 0.15rem),
+    radial-gradient(circle at 2.55rem calc(100% - 0.29rem), #58e39a 0 0.13rem, transparent 0.15rem);
+  background-repeat: repeat-x;
+  background-size: 3rem 100%, 3rem 100%, 3rem 100%, 3rem 100%, 3rem 100%, 3rem 100%;
+  box-shadow: inset 0 0 0 2px rgba(88, 227, 154, 0.18);
+  content: "";
+  opacity: 0.76;
+  pointer-events: none;
+}
+
+@keyframes christmasSnowDrift {
+  0% { background-position: 0 0, 3.7rem 2.4rem, 7.2rem 5.8rem; }
+  100% { background-position: 2rem 10rem, 5.7rem 15.4rem, 10.2rem 22.8rem; }
 }
 
 @keyframes festiveBuzzBob {
