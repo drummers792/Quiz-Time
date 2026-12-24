@@ -4595,6 +4595,576 @@ body.christmas-mode .round-intro-panel::after {
   min-width: 0;
 }
 
+
+/* Phase E — broadcast studio and scene direction */
+@font-face {
+  font-family: "Inter Variable";
+  src: url("../assets/fonts/inter-latin-variable-wght-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Bebas Neue";
+  src: url("../assets/fonts/bebas-neue-latin-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  font-family: "Inter Variable", Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.stage-card {
+  --scene-accent: rgba(255, 212, 71, 0.72);
+  --scene-accent-soft: rgba(255, 212, 71, 0.18);
+  --scene-secondary: rgba(53, 214, 255, 0.58);
+  --scene-secondary-soft: rgba(53, 214, 255, 0.14);
+  isolation: isolate;
+  border-color: rgba(255, 255, 255, 0.18);
+  background:
+    radial-gradient(circle at 50% 0%, rgba(255, 255, 255, 0.08), transparent 18rem),
+    linear-gradient(180deg, rgba(8, 18, 38, 0.96) 0%, rgba(5, 11, 24, 0.96) 72%, rgba(3, 7, 16, 0.98) 100%);
+}
+
+.stage-card::before {
+  z-index: 0;
+  border-radius: inherit;
+  background:
+    linear-gradient(90deg, var(--round-accent-strong) 0 0.32rem, transparent 0.32rem calc(100% - 0.32rem), var(--round-accent-strong) calc(100% - 0.32rem)),
+    radial-gradient(circle at 12% 0%, var(--scene-secondary-soft), transparent 23rem),
+    radial-gradient(circle at 88% 0%, var(--scene-accent-soft), transparent 23rem),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.06), transparent 34%);
+  opacity: 0.9;
+}
+
+.stage-card::after {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  background:
+    radial-gradient(ellipse at 50% 106%, var(--scene-accent-soft), transparent 42%),
+    radial-gradient(ellipse at 50% 50%, transparent 42%, rgba(0, 0, 0, 0.34) 100%),
+    linear-gradient(180deg, transparent 52%, rgba(0, 0, 0, 0.20) 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.05),
+    inset 0 -7rem 9rem rgba(0, 0, 0, 0.26),
+    inset 0 5rem 7rem rgba(0, 0, 0, 0.18);
+  content: "";
+  pointer-events: none;
+}
+
+.stage-card > .studio-environment {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.studio-led-wall {
+  position: absolute;
+  inset: 0 0 27%;
+  opacity: 0.78;
+  background:
+    radial-gradient(circle at 50% 12%, var(--scene-accent-soft), transparent 34%),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.045) 0 1px, transparent 1px 5.2rem),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.035) 0 1px, transparent 1px 4.2rem),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.025), transparent 70%);
+}
+
+.studio-led-wall::before {
+  position: absolute;
+  top: 8%;
+  left: 50%;
+  width: clamp(9rem, 22vw, 19rem);
+  aspect-ratio: 1;
+  border: 0.35rem solid var(--scene-accent-soft);
+  border-radius: 50%;
+  box-shadow: 0 0 5rem var(--scene-accent-soft), inset 0 0 3rem rgba(255, 255, 255, 0.03);
+  content: "";
+  opacity: 0.36;
+  transform: translateX(-50%);
+}
+
+.studio-beam {
+  position: absolute;
+  top: -14%;
+  width: clamp(11rem, 22vw, 22rem);
+  height: 118%;
+  background: linear-gradient(180deg, var(--beam-color, var(--scene-secondary-soft)) 0%, transparent 76%);
+  clip-path: polygon(43% 0, 57% 0, 100% 100%, 0 100%);
+  filter: blur(1.5px);
+  mix-blend-mode: screen;
+  opacity: 0.44;
+  transform-origin: 50% 0;
+  animation: studioBeamSweep 9s ease-in-out infinite alternate;
+}
+
+.studio-beam--left {
+  left: 2%;
+  --beam-color: var(--scene-secondary-soft);
+  transform: rotate(17deg);
+}
+
+.studio-beam--center {
+  left: calc(50% - clamp(5.5rem, 11vw, 11rem));
+  --beam-color: var(--scene-accent-soft);
+  opacity: 0.5;
+  animation-delay: -2.8s;
+}
+
+.studio-beam--right {
+  right: 2%;
+  --beam-color: var(--scene-secondary-soft);
+  transform: rotate(-17deg);
+  animation-delay: -5.4s;
+}
+
+.studio-floor {
+  position: absolute;
+  right: -8%;
+  bottom: -2%;
+  left: -8%;
+  height: 34%;
+  background:
+    radial-gradient(ellipse at 50% 0%, var(--scene-accent-soft), transparent 56%),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.055) 0 1px, transparent 1px 5rem),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(0, 0, 0, 0.34) 72%);
+  clip-path: polygon(8% 0, 92% 0, 100% 100%, 0 100%);
+  opacity: 0.78;
+  transform: perspective(28rem) rotateX(8deg);
+  transform-origin: 50% 0;
+}
+
+.stage-card[data-round-type="true-false"] {
+  --scene-accent: rgba(88, 227, 154, 0.76);
+  --scene-accent-soft: rgba(88, 227, 154, 0.17);
+  --scene-secondary: rgba(255, 98, 98, 0.68);
+  --scene-secondary-soft: rgba(255, 98, 98, 0.16);
+}
+
+.stage-card[data-round-type="true-false"] .studio-led-wall {
+  background:
+    linear-gradient(90deg, rgba(88, 227, 154, 0.16) 0 47%, rgba(255, 255, 255, 0.08) 50%, rgba(255, 98, 98, 0.16) 53% 100%),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.04) 0 1px, transparent 1px 5.2rem),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.032) 0 1px, transparent 1px 4.2rem);
+}
+
+.stage-card[data-round-type="true-false"] .studio-led-wall::before {
+  width: clamp(5rem, 11vw, 9rem);
+  border-color: rgba(255, 255, 255, 0.18);
+  box-shadow:
+    -12rem 0 4rem rgba(88, 227, 154, 0.17),
+    12rem 0 4rem rgba(255, 98, 98, 0.17);
+}
+
+.stage-card[data-round-type="lightning"] {
+  --scene-accent: rgba(53, 214, 255, 0.82);
+  --scene-accent-soft: rgba(53, 214, 255, 0.21);
+  --scene-secondary: rgba(255, 212, 71, 0.76);
+  --scene-secondary-soft: rgba(255, 212, 71, 0.18);
+}
+
+.stage-card[data-round-type="lightning"] .studio-led-wall {
+  background:
+    radial-gradient(circle at 50% 8%, rgba(53, 214, 255, 0.24), transparent 34%),
+    repeating-linear-gradient(116deg, rgba(53, 214, 255, 0.13) 0 0.22rem, transparent 0.22rem 3.7rem),
+    repeating-linear-gradient(64deg, rgba(255, 212, 71, 0.10) 0 0.18rem, transparent 0.18rem 4.4rem),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.035) 0 1px, transparent 1px 5.2rem);
+  animation: lightningWallFlicker 4.8s linear infinite;
+}
+
+.stage-card[data-round-type="lightning"] .studio-led-wall::before {
+  width: clamp(6rem, 13vw, 11rem);
+  border: 0;
+  border-radius: 0;
+  background: linear-gradient(135deg, rgba(53, 214, 255, 0.46), rgba(255, 212, 71, 0.38));
+  clip-path: polygon(56% 0, 18% 58%, 43% 58%, 32% 100%, 82% 37%, 55% 37%);
+  opacity: 0.42;
+}
+
+.stage-card[data-round-type="double-points"] {
+  --scene-accent: rgba(255, 79, 154, 0.82);
+  --scene-accent-soft: rgba(255, 79, 154, 0.21);
+  --scene-secondary: rgba(255, 212, 71, 0.72);
+  --scene-secondary-soft: rgba(255, 212, 71, 0.15);
+}
+
+.stage-card[data-round-type="double-points"] .studio-led-wall {
+  background:
+    radial-gradient(circle at 50% 10%, rgba(255, 79, 154, 0.24), transparent 34%),
+    repeating-radial-gradient(circle at 50% 18%, rgba(255, 212, 71, 0.10) 0 0.25rem, transparent 0.25rem 3.6rem),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.04) 0 1px, transparent 1px 5.2rem);
+}
+
+.stage-card[data-round-type="double-points"] .studio-led-wall::before {
+  display: grid;
+  width: auto;
+  border: 0;
+  color: rgba(255, 79, 154, 0.32);
+  content: "2×";
+  font-family: "Bebas Neue", Impact, sans-serif;
+  font-size: clamp(9rem, 24vw, 20rem);
+  line-height: 1;
+  text-shadow: 0 0 4rem rgba(255, 212, 71, 0.22);
+}
+
+.stage-card[data-round-type="wager"] {
+  --scene-accent: rgba(255, 183, 67, 0.84);
+  --scene-accent-soft: rgba(255, 183, 67, 0.22);
+  --scene-secondary: rgba(255, 98, 98, 0.66);
+  --scene-secondary-soft: rgba(255, 98, 98, 0.13);
+}
+
+.stage-card[data-round-type="wager"] .studio-led-wall {
+  background:
+    radial-gradient(circle at 50% 8%, rgba(255, 183, 67, 0.24), transparent 34%),
+    repeating-radial-gradient(circle at 20% 22%, rgba(255, 183, 67, 0.11) 0 0.22rem, transparent 0.22rem 3.2rem),
+    repeating-radial-gradient(circle at 80% 22%, rgba(255, 98, 98, 0.10) 0 0.22rem, transparent 0.22rem 3.2rem),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.04) 0 1px, transparent 1px 5.2rem);
+}
+
+.stage-card[data-round-type="wager"] .studio-led-wall::before {
+  width: clamp(6rem, 14vw, 12rem);
+  border-width: 0.8rem;
+  border-color: rgba(255, 183, 67, 0.20);
+  box-shadow: 0 0 4rem rgba(255, 183, 67, 0.18), inset 0 0 2rem rgba(255, 183, 67, 0.10);
+}
+
+.stage-card[data-round-type="specialist"] {
+  --scene-accent: rgba(155, 107, 255, 0.84);
+  --scene-accent-soft: rgba(155, 107, 255, 0.22);
+  --scene-secondary: rgba(53, 214, 255, 0.66);
+  --scene-secondary-soft: rgba(53, 214, 255, 0.13);
+}
+
+.stage-card[data-round-type="specialist"] .studio-led-wall {
+  background:
+    radial-gradient(circle at 50% 10%, rgba(155, 107, 255, 0.25), transparent 34%),
+    radial-gradient(circle at 20% 20%, rgba(53, 214, 255, 0.13), transparent 17rem),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.04) 0 1px, transparent 1px 5.2rem),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.032) 0 1px, transparent 1px 4.2rem);
+}
+
+.stage-card[data-round-type="specialist"] .studio-led-wall::before {
+  width: clamp(6rem, 14vw, 12rem);
+  border: 0;
+  border-radius: 0;
+  background: linear-gradient(135deg, rgba(155, 107, 255, 0.42), rgba(53, 214, 255, 0.28));
+  clip-path: polygon(50% 0, 62% 35%, 100% 35%, 69% 57%, 81% 100%, 50% 72%, 19% 100%, 31% 57%, 0 35%, 38% 35%);
+}
+
+.stage-card[data-stage-state="lobby"] .studio-beam {
+  opacity: 0.32;
+}
+
+.stage-card[data-stage-state="round-intro"] .studio-beam {
+  opacity: 0.62;
+}
+
+.stage-card[data-stage-state="question"] .studio-beam {
+  opacity: 0.38;
+}
+
+.stage-card[data-stage-state="reveal"] .studio-environment {
+  background: radial-gradient(circle at 50% 38%, rgba(255, 255, 255, 0.055), transparent 30rem);
+}
+
+.stage-card[data-stage-state="reveal"] .studio-beam {
+  opacity: 0.48;
+}
+
+.stage-card[data-stage-state="reveal"] .studio-beam--center {
+  opacity: 0.68;
+}
+
+.stage-card[data-stage-state="finished"] {
+  --scene-accent: rgba(255, 212, 71, 0.86);
+  --scene-accent-soft: rgba(255, 212, 71, 0.25);
+  --scene-secondary: rgba(255, 79, 154, 0.62);
+  --scene-secondary-soft: rgba(255, 79, 154, 0.14);
+}
+
+.stage-card[data-stage-state="finished"] .studio-beam {
+  opacity: 0.58;
+}
+
+.stage-card.timer-critical {
+  animation: studioDangerPulse 960ms ease-in-out infinite;
+}
+
+.stage-card.timer-critical .studio-beam {
+  --beam-color: rgba(255, 98, 98, 0.24);
+  opacity: 0.68;
+}
+
+.stage-card.timer-critical .studio-led-wall {
+  box-shadow:
+    inset 0.55rem 0 1.2rem rgba(255, 98, 98, 0.16),
+    inset -0.55rem 0 1.2rem rgba(255, 98, 98, 0.16),
+    inset 0 0 5rem rgba(255, 98, 98, 0.16);
+}
+
+.stage-title,
+.round-intro-title,
+.question-text,
+.timer-disc,
+.room-code,
+.reveal-answer strong,
+.final-podium-pedestal {
+  font-family: "Bebas Neue", Impact, "Arial Narrow", sans-serif;
+  font-weight: 400;
+  letter-spacing: 0.018em;
+  text-transform: uppercase;
+}
+
+.stage-title {
+  letter-spacing: 0.012em;
+  text-shadow: 0 0.18rem 0 rgba(0, 0, 0, 0.38), 0 0 1.7rem var(--scene-accent-soft);
+}
+
+.question-text {
+  max-width: none;
+  text-shadow: 0 0.16rem 0 rgba(0, 0, 0, 0.4), 0 0 1.35rem rgba(255, 255, 255, 0.08);
+}
+
+.timer-disc {
+  color: var(--ink);
+  background:
+    radial-gradient(circle at 50% 38%, rgba(255, 255, 255, 0.09), transparent 58%),
+    rgba(4, 10, 22, 0.90);
+  box-shadow:
+    0 0 0 0.24rem rgba(255, 255, 255, 0.055),
+    0 0 2.5rem var(--scene-accent-soft),
+    0 1rem 2.2rem rgba(0, 0, 0, 0.32);
+  text-shadow: 0 0 1rem var(--scene-accent-soft);
+}
+
+.timer-disc.is-low {
+  color: #fff2f2;
+  text-shadow: 0 0 1.2rem rgba(255, 98, 98, 0.76);
+  box-shadow:
+    0 0 0 0.24rem rgba(255, 98, 98, 0.11),
+    0 0 3.2rem rgba(255, 98, 98, 0.42),
+    0 1rem 2.2rem rgba(0, 0, 0, 0.32);
+}
+
+.room-code {
+  text-shadow: 0 0.22rem 0 rgba(0, 0, 0, 0.38), 0 0 1.5rem rgba(53, 214, 255, 0.22);
+}
+
+.answer-tile,
+.reveal-answer,
+.answer-progress,
+.room-code-panel,
+.qr-panel,
+.leaderboard li,
+.specialist-board,
+.wager-results,
+.numeric-reveal-list {
+  backdrop-filter: blur(10px);
+}
+
+.answer-tile {
+  box-shadow:
+    0 12px 0 rgba(0, 0, 0, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.30),
+    0 0 1.5rem rgba(0, 0, 0, 0.14);
+}
+
+.reveal-answer {
+  box-shadow:
+    0 1rem 2.4rem rgba(0, 0, 0, 0.30),
+    0 0 3.5rem var(--scene-accent-soft),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+}
+
+.room-code-panel {
+  border: 1px solid var(--scene-accent-soft);
+  background:
+    radial-gradient(circle at 50% 0%, var(--scene-accent-soft), transparent 58%),
+    linear-gradient(160deg, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0.045));
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.045),
+    0 1rem 2.4rem rgba(0, 0, 0, 0.22),
+    0 0 2.5rem var(--scene-accent-soft);
+}
+
+.stage-state[data-state-panel="lobby"] .room-code-panel,
+.stage-state[data-state-panel="lobby"] .qr-panel {
+  animation: studioPanelRise 520ms 120ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.stage-state[data-state-panel="lobby"] .player-roster {
+  animation: studioPanelRise 520ms 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.stage-state[data-state-panel="question"] .question-header {
+  animation: studioHeaderSlide 430ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.stage-state[data-state-panel="reveal"] .reveal-lower-grid {
+  animation: studioPanelRise 520ms 430ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.stage-card > .studio-transition {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  overflow: hidden;
+  border-radius: inherit;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.studio-transition::before {
+  position: absolute;
+  inset: -18% -28%;
+  background: linear-gradient(103deg, transparent 34%, rgba(255, 255, 255, 0.16) 45%, var(--scene-accent-soft) 50%, rgba(255, 255, 255, 0.13) 55%, transparent 68%);
+  content: "";
+  transform: translateX(-115%) skewX(-8deg);
+}
+
+.studio-transition::after {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.12), transparent 32%);
+  content: "";
+  opacity: 0;
+}
+
+.studio-transition.scene-shift::before {
+  animation: sceneLightSweep 640ms cubic-bezier(0.22, 0.8, 0.25, 1) both;
+}
+
+.studio-transition.scene-shift::after {
+  animation: sceneFlash 420ms ease-out both;
+}
+
+@keyframes studioBeamSweep {
+  0% { transform: rotate(13deg) translateX(-4%); }
+  100% { transform: rotate(-13deg) translateX(4%); }
+}
+
+@keyframes lightningWallFlicker {
+  0%, 100% { opacity: 0.72; }
+  8% { opacity: 0.9; }
+  10% { opacity: 0.62; }
+  12% { opacity: 0.86; }
+  52% { opacity: 0.76; }
+  54% { opacity: 0.92; }
+  58% { opacity: 0.72; }
+}
+
+@keyframes studioDangerPulse {
+  0%, 100% { box-shadow: var(--shadow), inset 0 0 0 0 rgba(255, 98, 98, 0); }
+  50% { box-shadow: var(--shadow), inset 0 0 0 0.38rem rgba(255, 98, 98, 0.34); }
+}
+
+@keyframes studioPanelRise {
+  from { opacity: 0; transform: translateY(1.1rem); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes studioHeaderSlide {
+  from { opacity: 0; transform: translateY(-0.8rem); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes sceneLightSweep {
+  0% { opacity: 0; transform: translateX(-115%) skewX(-8deg); }
+  18% { opacity: 1; }
+  100% { opacity: 0; transform: translateX(115%) skewX(-8deg); }
+}
+
+@keyframes sceneFlash {
+  0% { opacity: 0; }
+  20% { opacity: 0.28; }
+  100% { opacity: 0; }
+}
+
+
+/* Round-intro scene identities */
+.stage-state.round-intro-panel {
+  border-color: var(--scene-accent);
+  background:
+    radial-gradient(circle at 50% 22%, var(--scene-accent-soft), transparent 36%),
+    radial-gradient(circle at 13% 16%, var(--scene-secondary-soft), transparent 25%),
+    radial-gradient(circle at 87% 16%, var(--scene-secondary-soft), transparent 25%),
+    linear-gradient(180deg, rgba(8, 18, 38, 0.48), rgba(4, 9, 20, 0.78));
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08),
+    inset 0 0 5rem var(--scene-accent-soft),
+    0 1rem 3rem rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(6px);
+}
+
+.round-intro-panel[data-round-type="standard"] {
+  background:
+    radial-gradient(circle at 50% 20%, rgba(255, 212, 71, 0.24), transparent 36%),
+    radial-gradient(circle at 12% 14%, rgba(53, 214, 255, 0.18), transparent 26%),
+    radial-gradient(circle at 88% 14%, rgba(255, 79, 154, 0.14), transparent 26%),
+    linear-gradient(180deg, rgba(8, 18, 38, 0.48), rgba(4, 9, 20, 0.78));
+}
+
+.round-intro-panel[data-round-type="true-false"] {
+  border-color: rgba(88, 227, 154, 0.78);
+  background:
+    linear-gradient(90deg, rgba(88, 227, 154, 0.24) 0 47%, rgba(255, 255, 255, 0.08) 50%, rgba(255, 98, 98, 0.24) 53% 100%),
+    radial-gradient(circle at 50% 18%, rgba(255, 255, 255, 0.13), transparent 35%),
+    linear-gradient(180deg, rgba(8, 18, 38, 0.34), rgba(4, 9, 20, 0.78));
+}
+
+.round-intro-panel[data-round-type="lightning"] {
+  border-color: rgba(53, 214, 255, 0.82);
+  background:
+    radial-gradient(circle at 50% 16%, rgba(53, 214, 255, 0.30), transparent 34%),
+    radial-gradient(circle at 18% 14%, rgba(255, 212, 71, 0.17), transparent 25%),
+    radial-gradient(circle at 84% 20%, rgba(53, 214, 255, 0.19), transparent 25%),
+    linear-gradient(180deg, rgba(8, 18, 38, 0.38), rgba(4, 9, 20, 0.80));
+  animation: roundIntroPanelIn 620ms cubic-bezier(0.16, 1.35, 0.35, 1), lightningIntroCharge 3.2s linear infinite;
+}
+
+.round-intro-panel[data-round-type="double-points"] {
+  border-color: rgba(255, 79, 154, 0.82);
+  background:
+    radial-gradient(circle at 50% 18%, rgba(255, 79, 154, 0.30), transparent 34%),
+    radial-gradient(circle at 24% 18%, rgba(255, 212, 71, 0.16), transparent 25%),
+    radial-gradient(circle at 78% 18%, rgba(255, 212, 71, 0.16), transparent 25%),
+    linear-gradient(180deg, rgba(8, 18, 38, 0.40), rgba(4, 9, 20, 0.80));
+}
+
+.round-intro-panel[data-round-type="wager"] {
+  border-color: rgba(255, 183, 67, 0.84);
+  background:
+    radial-gradient(ellipse at 50% 24%, rgba(255, 183, 67, 0.30), transparent 38%),
+    radial-gradient(ellipse at 50% 100%, rgba(101, 58, 16, 0.38), transparent 52%),
+    linear-gradient(180deg, rgba(8, 18, 38, 0.38), rgba(4, 9, 20, 0.82));
+}
+
+.round-intro-panel[data-round-type="specialist"] {
+  border-color: rgba(155, 107, 255, 0.84);
+  background:
+    radial-gradient(circle at 50% 18%, rgba(155, 107, 255, 0.32), transparent 34%),
+    radial-gradient(circle at 18% 18%, rgba(53, 214, 255, 0.17), transparent 25%),
+    radial-gradient(circle at 82% 18%, rgba(53, 214, 255, 0.13), transparent 25%),
+    linear-gradient(180deg, rgba(8, 18, 38, 0.40), rgba(4, 9, 20, 0.82));
+}
+
+@keyframes lightningIntroCharge {
+  0%, 100% { filter: brightness(1); }
+  9% { filter: brightness(1.12); }
+  11% { filter: brightness(0.94); }
+  13% { filter: brightness(1.08); }
+  54% { filter: brightness(1); }
+  56% { filter: brightness(1.1); }
+}
+
 @media (min-width: 981px) and (orientation: landscape) {
   .presentation-mode .host-main {
     padding-bottom: 0;
