@@ -45,6 +45,7 @@ const SESSION_CLEANUP_BATCH_SIZE = 12;
 
 const panels = document.querySelectorAll('[data-state-panel]');
 const stageCard = document.querySelector('.stage-card');
+const studioTransition = document.querySelector('#studio-transition');
 const buttons = document.querySelectorAll('[data-state-button]');
 const presenter = document.querySelector('.host-presenter');
 const poseImage = document.querySelector('#host-pose');
@@ -449,6 +450,16 @@ function showState(state) {
   panels.forEach((panel) => {
     panel.hidden = panel.dataset.statePanel !== state;
   });
+
+  if (stageCard) {
+    stageCard.dataset.stageState = state;
+  }
+
+  if (displayedStageState !== state && studioTransition && !reducedMotionQuery?.matches) {
+    studioTransition.classList.remove('scene-shift');
+    void studioTransition.offsetWidth;
+    studioTransition.classList.add('scene-shift');
+  }
 
   buttons.forEach((button) => {
     button.setAttribute('aria-pressed', String(button.dataset.stateButton === state));
@@ -2872,11 +2883,20 @@ async function initialiseHostFirebase() {
     }
   }
 
+  function renderStageTimerCritical() {
+    if (!stageCard) {
+      return;
+    }
+    const critical = hostTimer.classList.contains('is-low') || hostWagerTimer.classList.contains('is-low');
+    stageCard.classList.toggle('timer-critical', critical);
+  }
+
   function renderWagerCountdown() {
     const endsAt = liveMeta?.wagerEndsAt;
     if (!activeRoomCode || liveMeta?.state !== 'wager-select' || !Number.isFinite(endsAt)) {
       hostWagerTimer.textContent = '—';
       hostWagerTimer.classList.remove('is-low');
+      renderStageTimerCritical();
       hostWagerTimer.style.setProperty('--timer-progress-angle', '0deg');
       hostWagerTimer.setAttribute('aria-label', 'No active wager timer');
       return;
@@ -2887,6 +2907,7 @@ async function initialiseHostFirebase() {
     const progressAngle = Math.max(0, Math.min(1, remainingMs / (WAGER_SELECTION_SECONDS * 1000))) * 360;
     hostWagerTimer.textContent = String(remaining);
     hostWagerTimer.classList.toggle('is-low', remaining <= 5);
+    renderStageTimerCritical();
     hostWagerTimer.style.setProperty('--timer-progress-angle', `${progressAngle}deg`);
     hostWagerTimer.setAttribute('aria-label', `${remaining} seconds remaining`);
   }
@@ -2896,6 +2917,7 @@ async function initialiseHostFirebase() {
     if (!activeRoomCode || liveMeta?.state !== 'question' || !Number.isFinite(endsAt)) {
       hostTimer.textContent = '—';
       hostTimer.classList.remove('is-low');
+      renderStageTimerCritical();
       hostTimer.style.setProperty('--timer-progress-angle', '0deg');
       hostTimer.setAttribute('aria-label', 'No active question timer');
       hostCountdownSoundKey = '';
@@ -2917,6 +2939,7 @@ async function initialiseHostFirebase() {
     const progressAngle = Math.max(0, Math.min(1, remainingMs / totalMs)) * 360;
     hostTimer.textContent = String(remaining);
     hostTimer.classList.toggle('is-low', remaining <= 5);
+    renderStageTimerCritical();
     hostTimer.style.setProperty('--timer-progress-angle', `${progressAngle}deg`);
     hostTimer.setAttribute('aria-label', `${remaining} seconds remaining`);
     if (hostCountdownSecond !== remaining) {

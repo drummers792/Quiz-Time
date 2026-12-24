@@ -32,7 +32,15 @@
 
   <main class="host-main">
     <div class="host-grid">
-      <section class="stage-card" data-round-type="standard" aria-live="polite">
+      <section class="stage-card" data-round-type="standard" data-stage-state="lobby" aria-live="polite">
+        <div class="studio-environment" aria-hidden="true">
+          <span class="studio-beam studio-beam--left"></span>
+          <span class="studio-beam studio-beam--center"></span>
+          <span class="studio-beam studio-beam--right"></span>
+          <span class="studio-led-wall"></span>
+          <span class="studio-floor"></span>
+        </div>
+        <div class="studio-transition" id="studio-transition" aria-hidden="true"></div>
         <div class="christmas-decor" aria-hidden="true">
           <span class="christmas-garland christmas-garland--top"></span>
           <span class="christmas-garland christmas-garland--bottom"></span>

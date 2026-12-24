@@ -35,6 +35,11 @@ Recommended order after the presentation audit:
 2. **Phase B — phone experience polish (implemented)** — player selection/reveal reactions, winner feedback, avatar and lobby presentation, and optional haptics.
 3. **Phase C — host presentation operations (implemented)** — auto-fading presentation controls, clearer host-sidebar grouping, destructive-action separation, and remote-control hierarchy.
 4. **Phase D — audio/visual refinement (implemented)** — remastered effects, round-type stingers, distinct round-type visual treatments, orientation-aware picture-question composition, and an optional Christmas display mode. Music replacement remains paused.
+5. **Phase E — broadcast stage and scene direction (implemented)** — virtual studio environment, bundled broadcast typography, round-specific lighting identities, stronger countdown urgency lighting, and scene-transition sweeps.
+6. **Phase F — reveal and finale ceremony (proposed)** — staged reveal ritual, score/points choreography, podium ceremony, confetti/spotlights, and finale composition.
+7. **Phase H — synchronized phone immersion (proposed)** — round-mirrored phone scenes, lock-in reactions, and stronger result/winner moments.
+8. **Phase G — Buzz stage direction (proposed)** — entrances, reaction close-ups, improved posing/blocking, and possible costume-aware rig animation.
+9. **Phase I — theme system (proposed)** — generalize the Christmas display into reusable seasonal theme layers.
 
 ### Remaining feature roadmap
 
