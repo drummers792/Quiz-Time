@@ -1879,6 +1879,11 @@ body.christmas-mode .round-intro-panel::after {
   --round-accent-soft: rgba(255, 212, 71, 0.16);
 }
 
+.phone-card {
+  --round-secondary-strong: rgba(53, 214, 255, 0.58);
+  --round-secondary-soft: rgba(53, 214, 255, 0.12);
+}
+
 .stage-card[data-round-type="true-false"],
 .phone-card[data-round-type="true-false"] {
   --round-accent-strong: rgba(88, 227, 154, 0.72);
@@ -1909,6 +1914,31 @@ body.christmas-mode .round-intro-panel::after {
   --round-accent-soft: rgba(155, 107, 255, 0.16);
 }
 
+.phone-card[data-round-type="true-false"] {
+  --round-secondary-strong: rgba(255, 98, 98, 0.56);
+  --round-secondary-soft: rgba(255, 98, 98, 0.11);
+}
+
+.phone-card[data-round-type="lightning"] {
+  --round-secondary-strong: rgba(255, 212, 71, 0.6);
+  --round-secondary-soft: rgba(255, 212, 71, 0.13);
+}
+
+.phone-card[data-round-type="double-points"] {
+  --round-secondary-strong: rgba(155, 107, 255, 0.62);
+  --round-secondary-soft: rgba(155, 107, 255, 0.13);
+}
+
+.phone-card[data-round-type="wager"] {
+  --round-secondary-strong: rgba(255, 98, 98, 0.52);
+  --round-secondary-soft: rgba(255, 98, 98, 0.1);
+}
+
+.phone-card[data-round-type="specialist"] {
+  --round-secondary-strong: rgba(53, 214, 255, 0.56);
+  --round-secondary-soft: rgba(53, 214, 255, 0.12);
+}
+
 .stage-card::before,
 .phone-card[data-round-type]::before {
   position: absolute;
@@ -1922,9 +1952,181 @@ body.christmas-mode .round-intro-panel::after {
 }
 
 .stage-card > *,
-.phone-card > * {
+.phone-card > :not(.phone-scene) {
   position: relative;
   z-index: 1;
+}
+
+.phone-scene {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  opacity: 0.74;
+  pointer-events: none;
+  transition: opacity 260ms ease-out;
+}
+
+.phone-card[data-player-state="question"] .phone-scene,
+.phone-card[data-player-state="reveal"] .phone-scene,
+.phone-card[data-player-state="finished"] .phone-scene {
+  opacity: 0.94;
+}
+
+.phone-card[data-player-state="waiting"] .phone-scene {
+  opacity: 0.46;
+}
+
+.phone-scene::before {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 18% 0%, var(--round-accent-soft), transparent 15rem),
+    radial-gradient(circle at 96% 4%, var(--round-secondary-soft), transparent 13rem),
+    linear-gradient(107deg, transparent 0 18%, var(--round-accent-soft) 29%, transparent 43%),
+    linear-gradient(-107deg, transparent 12% 30%, var(--round-secondary-soft) 40%, transparent 56%),
+    linear-gradient(180deg, transparent 58%, rgba(0, 0, 0, 0.14));
+  content: "";
+  animation: phoneAmbientDrift 7s ease-in-out infinite alternate;
+}
+
+.phone-scene::after {
+  position: absolute;
+  right: 9%;
+  bottom: 0.28rem;
+  left: 9%;
+  height: 0.24rem;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, var(--round-accent-strong) 18%, var(--round-secondary-strong) 50%, var(--round-accent-strong) 82%, transparent);
+  content: "";
+  filter: blur(0.03rem);
+  opacity: 0.48;
+  box-shadow: 0 0 1rem var(--round-accent-soft);
+  animation: phoneLightStripPulse 2.7s ease-in-out infinite;
+}
+
+.phone-scene-motif {
+  position: absolute;
+  width: 3.2rem;
+  height: 3.2rem;
+  border: 2px solid var(--round-accent-strong);
+  border-radius: 50%;
+  opacity: 0.13;
+  animation: phoneMotifFloat 7s ease-in-out infinite;
+}
+
+.phone-scene-motif--one {
+  top: 3.1rem;
+  right: -0.9rem;
+}
+
+.phone-scene-motif--two {
+  top: 42%;
+  left: -1.35rem;
+  width: 2.45rem;
+  height: 2.45rem;
+  border-color: var(--round-secondary-strong);
+  animation-delay: -2.2s;
+}
+
+.phone-scene-motif--three {
+  right: 12%;
+  bottom: 8%;
+  width: 4.1rem;
+  height: 4.1rem;
+  animation-delay: -4.1s;
+}
+
+.phone-card[data-round-type="true-false"] .phone-scene-motif--one,
+.phone-card[data-round-type="true-false"] .phone-scene-motif--three {
+  border-color: rgba(88, 227, 154, 0.62);
+}
+
+.phone-card[data-round-type="true-false"] .phone-scene-motif--two {
+  border-color: rgba(255, 98, 98, 0.58);
+}
+
+.phone-card[data-round-type="lightning"] .phone-scene-motif {
+  border: 0;
+  border-radius: 0;
+  background: linear-gradient(135deg, rgba(53, 214, 255, 0.5), rgba(255, 212, 71, 0.42));
+  clip-path: polygon(56% 0, 18% 58%, 43% 58%, 32% 100%, 82% 37%, 55% 37%);
+}
+
+.phone-card[data-round-type="double-points"] .phone-scene-motif {
+  border-color: rgba(255, 79, 154, 0.52);
+  box-shadow: inset 0 0 0 0.5rem rgba(255, 79, 154, 0.06), 0 0 1rem rgba(155, 107, 255, 0.1);
+}
+
+.phone-card[data-round-type="wager"] .phone-scene-motif {
+  border-color: rgba(255, 212, 71, 0.56);
+  background: radial-gradient(circle, rgba(255, 212, 71, 0.14), transparent 58%);
+  box-shadow: inset 0 0 0 0.34rem rgba(255, 212, 71, 0.08);
+}
+
+.phone-card[data-round-type="specialist"] .phone-scene-motif {
+  border: 0;
+  border-radius: 0;
+  background: linear-gradient(135deg, rgba(155, 107, 255, 0.48), rgba(53, 214, 255, 0.34));
+  clip-path: polygon(50% 0, 62% 35%, 100% 35%, 69% 57%, 81% 100%, 50% 72%, 19% 100%, 31% 57%, 0 35%, 38% 35%);
+}
+
+.phone-card.timer-critical::after {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border: 0.18rem solid rgba(255, 98, 98, 0.72);
+  border-radius: inherit;
+  box-shadow: inset 0 0 1.5rem rgba(255, 98, 98, 0.18), 0 0 1.1rem rgba(255, 98, 98, 0.2);
+  content: "";
+  pointer-events: none;
+  animation: phoneCriticalPulse 850ms ease-in-out infinite;
+}
+
+.phone-card.timer-critical .phone-scene::after {
+  background: linear-gradient(90deg, transparent, rgba(255, 98, 98, 0.78) 20%, rgba(255, 212, 71, 0.72) 50%, rgba(255, 98, 98, 0.78) 80%, transparent);
+  opacity: 0.78;
+}
+
+.phone-card.answer-locked-flash {
+  animation: phoneLockFlash 720ms ease-out both;
+}
+
+.phone-card.answer-locked-flash .phone-scene::after {
+  animation: phoneLockStripFlash 720ms ease-out both;
+}
+
+.phone-card[data-reveal-outcome="correct"] .phone-scene {
+  opacity: 1;
+}
+
+.phone-card[data-reveal-outcome="correct"] .phone-scene::before {
+  background:
+    radial-gradient(circle at 50% 0%, rgba(88, 227, 154, 0.26), transparent 15rem),
+    radial-gradient(circle at 88% 12%, rgba(255, 212, 71, 0.13), transparent 12rem),
+    linear-gradient(107deg, transparent 0 18%, rgba(88, 227, 154, 0.13) 29%, transparent 43%),
+    linear-gradient(180deg, transparent 58%, rgba(0, 0, 0, 0.14));
+}
+
+.phone-card[data-reveal-outcome="wrong"] .phone-scene::before,
+.phone-card[data-reveal-outcome="missed"] .phone-scene::before {
+  background:
+    radial-gradient(circle at 50% 0%, rgba(255, 98, 98, 0.22), transparent 15rem),
+    radial-gradient(circle at 88% 12%, rgba(255, 212, 71, 0.1), transparent 12rem),
+    linear-gradient(107deg, transparent 0 18%, rgba(255, 98, 98, 0.1) 29%, transparent 43%),
+    linear-gradient(180deg, transparent 58%, rgba(0, 0, 0, 0.16));
+}
+
+.phone-card[data-reveal-outcome="correct"] .phone-scene::after {
+  background: linear-gradient(90deg, transparent, rgba(88, 227, 154, 0.86) 18%, rgba(255, 212, 71, 0.78) 50%, rgba(88, 227, 154, 0.86) 82%, transparent);
+  box-shadow: 0 0 1.2rem rgba(88, 227, 154, 0.26);
+  opacity: 0.78;
+}
+
+.phone-card[data-reveal-outcome="wrong"] .phone-scene::after {
+  background: linear-gradient(90deg, transparent, rgba(255, 98, 98, 0.82) 18%, rgba(255, 159, 67, 0.7) 50%, rgba(255, 98, 98, 0.82) 82%, transparent);
+  box-shadow: 0 0 1rem rgba(255, 98, 98, 0.22);
+  opacity: 0.66;
 }
 
 .player-topline {
@@ -2215,6 +2417,33 @@ body.christmas-mode .round-intro-panel::after {
   line-height: 1.35;
 }
 
+.answer-change-note--locked {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.62rem 0.72rem;
+  border: 1px solid rgba(88, 227, 154, 0.38);
+  border-radius: var(--radius-sm);
+  color: #dffceb;
+  background: rgba(88, 227, 154, 0.11);
+  box-shadow: 0 0 1rem rgba(88, 227, 154, 0.08);
+}
+
+.answer-change-note--locked::before {
+  display: grid;
+  flex: 0 0 auto;
+  width: 1.35rem;
+  height: 1.35rem;
+  border-radius: 50%;
+  place-items: center;
+  color: #07101f;
+  background: var(--green);
+  content: "✓";
+  font-size: 0.86rem;
+  font-weight: 1000;
+  animation: lockInIconPop 460ms cubic-bezier(0.16, 1.3, 0.35, 1) both;
+}
+
 .confirmation-card,
 .result-card {
   margin-top: 1.2rem;
@@ -2223,6 +2452,29 @@ body.christmas-mode .round-intro-panel::after {
   color: #07101f;
   background: var(--green);
   font-weight: 900;
+}
+
+.lock-in-card {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  box-shadow: 0 0 1.35rem rgba(88, 227, 154, 0.18);
+  animation: lockInCardPulse 900ms ease-out both;
+}
+
+.lock-in-icon {
+  display: grid;
+  flex: 0 0 auto;
+  width: 2.15rem;
+  height: 2.15rem;
+  border-radius: 50%;
+  place-items: center;
+  color: var(--green);
+  background: #07101f;
+  font-size: 1.2rem;
+  font-weight: 1000;
+  box-shadow: 0 0 0 0.2rem rgba(7, 16, 31, 0.16);
+  animation: lockInIconPop 520ms 90ms cubic-bezier(0.16, 1.35, 0.35, 1) both;
 }
 
 .result-card--wrong {
@@ -2445,6 +2697,8 @@ body.christmas-mode .round-intro-panel::after {
 
 .final-player-spotlight {
   display: grid;
+  position: relative;
+  overflow: hidden;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 0.85rem;
@@ -2453,6 +2707,41 @@ body.christmas-mode .round-intro-panel::after {
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: var(--radius-md);
   background: rgba(255, 255, 255, 0.075);
+}
+
+.final-player-spotlight::before,
+.final-player-spotlight::after {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  content: "";
+  pointer-events: none;
+}
+
+.final-player-spotlight > * {
+  position: relative;
+  z-index: 1;
+}
+
+.final-player-spotlight::before {
+  background: linear-gradient(115deg, transparent 0 22%, rgba(255, 212, 71, 0.08) 42%, transparent 62%);
+  opacity: 0;
+}
+
+.final-player-spotlight.is-winner::before {
+  opacity: 1;
+  animation: winnerSpotlightSweep 2.9s ease-in-out infinite;
+}
+
+.final-player-spotlight.is-winner::after {
+  background:
+    radial-gradient(circle, rgba(255, 212, 71, 0.8) 0 0.09rem, transparent 0.11rem) 8% 18% / 3.4rem 3.4rem,
+    radial-gradient(circle, rgba(53, 214, 255, 0.72) 0 0.08rem, transparent 0.1rem) 32% 6% / 4.1rem 4.1rem,
+    radial-gradient(circle, rgba(255, 79, 154, 0.72) 0 0.08rem, transparent 0.1rem) 64% 12% / 3.7rem 3.7rem,
+    radial-gradient(circle, rgba(88, 227, 154, 0.76) 0 0.09rem, transparent 0.11rem) 84% 2% / 4.4rem 4.4rem;
+  content: "";
+  opacity: 0.5;
+  animation: winnerConfettiDrift 3.8s linear infinite;
 }
 
 .final-player-copy {
@@ -2468,6 +2757,60 @@ body.christmas-mode .round-intro-panel::after {
 
 .final-player-spotlight.is-winner .final-player-copy strong {
   color: var(--yellow);
+}
+
+@keyframes phoneAmbientDrift {
+  from { opacity: 0.72; transform: translateX(-0.45rem); }
+  to { opacity: 1; transform: translateX(0.45rem); }
+}
+
+@keyframes phoneLightStripPulse {
+  0%, 100% { opacity: 0.36; transform: scaleX(0.92); }
+  50% { opacity: 0.66; transform: scaleX(1); }
+}
+
+@keyframes phoneMotifFloat {
+  0%, 100% { transform: translateY(0) rotate(-4deg); }
+  50% { transform: translateY(-0.65rem) rotate(5deg); }
+}
+
+@keyframes phoneCriticalPulse {
+  0%, 100% { opacity: 0.32; }
+  50% { opacity: 0.88; }
+}
+
+@keyframes phoneLockFlash {
+  0% { box-shadow: 0 0 0 rgba(88, 227, 154, 0); }
+  32% { box-shadow: 0 0 0 0.32rem rgba(88, 227, 154, 0.28), 0 0 1.7rem rgba(88, 227, 154, 0.24); }
+  100% { box-shadow: 0 0 0 rgba(88, 227, 154, 0); }
+}
+
+@keyframes phoneLockStripFlash {
+  0% { opacity: 0.48; transform: scaleX(0.92); }
+  36% { opacity: 1; transform: scaleX(1.04); }
+  100% { opacity: 0.48; transform: scaleX(0.92); }
+}
+
+@keyframes lockInIconPop {
+  0% { transform: scale(0.3); }
+  62% { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+
+@keyframes lockInCardPulse {
+  0% { transform: scale(0.985); box-shadow: 0 0 0 rgba(88, 227, 154, 0); }
+  42% { transform: scale(1.012); box-shadow: 0 0 1.8rem rgba(88, 227, 154, 0.28); }
+  100% { transform: scale(1); box-shadow: 0 0 1.35rem rgba(88, 227, 154, 0.18); }
+}
+
+@keyframes winnerSpotlightSweep {
+  0%, 100% { transform: translateX(-58%); opacity: 0.45; }
+  50% { transform: translateX(58%); opacity: 0.95; }
+}
+
+@keyframes winnerConfettiDrift {
+  from { background-position: 8% -20%, 32% -28%, 64% -22%, 84% -32%; }
+  to { background-position: 8% 122%, 32% 132%, 64% 124%, 84% 136%; }
 }
 
 @keyframes phoneStateIn {

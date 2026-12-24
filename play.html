@@ -47,6 +47,11 @@
     </section>
 
     <section class="phone-card" id="game-card" data-round-type="standard" hidden aria-live="polite">
+      <div class="phone-scene" aria-hidden="true">
+        <span class="phone-scene-motif phone-scene-motif--one"></span>
+        <span class="phone-scene-motif phone-scene-motif--two"></span>
+        <span class="phone-scene-motif phone-scene-motif--three"></span>
+      </div>
       <span class="phone-christmas-garland phone-christmas-garland--top" aria-hidden="true"></span>
       <span class="phone-christmas-garland phone-christmas-garland--bottom" aria-hidden="true"></span>
       <span class="phone-christmas-snow" aria-hidden="true"></span>
@@ -135,7 +140,7 @@
       <div class="phone-state" data-player-state-panel="submitted" hidden>
         <p class="eyebrow">Answer locked</p>
         <h1 class="phone-title" id="submitted-choice-title">You chose Mars.</h1>
-        <div class="confirmation-card">Answer submitted. Wait for the host to reveal the correct choice.</div>
+        <div class="confirmation-card lock-in-card"><span class="lock-in-icon" aria-hidden="true">✓</span><span>Answer submitted. Wait for the host to reveal the correct choice.</span></div>
         <div class="mini-scoreboard">
           <div><span>Your score</span><strong id="submitted-score">0</strong></div>
           <div><span>Position</span><strong id="submitted-position">—</strong></div>
