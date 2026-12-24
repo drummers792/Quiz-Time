@@ -3156,7 +3156,22 @@ async function initialiseHostFirebase() {
     );
     target.innerHTML = '';
     const renderedRows = [];
-    scoreEntries().forEach((entry, index) => {
+    const revealQuestionIndex = currentRevealQuestionIndex();
+    const displayEntries = scoreEntries().map((entry) => {
+      const questionEntries = Object.entries(entry.breakdown?.questions || {});
+      if (questionEntries.length === 0) {
+        return entry;
+      }
+      const totalThroughReveal = questionEntries.reduce((sum, [questionKey, points]) => (
+        Number(questionKey) <= revealQuestionIndex ? sum + (Number(points) || 0) : sum
+      ), 0);
+      return {
+        ...entry,
+        total: totalThroughReveal,
+        lastAwarded: Number(entry.breakdown?.questions?.[revealQuestionIndex]) || 0,
+      };
+    }).sort((a, b) => (b.total - a.total) || (a.joinedAt - b.joinedAt));
+    displayEntries.forEach((entry, index) => {
       const row = document.createElement('li');
       row.dataset.uid = entry.uid;
       row.classList.toggle('leaderboard-row--moving', previousPositions.has(entry.uid));
