@@ -88,6 +88,7 @@ const soundToggle = document.querySelector('#sound-toggle');
 const hapticsToggle = document.querySelector('#haptics-toggle');
 
 const playerAudio = createQuizAudio({ musicVolume: 0.09, effectVolume: 0.58, voiceVolume: 0.9 });
+const reducedMotionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
 let selectedAvatarId = normalizeAvatarId(localStorage.getItem('quiz-time-player-avatar') || DEFAULT_AVATAR_ID);
 let selectedAvatarColor = normalizeAvatarColor(localStorage.getItem('quiz-time-player-avatar-color') || activeAvatar()?.color);
 
@@ -256,11 +257,76 @@ function normaliseRoomCode(value) {
   return value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
 }
 
+function restartCssAnimation(element) {
+  if (!element || reducedMotionQuery?.matches) {
+    return;
+  }
+  element.classList.add('animation-reset');
+  void element.offsetWidth;
+  element.classList.remove('animation-reset');
+}
+
+function animatePlayerNumberText(element, from, to, duration = 820, delay = 120, suffix = '') {
+  if (!element || !Number.isFinite(from) || !Number.isFinite(to) || from === to || reducedMotionQuery?.matches) {
+    if (element) {
+      element.__quizNumberAnimationToken = (element.__quizNumberAnimationToken || 0) + 1;
+      element.textContent = `${(Number.isFinite(to) ? to : 0).toLocaleString()}${suffix}`;
+    }
+    return;
+  }
+
+  const animationToken = (element.__quizNumberAnimationToken || 0) + 1;
+  element.__quizNumberAnimationToken = animationToken;
+  const startedAt = performance.now() + delay;
+  element.textContent = `${from.toLocaleString()}${suffix}`;
+  const update = (now) => {
+    if (!element.isConnected || element.__quizNumberAnimationToken !== animationToken) {
+      return;
+    }
+    const progress = Math.max(0, Math.min(1, (now - startedAt) / duration));
+    const eased = 1 - Math.pow(1 - progress, 3);
+    element.textContent = `${Math.round(from + ((to - from) * eased)).toLocaleString()}${suffix}`;
+    if (progress < 1) {
+      window.requestAnimationFrame(update);
+    } else {
+      element.textContent = `${to.toLocaleString()}${suffix}`;
+    }
+  };
+  window.requestAnimationFrame(update);
+}
+
+function flashPhoneLockIn() {
+  if (!gameCard || reducedMotionQuery?.matches) {
+    return;
+  }
+  gameCard.classList.remove('answer-locked-flash');
+  void gameCard.offsetWidth;
+  gameCard.classList.add('answer-locked-flash');
+  window.setTimeout(() => gameCard.classList.remove('answer-locked-flash'), 760);
+}
+
+function renderPhoneTimerCritical() {
+  if (!gameCard) {
+    return;
+  }
+  const state = liveMeta?.state || '';
+  const critical = (state === 'question' && playerTimer.classList.contains('is-low'))
+    || (state === 'wager-select' && playerWagerTimer.classList.contains('is-low'));
+  gameCard.classList.toggle('timer-critical', critical);
+}
+
 function showPlayerState(state) {
   if (state === 'question') {
     answerButtons.forEach((answer) => {
       answer.disabled = false;
     });
+  }
+
+  if (gameCard) {
+    gameCard.dataset.playerState = state;
+    if (state !== 'reveal') {
+      delete gameCard.dataset.revealOutcome;
+    }
   }
 
   statePanels.forEach((panel) => {
@@ -504,6 +570,8 @@ let playerRoundIntroSoundKey = '';
 let playerSelectionSoundKey = '';
 let playerFinishedSoundKey = '';
 let playerRevealSoundKey = '';
+let playerRevealScoreAnimationKey = '';
+let playerFinalScoreAnimationKey = '';
 let playerWagerSoundKey = '';
 let playerCountdownSoundKey = '';
 let playerCountdownSecond = null;
@@ -1119,6 +1187,7 @@ function renderPlayerCountdown() {
       : 0;
     playerWagerTimer.textContent = String(remaining);
     playerWagerTimer.classList.toggle('is-low', remaining <= 5);
+    renderPhoneTimerCritical();
     playerWagerTimer.setAttribute('aria-label', `${remaining} seconds remaining`);
     wagerInput.disabled = remaining <= 0 || wagerWriteInProgress;
     wagerSubmitButton.disabled = remaining <= 0 || wagerWriteInProgress;
@@ -1137,6 +1206,9 @@ function renderPlayerCountdown() {
   }
 
   if (!activeLiveRoomCode || liveMeta?.state !== 'question') {
+    playerTimer.classList.remove('is-low');
+    playerWagerTimer.classList.remove('is-low');
+    renderPhoneTimerCritical();
     playerCountdownSoundKey = '';
     playerCountdownSecond = null;
     return;
@@ -1153,6 +1225,7 @@ function renderPlayerCountdown() {
     : 0;
   playerTimer.textContent = String(remaining);
   playerTimer.classList.toggle('is-low', remaining <= 5);
+  renderPhoneTimerCritical();
   playerTimer.setAttribute('aria-label', `${remaining} seconds remaining`);
 
   answerButtons.forEach((answer) => {
@@ -1273,6 +1346,9 @@ function renderPlayerQuestion() {
       ? `Answer recorded: ${choiceText(choice)}. Tap another answer to change it before time runs out.`
       : 'Tap an answer. You can change it until the timer runs out.');
   }
+  answerChangeNote.classList.toggle('answer-change-note--locked', numericQuestion
+    ? Number.isFinite(Number(submittedAnswer?.value))
+    : Number.isInteger(choice));
   renderPlayerCountdown();
 }
 
@@ -1327,6 +1403,9 @@ function renderPlayerRevealReaction(outcome, scoreDelta) {
     loading: ['assets/host/buzz-listen.webp', 'Waiting for the reveal'],
   }[outcome] || ['assets/host/buzz-idle.webp', 'Answer revealed'];
   playerReactionStrip.dataset.outcome = outcome;
+  if (gameCard) {
+    gameCard.dataset.revealOutcome = outcome;
+  }
   playerReactionBuzz.src = buzzImageFor(copy[0]);
   playerReactionLabel.textContent = copy[1];
   playerReactionPoints.textContent = formatSignedPoints(scoreDelta);
@@ -1453,9 +1532,18 @@ function renderPlayerReveal() {
   const baselineScore = Number.isFinite(scoreAtQuestionStart) ? scoreAtQuestionStart : currentScore;
   const baselinePosition = Number.isFinite(positionAtQuestionStart) ? positionAtQuestionStart : currentPosition;
   const scoreDelta = currentScore - baselineScore;
-  playerRevealScore.textContent = currentScore.toLocaleString();
+  const revealScoreAnimationKey = `${activeLiveRoomCode}:reveal-score:${revealQuestionIndex}:${baselineScore}:${currentScore}`;
+  if (playerRevealScoreAnimationKey !== revealScoreAnimationKey) {
+    playerRevealScoreAnimationKey = revealScoreAnimationKey;
+    animatePlayerNumberText(playerRevealScore, baselineScore, currentScore, 860, 260);
+  }
   playerRevealPosition.textContent = formatPositionMovement(currentPosition, baselinePosition);
+  const previousReactionOutcome = playerReactionStrip.dataset.outcome;
   renderPlayerRevealReaction(reactionOutcome, scoreDelta);
+  if (previousReactionOutcome !== reactionOutcome) {
+    restartCssAnimation(playerReactionStrip);
+    restartCssAnimation(playerRevealCopy);
+  }
 
   if (soundOutcome) {
     const answerKey = numericQuestion ? submittedAnswer?.value : choice;
@@ -1556,7 +1644,11 @@ function renderPlayerFinished() {
   playerFinalRank.textContent = isWinner
     ? isJointWinner ? 'Joint champion' : 'Champion'
     : `Finished ${ordinal(position)}`;
-  playerFinalScore.textContent = `${total.toLocaleString()} points`;
+  const finalScoreAnimationKey = `${activeLiveRoomCode}:final-score:${total}`;
+  if (playerFinalScoreAnimationKey !== finalScoreAnimationKey) {
+    playerFinalScoreAnimationKey = finalScoreAnimationKey;
+    animatePlayerNumberText(playerFinalScore, 0, total, 1100, 360, ' points');
+  }
   playerFinalSpotlight.classList.toggle('is-winner', isWinner);
   playerFinalBuzz.src = buzzImageFor(isWinner ? 'assets/host/buzz-correct.webp' : 'assets/host/buzz-idle.webp');
   playerFinishedCopy.textContent = isWinner
@@ -1577,6 +1669,7 @@ function renderLivePlayerState() {
   const state = liveMeta.state || 'lobby';
   if (state === 'specialist-select') {
     renderedQuestionIndex = null;
+    setPlayerRoundType('specialist');
     const selectionKey = `${activeLiveRoomCode}:specialist-select`;
     if (playerSelectionSoundKey !== selectionKey) {
       playerSelectionSoundKey = selectionKey;
@@ -1590,6 +1683,7 @@ function renderLivePlayerState() {
 
   if (state === 'wager-select') {
     renderedQuestionIndex = null;
+    setPlayerRoundType('wager');
     renderPlayerWagerSelection();
     showPlayerState('wager-select');
     const soundKey = `${activeLiveRoomCode}:wager-select:${currentQuestionIndex()}`;
@@ -1647,6 +1741,7 @@ function renderLivePlayerState() {
     renderPlayerReveal();
     showPlayerState('reveal');
   } else if (state === 'finished') {
+    setPlayerRoundType('standard');
     const finishedResult = renderPlayerFinished();
     showPlayerState('finished');
     const finishedKey = `${activeLiveRoomCode}:finished`;
@@ -1657,6 +1752,7 @@ function renderLivePlayerState() {
     }
   } else {
     renderedQuestionIndex = null;
+    setPlayerRoundType('standard');
     updateLobbyWaitingCopy();
     showPlayerState('waiting');
   }
@@ -1694,6 +1790,7 @@ async function submitLiveAnswer(choice, choiceLabel) {
     rememberAnswerChoice(activeLiveRoomCode, questionIndex, choice);
     playerAudio.play('submit');
     playHaptic(20);
+    flashPhoneLockIn();
     submittedChoiceTitle.textContent = `You chose ${choiceLabel}.`;
   } catch (error) {
     showAnswerError('Your answer was not accepted. Time may have expired.');
@@ -1766,6 +1863,7 @@ async function submitLiveNumberAnswer() {
     numberAnswerInput.value = String(value);
     playerAudio.play('submit');
     playHaptic(20);
+    flashPhoneLockIn();
   } catch (error) {
     showAnswerError('Your answer was not accepted. Time may have expired.');
   } finally {
@@ -1818,6 +1916,8 @@ function watchPlayerRoom(roomCode) {
   playerSelectionSoundKey = '';
   playerFinishedSoundKey = '';
   playerRevealSoundKey = '';
+  playerRevealScoreAnimationKey = '';
+  playerFinalScoreAnimationKey = '';
   playerCountdownSoundKey = '';
   playerCountdownSecond = null;
   numberInputQuestionIndex = null;
