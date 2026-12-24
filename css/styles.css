@@ -4215,7 +4215,28 @@ body.christmas-mode .round-intro-panel::after {
 .reveal-answer {
   position: relative;
   overflow: hidden;
-  animation: correctAnswerSlam 640ms 130ms cubic-bezier(0.16, 1.25, 0.35, 1) both;
+  border: 3px solid rgba(255, 255, 255, 0.28);
+  background: linear-gradient(135deg, var(--green), #a7f4bd 68%, var(--yellow));
+  box-shadow:
+    0 15px 0 rgba(0, 0, 0, 0.20),
+    0 0 3rem rgba(88, 227, 154, 0.28),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.20);
+  animation: correctAnswerSlam 720ms 240ms cubic-bezier(0.16, 1.25, 0.35, 1) both;
+}
+
+.reveal-answer::before {
+  position: absolute;
+  inset: -45%;
+  background: conic-gradient(from 0deg, transparent 0 24deg, rgba(255, 255, 255, 0.30) 24deg 34deg, transparent 34deg 72deg, rgba(255, 212, 71, 0.26) 72deg 82deg, transparent 82deg 360deg);
+  content: "";
+  opacity: 0.34;
+  animation: revealHaloSpin 3.8s linear infinite;
+  pointer-events: none;
+}
+
+.reveal-answer > * {
+  position: relative;
+  z-index: 1;
 }
 
 .reveal-answer::after {
@@ -4230,6 +4251,88 @@ body.christmas-mode .round-intro-panel::after {
 
 .reveal-answer strong {
   animation: correctTextPop 520ms 300ms cubic-bezier(0.18, 1.45, 0.36, 1) both;
+}
+
+/* Phase F — reveal ceremony sequencing */
+.reveal-ceremony {
+  display: flex;
+  align-items: center;
+  gap: clamp(0.4rem, 1vw, 0.7rem);
+  width: fit-content;
+  margin: 0.1rem 0 0.65rem;
+}
+
+.reveal-beat {
+  position: relative;
+  padding: 0.24rem 0.62rem;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  color: rgba(255, 255, 255, 0.48);
+  background: rgba(255, 255, 255, 0.055);
+  font-size: clamp(0.62rem, 0.9vw, 0.78rem);
+  font-weight: 1000;
+  letter-spacing: 0.14em;
+  line-height: 1;
+  text-transform: uppercase;
+  animation: revealBeatIgnite 560ms var(--beat-delay, 0ms) ease-out both;
+}
+
+.reveal-beat:not(:last-child)::after {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 0.08rem);
+  width: clamp(0.35rem, 0.8vw, 0.6rem);
+  height: 2px;
+  background: rgba(255, 255, 255, 0.18);
+  content: "";
+}
+
+.reveal-beat--answer { --beat-delay: 160ms; }
+.reveal-beat--room { --beat-delay: 820ms; }
+.reveal-beat--scores { --beat-delay: 1320ms; }
+
+.stage-state[data-state-panel="reveal"] .reveal-lower-grid {
+  animation: studioPanelRise 520ms 740ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+#reveal-leaderboard {
+  animation: revealScoreboardEnter 540ms 1210ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.stage-state[data-state-panel="reveal"] .distribution-row {
+  animation-delay: calc(760ms + var(--row-delay, 0ms));
+}
+
+.stage-state[data-state-panel="reveal"] .distribution-fill {
+  animation-delay: calc(920ms + var(--row-delay, 0ms));
+}
+
+.score-wrap {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: end;
+  gap: 0.42rem;
+  white-space: nowrap;
+}
+
+.score-delta {
+  padding: 0.16rem 0.38rem;
+  border-radius: 999px;
+  color: #07101f;
+  font-size: clamp(0.64rem, 0.9vw, 0.82rem);
+  font-weight: 1000;
+  line-height: 1;
+  animation: scoreDeltaArrive 620ms calc(1240ms + var(--row-delay, 0ms)) cubic-bezier(0.18, 1.45, 0.36, 1) both;
+}
+
+.score-delta--positive {
+  background: var(--green);
+  box-shadow: 0 0 0.8rem rgba(88, 227, 154, 0.34);
+}
+
+.score-delta--negative {
+  background: #ff6262;
+  box-shadow: 0 0 0.8rem rgba(255, 98, 98, 0.3);
 }
 
 .distribution-row {
@@ -4274,7 +4377,7 @@ body.christmas-mode .round-intro-panel::after {
   box-shadow: inset 0 0 4rem rgba(255, 212, 71, 0.08);
 }
 
-.stage-state[data-state-panel="finished"] > :not(.finale-confetti) {
+.stage-state[data-state-panel="finished"] > :not(.finale-confetti):not(.finale-spotlights) {
   position: relative;
   z-index: 1;
 }
@@ -4282,6 +4385,54 @@ body.christmas-mode .round-intro-panel::after {
 .stage-state[data-state-panel="finished"] .stage-title {
   color: var(--yellow);
   text-shadow: 0 0.25rem 0 rgba(7, 16, 31, 0.82), 0 0 2rem rgba(255, 212, 71, 0.30);
+  animation: finaleTitleArrive 720ms 120ms cubic-bezier(0.16, 1.25, 0.35, 1) both;
+}
+
+.stage-state[data-state-panel="finished"] .stage-copy {
+  animation: stageStateIn 520ms 380ms ease-out both;
+}
+
+.finale-spotlights {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.finale-spotlight {
+  --spotlight-angle: 0deg;
+  position: absolute;
+  bottom: 7%;
+  width: 30%;
+  height: 82%;
+  background: linear-gradient(180deg, var(--spotlight-color, rgba(255, 212, 71, 0.24)), transparent 82%);
+  clip-path: polygon(48% 0, 52% 0, 100% 100%, 0 100%);
+  filter: blur(0.45rem);
+  opacity: 0;
+  transform-origin: 50% 0;
+  animation: finaleSpotlightOn 1.1s var(--spotlight-delay, 0ms) ease-out both, finaleSpotlightSweep 6s calc(1.1s + var(--spotlight-delay, 0ms)) ease-in-out infinite alternate;
+}
+
+.finale-spotlight--left {
+  --spotlight-color: rgba(53, 214, 255, 0.20);
+  --spotlight-delay: 120ms;
+  --spotlight-angle: 13deg;
+  left: 2%;
+}
+
+.finale-spotlight--center {
+  --spotlight-color: rgba(255, 212, 71, 0.34);
+  --spotlight-delay: 300ms;
+  left: 35%;
+  width: 32%;
+}
+
+.finale-spotlight--right {
+  --spotlight-color: rgba(255, 79, 154, 0.20);
+  --spotlight-delay: 480ms;
+  --spotlight-angle: -13deg;
+  right: 2%;
 }
 
 .finale-confetti {
@@ -4302,6 +4453,24 @@ body.christmas-mode .round-intro-panel::after {
   background: var(--confetti-color, var(--yellow));
   opacity: 0;
   animation: finaleConfettiFall 4.8s var(--confetti-delay, 0s) linear infinite;
+}
+
+.finale-confetti span::before,
+.finale-confetti span::after {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: inherit;
+  content: "";
+}
+
+.finale-confetti span::before {
+  transform: translate(-1.8rem, -5.5rem) rotate(38deg);
+}
+
+.finale-confetti span::after {
+  transform: translate(1.5rem, -9rem) rotate(-52deg);
 }
 
 .finale-confetti span:nth-child(1) { --confetti-x: 5%; --confetti-delay: 0s; --confetti-color: var(--yellow); }
@@ -4353,11 +4522,27 @@ body.christmas-mode .round-intro-panel::after {
 }
 
 .final-podium-avatar {
+  position: relative;
   display: grid;
   width: clamp(4.7rem, 9vw, 7.4rem);
   height: clamp(4.7rem, 9vw, 7.4rem);
   margin-bottom: 0.6rem;
   place-items: center;
+}
+
+.final-podium-card.is-champion .final-podium-avatar::before {
+  position: absolute;
+  top: -0.65rem;
+  left: 50%;
+  z-index: 3;
+  width: 64%;
+  height: 1.65rem;
+  background: linear-gradient(135deg, #fff3a6, var(--yellow) 48%, #c98212);
+  clip-path: polygon(0 100%, 0 38%, 20% 66%, 34% 8%, 50% 58%, 66% 8%, 80% 66%, 100% 38%, 100% 100%);
+  content: "";
+  filter: drop-shadow(0 0.18rem 0.18rem rgba(0, 0, 0, 0.35)) drop-shadow(0 0 0.55rem rgba(255, 212, 71, 0.5));
+  transform: translateX(-50%) rotate(-5deg);
+  animation: winnerCrownDrop 620ms 650ms cubic-bezier(0.18, 1.45, 0.36, 1) both;
 }
 
 .avatar-image--podium {
@@ -4412,6 +4597,22 @@ body.christmas-mode .round-intro-panel::after {
   box-shadow: 0 0 2rem rgba(255, 212, 71, 0.20);
 }
 
+.final-podium-card.is-runner-up .final-podium-pedestal {
+  min-height: clamp(4.3rem, 10vh, 6.4rem);
+  border-color: rgba(207, 232, 255, 0.34);
+  color: #07101f;
+  background: linear-gradient(180deg, #d8ecff, #7895ad);
+  box-shadow: 0 0 1.4rem rgba(53, 214, 255, 0.16);
+}
+
+.final-podium-card.is-third-place .final-podium-pedestal {
+  min-height: clamp(3.5rem, 8vh, 5.1rem);
+  border-color: rgba(232, 158, 105, 0.36);
+  color: #07101f;
+  background: linear-gradient(180deg, #eda76f, #8f4e2b);
+  box-shadow: 0 0 1.2rem rgba(255, 79, 154, 0.14);
+}
+
 .final-score-list {
   width: min(58rem, 100%);
   margin-inline: auto;
@@ -4461,6 +4662,59 @@ body.christmas-mode .round-intro-panel::after {
   to { transform: translateX(120%); }
 }
 
+@keyframes revealHaloSpin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes revealBeatIgnite {
+  0% {
+    opacity: 0.24;
+    transform: translateY(0.25rem) scale(0.96);
+  }
+  55% {
+    opacity: 1;
+    color: #07101f;
+    background: var(--yellow);
+    box-shadow: 0 0 1rem rgba(255, 212, 71, 0.42);
+    transform: translateY(0) scale(1.04);
+  }
+  100% {
+    opacity: 1;
+    color: var(--ink);
+    background: rgba(255, 255, 255, 0.11);
+    box-shadow: 0 0 0.45rem rgba(255, 212, 71, 0.15);
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes revealScoreboardEnter {
+  from {
+    opacity: 0;
+    transform: translateY(0.8rem) scale(0.985);
+    filter: blur(0.12rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes scoreDeltaArrive {
+  0% {
+    opacity: 0;
+    transform: translateY(0.5rem) scale(0.75);
+  }
+  65% {
+    opacity: 1;
+    transform: translateY(-0.12rem) scale(1.1);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 @keyframes distributionRowIn {
   from { opacity: 0; transform: translateX(-0.7rem); }
   to { opacity: 1; transform: translateX(0); }
@@ -4491,6 +4745,61 @@ body.christmas-mode .round-intro-panel::after {
 @keyframes championGlow {
   from { filter: brightness(1); }
   to { filter: brightness(1.16); }
+}
+
+@keyframes finaleTitleArrive {
+  0% {
+    opacity: 0;
+    transform: translateY(1rem) scale(0.92);
+    filter: blur(0.2rem);
+  }
+  68% {
+    opacity: 1;
+    transform: translateY(-0.12rem) scale(1.025);
+    filter: blur(0);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes winnerCrownDrop {
+  0% {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-1.3rem) rotate(-18deg) scale(0.7);
+  }
+  68% {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0.18rem) rotate(4deg) scale(1.08);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0) rotate(-5deg) scale(1);
+  }
+}
+
+@keyframes finaleSpotlightOn {
+  0% {
+    opacity: 0;
+    transform: rotate(var(--spotlight-angle)) scaleY(0.35);
+  }
+  100% {
+    opacity: 1;
+    transform: rotate(var(--spotlight-angle)) scaleY(1);
+  }
+}
+
+@keyframes finaleSpotlightSweep {
+  0% {
+    opacity: 0.72;
+    transform: rotate(calc(var(--spotlight-angle) - 3deg)) scaleY(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: rotate(calc(var(--spotlight-angle) + 3deg)) scaleY(1.03);
+  }
 }
 
 @keyframes finaleConfettiFall {
@@ -5008,10 +5317,6 @@ body.christmas-mode .round-intro-panel::after {
   animation: studioHeaderSlide 430ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-.stage-state[data-state-panel="reveal"] .reveal-lower-grid {
-  animation: studioPanelRise 520ms 430ms cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
 .stage-card > .studio-transition {
   position: absolute;
   inset: 0;
@@ -5477,6 +5782,28 @@ body.christmas-mode .round-intro-panel::after {
 
   .presentation-mode .final-podium-card.is-champion .final-podium-pedestal {
     min-height: clamp(3.8rem, 9vh, 5.5rem);
+  }
+
+  .presentation-mode .final-podium-card.is-runner-up .final-podium-pedestal {
+    min-height: clamp(3.2rem, 7.5vh, 4.6rem);
+  }
+
+  .presentation-mode .final-podium-card.is-third-place .final-podium-pedestal {
+    min-height: clamp(2.7rem, 6.5vh, 3.9rem);
+  }
+
+  .presentation-mode .reveal-ceremony {
+    margin-bottom: 0.35rem;
+  }
+
+  .presentation-mode .reveal-beat {
+    padding: 0.18rem 0.46rem;
+    font-size: 0.62rem;
+  }
+
+  .presentation-mode .score-delta {
+    padding: 0.12rem 0.3rem;
+    font-size: 0.62rem;
   }
 
   .presentation-mode .final-podium-rest {
