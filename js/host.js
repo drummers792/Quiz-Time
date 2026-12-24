@@ -3101,6 +3101,7 @@ async function initialiseHostFirebase() {
         avatarColor: player.avatarColor || '',
         joinedAt: player.joinedAt || 0,
         total: Number(liveScores?.[uid]?.total) || 0,
+        lastAwarded: Number(liveScores?.[uid]?.lastAwarded) || 0,
         breakdown: liveScores?.[uid]?.breakdown || null,
       }))
       .sort((a, b) => (b.total - a.total) || (a.joinedAt - b.joinedAt));
@@ -3134,12 +3135,16 @@ async function initialiseHostFirebase() {
     window.requestAnimationFrame(update);
   }
 
-  function renderAnimatedScore(scoreElement, entry) {
+  function renderAnimatedScore(scoreElement, entry, animationDelay = 260, inferLastAwarded = false) {
     const key = `${activeRoomCode}:${entry.uid}`;
     const previousTotal = animatedScoreTotals.get(key);
     animatedScoreTotals.set(key, entry.total);
     if (Number.isInteger(previousTotal) && previousTotal !== entry.total) {
-      animateNumberText(scoreElement, previousTotal, entry.total, 900, 260);
+      animateNumberText(scoreElement, previousTotal, entry.total, 900, animationDelay);
+      return;
+    }
+    if (!Number.isInteger(previousTotal) && inferLastAwarded && entry.lastAwarded !== 0) {
+      animateNumberText(scoreElement, entry.total - entry.lastAwarded, entry.total, 900, animationDelay);
       return;
     }
     scoreElement.textContent = entry.total.toLocaleString();
@@ -3166,10 +3171,19 @@ async function initialiseHostFirebase() {
       const nameText = document.createElement('span');
       nameText.textContent = entry.name;
       name.append(nameText);
+      const scoreWrap = document.createElement('span');
+      scoreWrap.className = 'score-wrap';
+      if (entry.lastAwarded !== 0) {
+        const delta = document.createElement('span');
+        delta.className = `score-delta ${entry.lastAwarded > 0 ? 'score-delta--positive' : 'score-delta--negative'}`;
+        delta.textContent = `${entry.lastAwarded > 0 ? '+' : ''}${entry.lastAwarded.toLocaleString()}`;
+        scoreWrap.append(delta);
+      }
       const score = document.createElement('span');
       score.className = 'score';
-      renderAnimatedScore(score, entry);
-      row.append(rank, name, score);
+      renderAnimatedScore(score, entry, 1250 + (index * 90), true);
+      scoreWrap.append(score);
+      row.append(rank, name, scoreWrap);
       target.append(row);
       renderedRows.push(row);
     });
@@ -3290,8 +3304,17 @@ async function initialiseHostFirebase() {
       const card = document.createElement('article');
       card.className = 'final-podium-card';
       card.classList.toggle('is-champion', isChampion);
+      card.classList.toggle('is-runner-up', !isChampion && rank === 2);
+      card.classList.toggle('is-third-place', !isChampion && rank === 3);
+      const ceremonyDelay = tiedWinners.length > 1
+        ? displayIndex * 120
+        : isChampion
+          ? 320
+          : rank === 2
+            ? 140
+            : 0;
       card.style.setProperty('--podium-index', displayIndex);
-      card.style.setProperty('--podium-delay', `${displayIndex * 110}ms`);
+      card.style.setProperty('--podium-delay', `${ceremonyDelay}ms`);
 
       const rankLabel = document.createElement('p');
       rankLabel.className = 'final-podium-rank';
@@ -3310,7 +3333,7 @@ async function initialiseHostFirebase() {
       const score = document.createElement('span');
       score.className = 'final-podium-score';
       if (shouldAnimate) {
-        animateNumberText(score, 0, entry.total, 1050 + displayIndex * 120);
+        animateNumberText(score, 0, entry.total, 980, 520 + ceremonyDelay);
       } else {
         score.textContent = entry.total.toLocaleString();
       }
