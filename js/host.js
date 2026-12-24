@@ -293,6 +293,75 @@ function restartTransition() {
   presenter.classList.add('is-transitioning');
 }
 
+const presenterEntranceClasses = [
+  'buzz-enter-lobby',
+  'buzz-enter-side',
+  'buzz-enter-wings',
+  'buzz-enter-reaction',
+  'buzz-enter-finale',
+];
+
+function restartPresenterClass(className) {
+  presenter.classList.remove(className);
+  void presenter.offsetWidth;
+  presenter.classList.add(className);
+}
+
+function restartPresenterEntrance(state) {
+  if (reducedMotionQuery?.matches) {
+    return;
+  }
+  presenter.classList.remove(...presenterEntranceClasses);
+  const entrance = {
+    lobby: 'buzz-enter-lobby',
+    'specialist-select': 'buzz-enter-side',
+    'wager-select': 'buzz-enter-side',
+    question: 'buzz-enter-side',
+    'round-intro': 'buzz-enter-wings',
+    reveal: 'buzz-enter-reaction',
+    finished: 'buzz-enter-finale',
+  }[state];
+  if (entrance) {
+    restartPresenterClass(entrance);
+    window.setTimeout(() => presenter.classList.remove(entrance), 1450);
+  }
+}
+
+function presenterBlockingForState(state) {
+  if (state === 'round-intro') {
+    return 'wings';
+  }
+  if (state === 'reveal') {
+    return 'reaction';
+  }
+  if (state === 'finished') {
+    return 'finale';
+  }
+  if (state === 'question' || state === 'wager-select' || state === 'specialist-select') {
+    return 'side';
+  }
+  return 'lobby';
+}
+
+function applyPresenterBlocking(state) {
+  presenter.dataset.blocking = presenterBlockingForState(state);
+  if (state !== 'reveal') {
+    delete presenter.dataset.reaction;
+    presenter.classList.remove('reaction-closeup');
+  }
+}
+
+function showBuzzReaction(outcome) {
+  const previousOutcome = presenter.dataset.reaction;
+  presenter.dataset.reaction = outcome;
+  if (previousOutcome !== outcome && !reducedMotionQuery?.matches) {
+    presenter.classList.remove('reaction-closeup');
+    void presenter.offsetWidth;
+    presenter.classList.add('reaction-closeup');
+    window.setTimeout(() => presenter.classList.remove('reaction-closeup'), 1180);
+  }
+}
+
 function setQuip(text) {
   quipText.textContent = text;
   speech.classList.remove('quip-change');
@@ -319,6 +388,9 @@ async function announceBuzz(text, audioPath = '') {
 
 function announceLobbyIntroduction() {
   hostAudio.play('start');
+  if (!reducedMotionQuery?.matches) {
+    restartPresenterEntrance('lobby');
+  }
   void announceBuzz(BUZZ_INTRODUCTIONS.lobby.text, BUZZ_INTRODUCTIONS.lobby.audio);
 }
 
@@ -333,7 +405,7 @@ function randomQuipIndex(moment) {
 }
 
 function riggedAnimationSource() {
-  if (reducedMotionQuery?.matches) {
+  if (reducedMotionQuery?.matches || hostVisualState === 'reveal') {
     return '';
   }
   if (Date.now() < buzzAnnouncementUntil
@@ -402,11 +474,20 @@ function scheduleQuestion() {
   }, 5400, true);
 }
 
+function refreshBuzzReaction(force = false) {
+  if (hostVisualState !== 'reveal') {
+    return;
+  }
+  const outcome = revealOutcomeProvider();
+  if (!force && presenter.dataset.reaction === outcome && activeMoment === outcome) {
+    return;
+  }
+  showBuzzReaction(outcome);
+  setMoment(outcome, randomQuipIndex(outcome));
+}
+
 function scheduleReveal() {
-  const showOutcome = () => {
-    const outcome = revealOutcomeProvider();
-    setMoment(outcome, randomQuipIndex(outcome));
-  };
+  const showOutcome = () => refreshBuzzReaction(true);
   showOutcome();
 
   addHostTimer(showOutcome, 4300, true);
@@ -421,6 +502,7 @@ function scheduleFinished() {
 
 function scheduleHost(state) {
   hostVisualState = state;
+  applyPresenterBlocking(state);
   if (Date.now() < buzzAnnouncementUntil) {
     const moment = state === 'question' || state === 'round-intro' || state === 'wager-select' ? 'question' : state === 'reveal' ? 'correct' : state === 'finished' ? 'finale' : 'idle';
     const config = moments[moment];
@@ -468,6 +550,7 @@ function showState(state) {
   if (displayedStageState !== state) {
     displayedStageState = state;
     scheduleHost(state);
+    restartPresenterEntrance(state);
   }
 }
 
@@ -2346,13 +2429,23 @@ async function initialiseHostFirebase() {
 
   function calculateRevealOutcome() {
     const analysis = analyzeCurrentReveal();
-    if (analysis.submitted === 0) {
+    let submitted = analysis.submitted;
+    let correct = analysis.correct;
+    if (submitted === 0) {
+      const distribution = arrayLikeToArray(liveReveal?.distribution) || [];
+      const correctIndex = Number.isInteger(liveReveal?.correctIndex) ? liveReveal.correctIndex : null;
+      if (correctIndex !== null && distribution.some((count) => Number(count) > 0)) {
+        submitted = distribution.reduce((sum, count) => sum + (Number(count) || 0), 0);
+        correct = Number(distribution[correctIndex]) || 0;
+      }
+    }
+    if (submitted === 0) {
       return 'empty';
     }
-    if (analysis.correct === analysis.submitted) {
+    if (correct === submitted) {
       return 'correct';
     }
-    if (analysis.correct > 0) {
+    if (correct > 0) {
       return 'mixed';
     }
     return 'wrong';
@@ -4733,6 +4826,7 @@ async function initialiseHostFirebase() {
           renderWagerSelectionBoard();
         }
         renderRoomStatus();
+        refreshBuzzReaction();
       },
       () => {
         liveAnswers = {};
@@ -4744,6 +4838,7 @@ async function initialiseHostFirebase() {
       (snapshot) => {
         liveReveal = snapshot.val() || null;
         renderLiveStage();
+        refreshBuzzReaction();
       },
       () => {
         liveReveal = null;

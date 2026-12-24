@@ -15,6 +15,9 @@
   <title>Host — Quiz-Time</title>
   <meta name="description" content="Quiz-Time TV host display.">
   <link rel="stylesheet" href="css/styles.css">
+  <link rel="preload" as="image" type="image/webp" href="assets/host/buzz-correct.webp">
+  <link rel="preload" as="image" type="image/webp" href="assets/host/buzz-listen.webp">
+  <link rel="preload" as="image" type="image/webp" href="assets/host/buzz-wrong.webp">
 </head>
 <body>
   <header class="app-header">
@@ -209,6 +212,8 @@
             <p id="host-quip">Welcome, brain athletes. Please remember: shouting at the screen is traditional, but ineffective.</p>
           </div>
           <div class="host-presenter__figure">
+            <span class="host-presenter__spotlight" aria-hidden="true"></span>
+            <span class="host-presenter__stage-mark" aria-hidden="true"></span>
             <div class="host-presenter__burst" aria-hidden="true"></div>
             <img id="host-pose" src="assets/host/buzz-idle.webp" alt="Buzz, the robot quiz host" width="281" height="680">
           </div>
