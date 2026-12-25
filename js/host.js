@@ -25,6 +25,15 @@ import {
 } from './round-timeline.js';
 import { createQuizAudio } from './quiz-audio.js';
 import { createAvatarImage } from './avatars.js';
+import {
+  DISPLAY_THEMES,
+  applyDisplayTheme,
+  displayThemeFromMeta,
+  displayThemePayload,
+  normalizeDisplayTheme,
+  readStoredDisplayTheme,
+  storeDisplayTheme,
+} from './theme-system.js';
 import { normalizeWagerAmount, wagerCapForScore } from './wager.js';
 import {
   HOST_COMMAND_LABELS,
@@ -139,14 +148,20 @@ if (!reducedMotionQuery?.matches) {
   const questionHostImage = new Image();
   questionHostImage.src = QUESTION_HOST_ANIMATION;
 }
-const festiveBuzzProbe = new Image();
-festiveBuzzProbe.onload = () => {
-  festiveBuzzAvailable = true;
-  if (christmasModeEnabled) {
-    setPresenterImage(moments[activeMoment]?.pose || 'idle');
+const themedBuzzAvailability = {};
+Object.values(DISPLAY_THEMES).forEach((theme) => {
+  if (!theme.buzzAsset) {
+    return;
   }
-};
-festiveBuzzProbe.src = 'assets/host/buzz-christmas.webp';
+  const probe = new Image();
+  probe.onload = () => {
+    themedBuzzAvailability[theme.id] = true;
+    if (activeDisplayTheme === theme.id) {
+      setPresenterImage(moments[activeMoment]?.pose || 'idle');
+    }
+  };
+  probe.src = theme.buzzAsset;
+});
 
 const hostAudio = createQuizAudio({ musicVolume: 0.16, effectVolume: 0.75, voiceVolume: 0.95 });
 const BUZZ_INTRODUCTIONS = {
@@ -247,8 +262,7 @@ let hostTimers = [];
 let buzzAnnouncementUntil = 0;
 let activeMoment = 'idle';
 let hostVisualState = 'lobby';
-let christmasModeEnabled = localStorage.getItem('quiz-time-christmas-mode') === 'true';
-let festiveBuzzAvailable = false;
+let activeDisplayTheme = readStoredDisplayTheme(localStorage);
 let revealOutcomeProvider = () => 'suspense';
 let contextualCommentarySignature = '';
 let contextualCommentaryScheduledFor = '';
@@ -422,23 +436,24 @@ function riggedAnimationSource() {
 }
 
 function setPresenterImage(pose) {
-  const festiveSource = christmasModeEnabled && festiveBuzzAvailable ? 'assets/host/buzz-christmas.webp' : '';
-  const riggedSource = festiveSource ? '' : riggedAnimationSource();
-  const src = festiveSource || riggedSource || `assets/host/buzz-${pose}.webp`;
+  const theme = DISPLAY_THEMES[normalizeDisplayTheme(activeDisplayTheme)];
+  const themedSource = theme.buzzAsset && themedBuzzAvailability[theme.id] === true ? theme.buzzAsset : '';
+  const riggedSource = themedSource ? '' : riggedAnimationSource();
+  const src = themedSource || riggedSource || `assets/host/buzz-${pose}.webp`;
   presenter.dataset.motion = riggedSource ? 'animated' : 'pose';
   if (poseImage.getAttribute('src') !== src) {
     poseImage.src = src;
   }
-  poseImage.alt = festiveSource
-    ? 'Buzz, the robot quiz host, dressed for Christmas'
+  poseImage.alt = themedSource
+    ? theme.buzzAlt
     : riggedSource
       ? 'Buzz, the robot quiz host, performing an animated routine'
       : `Buzz, the robot quiz host — ${pose} pose`;
 }
 
-function applyChristmasMode(enabled) {
-  christmasModeEnabled = Boolean(enabled);
-  document.body.classList.toggle('christmas-mode', christmasModeEnabled);
+function applyHostDisplayTheme(themeId) {
+  activeDisplayTheme = normalizeDisplayTheme(themeId);
+  applyDisplayTheme(document, activeDisplayTheme);
   if (presenter && poseImage) {
     setPresenterImage(moments[activeMoment]?.pose || 'idle');
   }
@@ -943,21 +958,21 @@ async function initialiseHostFirebase() {
     update,
   } = firebase;
 
-  christmasModeToggle.checked = christmasModeEnabled;
-  applyChristmasMode(christmasModeEnabled);
+  christmasModeToggle.checked = activeDisplayTheme === 'christmas';
+  applyHostDisplayTheme(activeDisplayTheme);
   christmasModeToggle.addEventListener('change', () => {
     const enabled = christmasModeToggle.checked;
-    localStorage.setItem('quiz-time-christmas-mode', String(enabled));
-    applyChristmasMode(enabled);
+    const themeId = enabled ? 'christmas' : 'standard';
+    storeDisplayTheme(localStorage, themeId);
+    applyHostDisplayTheme(themeId);
     if (!activeRoomCode || !activeHostUser) {
       return;
     }
-    update(ref(firebaseDatabase, `sessions/${activeRoomCode}/meta`), {
-      christmasMode: enabled,
-    }).catch((error) => {
+    update(ref(firebaseDatabase, `sessions/${activeRoomCode}/meta`), displayThemePayload(themeId)).catch((error) => {
+      const rollbackThemeId = enabled ? 'standard' : 'christmas';
       christmasModeToggle.checked = !enabled;
-      localStorage.setItem('quiz-time-christmas-mode', String(!enabled));
-      applyChristmasMode(!enabled);
+      storeDisplayTheme(localStorage, rollbackThemeId);
+      applyHostDisplayTheme(rollbackThemeId);
       showRoomError(friendlyDatabaseError(error));
     });
   });
@@ -4759,12 +4774,13 @@ async function initialiseHostFirebase() {
       ref(firebaseDatabase, `sessions/${roomCode}/meta`),
       (snapshot) => {
         liveMeta = snapshot.val() || {};
-        const roomChristmasMode = liveMeta.christmasMode === true;
+        const roomThemeId = displayThemeFromMeta(liveMeta);
+        const roomChristmasMode = roomThemeId === 'christmas';
         if (christmasModeToggle.checked !== roomChristmasMode) {
           christmasModeToggle.checked = roomChristmasMode;
-          localStorage.setItem('quiz-time-christmas-mode', String(roomChristmasMode));
         }
-        applyChristmasMode(roomChristmasMode);
+        storeDisplayTheme(localStorage, roomThemeId);
+        applyHostDisplayTheme(roomThemeId);
         if (['question', 'round', 'game'].includes(liveMeta.revealMode)) {
           revealModeSelect.value = liveMeta.revealMode;
         }
@@ -5160,7 +5176,7 @@ async function initialiseHostFirebase() {
               revealMode: revealModeSelect.value,
               automationMode: automationModeSelect.value,
               automationPaused: false,
-              christmasMode: christmasModeToggle.checked,
+              ...displayThemePayload(christmasModeToggle.checked ? 'christmas' : 'standard'),
               scoringMode: scoringModeSelect.value,
               questionOrder,
               questionCount: questionOrder.length,

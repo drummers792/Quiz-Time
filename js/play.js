@@ -3,6 +3,7 @@ import { arrayLikeToArray, isClosestNumberQuestion, optionImage, optionText, que
 import { buildRoundTimeline, questionLocationFor } from './round-timeline.js';
 import { AVATARS, AVATAR_COLORS, DEFAULT_AVATAR_ID, avatarById, createAvatarImage, normalizeAvatarColor, normalizeAvatarId } from './avatars.js';
 import { defaultWagerAmount, normalizeWagerAmount, wagerCapForScore } from './wager.js';
+import { applyDisplayTheme, displayThemeFromMeta, themedBuzzAsset } from './theme-system.js';
 
 const joinCard = document.querySelector('#join-card');
 const gameCard = document.querySelector('#game-card');
@@ -1391,7 +1392,7 @@ function formatPositionMovement(position, previousPosition) {
 }
 
 function buzzImageFor(normalPath) {
-  return liveMeta?.christmasMode === true ? 'assets/host/buzz-christmas.webp' : normalPath;
+  return themedBuzzAsset(displayThemeFromMeta(liveMeta), normalPath);
 }
 
 function renderPlayerRevealReaction(outcome, scoreDelta) {
@@ -1974,7 +1975,7 @@ function watchPlayerRoom(roomCode) {
     (snapshot) => {
       if (!snapshot.exists()) {
         liveMeta = null;
-        document.body.classList.remove('christmas-mode');
+        applyDisplayTheme(document, 'standard');
         waitingBuzzMini.src = 'assets/host/buzz-listen.webp';
         roomCleared = true;
         clearStoredRoomIf(roomCode);
@@ -1983,7 +1984,7 @@ function watchPlayerRoom(roomCode) {
         return;
       }
       liveMeta = snapshot.val() || {};
-      document.body.classList.toggle('christmas-mode', liveMeta.christmasMode === true);
+      applyDisplayTheme(document, displayThemeFromMeta(liveMeta));
       waitingBuzzMini.src = buzzImageFor('assets/host/buzz-listen.webp');
       renderLivePlayerState();
     },

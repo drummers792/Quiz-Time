@@ -72,6 +72,10 @@ Mobile-oriented controller. It should prioritize:
 
 Players authenticate anonymously. They do not need passwords or accounts.
 
+## Presentation themes
+
+`js/theme-system.js` is the shared host/player display-theme registry. It normalizes theme IDs, applies `data-display-theme` on the document body, resolves themed Buzz artwork, and reads or writes the canonical `meta/displayTheme` value. `meta/christmasMode` is still written as a compatibility mirror for older clients; when the two fields disagree, the legacy boolean takes precedence for the existing standard/Christmas pair. Visual layers key from `body[data-display-theme="..."]`, so adding a seasonal theme should mean adding a registry entry plus its CSS/assets rather than duplicating state handling.
+
 ## Session lifecycle
 
 Recommended states stored under `sessions/{roomCode}/meta/state`:
@@ -152,6 +156,8 @@ sessions/
       automationPaused: boolean
       questionTimeLimitSeconds: number, optional
       scoringMode: speed | fixed
+      displayTheme: standard | christmas
+      christmasMode: boolean, legacy compatibility mirror for displayTheme
       questionOrder/
         SELECTED_INDEX: QUESTION_ID
       questionCount: number
