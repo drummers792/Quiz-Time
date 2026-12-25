@@ -39,7 +39,7 @@ Recommended order after the presentation audit:
 6. **Phase F — reveal and finale ceremony (implemented)** — staged answer/room/scores reveal ritual, point deltas and count-up scoring, staircase podium ceremony, winner crowns, spotlights, and denser confetti.
 7. **Phase H — synchronized phone immersion (implemented)** — round-mirrored phone scene lighting and motifs, critical-countdown phone lighting, strengthened lock-in feedback, outcome-colored reveal reactions, count-up scoring, and winner spotlight/confetti treatment.
 8. **Phase G — Buzz stage direction (implemented)** — entrances, reaction close-ups, improved posing/blocking, stage marks, outcome lighting, and finale ceremony direction using the existing approved Buzz artwork.
-9. **Phase I — theme system (proposed)** — generalize the Christmas display into reusable seasonal theme layers.
+9. **Phase I — theme system (implemented)** — a shared display-theme registry normalizes seasonal theme state across host and player clients while preserving the legacy Christmas room flag, with Christmas styling activated through reusable theme attributes.
 
 ### Remaining feature roadmap
 
